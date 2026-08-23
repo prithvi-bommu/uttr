@@ -8,10 +8,9 @@ name: Release
 # Downloads are public once the repository is public; on a private repo,
 # releases are visible to collaborators only.
 #
-# Every published app is signed with the same stable self-signed Uttr release
-# certificate. This gives Sparkle a consistent app identity without requiring a
-# paid Apple Developer account. Gatekeeper still requires a one-time manual
-# Open confirmation on each new Mac.
+# Every published app is signed with an Apple Developer ID Application
+# certificate, notarized, and stapled. Gatekeeper trusts the app outright —
+# no manual Open confirmation is needed on any Mac.
 #
 # Sparkle archive signatures use SPARKLE_PRIVATE_KEY. Before publishing, CI
 # verifies that signature against SUPublicEDKey from the built app, preventing
@@ -52,44 +51,44 @@ jobs:
             -scheme Uttr \
             -resolvePackageDependencies
 
-      - name: Import stable release signing certificate
+      - name: Import Developer ID signing certificate
         env:
-          UTTR_SIGNING_CERTIFICATE_P12_BASE64: ${{ secrets.UTTR_SIGNING_CERTIFICATE_P12_BASE64 }}
-          UTTR_SIGNING_CERTIFICATE_P12_PASSWORD: ${{ secrets.UTTR_SIGNING_CERTIFICATE_P12_PASSWORD }}
+          APPLE_DEVELOPER_ID_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
         run: |
-          test -n "$UTTR_SIGNING_CERTIFICATE_P12_BASE64" || {
-            echo "Missing UTTR_SIGNING_CERTIFICATE_P12_BASE64 repository secret." >&2
+          test -n "$APPLE_DEVELOPER_ID_P12_BASE64" || {
+            echo "Missing APPLE_DEVELOPER_ID_P12_BASE64 repository secret." >&2
             exit 1
           }
-          test -n "$UTTR_SIGNING_CERTIFICATE_P12_PASSWORD" || {
-            echo "Missing UTTR_SIGNING_CERTIFICATE_P12_PASSWORD repository secret." >&2
+          test -n "$APPLE_DEVELOPER_ID_P12_PASSWORD" || {
+            echo "Missing APPLE_DEVELOPER_ID_P12_PASSWORD repository secret." >&2
             exit 1
           }
 
-          CERTIFICATE_PATH="$RUNNER_TEMP/uttr-release-signing.p12"
+          CERTIFICATE_PATH="$RUNNER_TEMP/uttr-developer-id.p12"
           KEYCHAIN_PATH="$RUNNER_TEMP/uttr-signing.keychain-db"
           KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
 
-          printf '%s' "$UTTR_SIGNING_CERTIFICATE_P12_BASE64" | base64 -D > "$CERTIFICATE_PATH"
+          printf '%s' "$APPLE_DEVELOPER_ID_P12_BASE64" | base64 -D > "$CERTIFICATE_PATH"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$UTTR_SIGNING_CERTIFICATE_P12_PASSWORD" -T /usr/bin/codesign
+          security import "$CERTIFICATE_PATH" -k "$KEYCHAIN_PATH" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH"
           security default-keychain -s "$KEYCHAIN_PATH"
 
-          # A self-signed certificate is intentionally not trusted as a root.
-          # Changing trust settings can prompt or block indefinitely on hosted
-          # runners, and `find-identity -p codesigning` hides untrusted certs.
-          # Locate the imported certificate directly, then prove its private
-          # key is usable by signing a disposable Mach-O before the real build.
-          IDENTITY_HASH=$(security find-certificate -Z -c "Uttr Release Signing" "$KEYCHAIN_PATH" | awk '/SHA-1 hash:/ { print $3; exit }')
+          # A Developer ID certificate chains to Apple's trusted root, so it
+          # shows up in the normal find-identity path (unlike the old
+          # self-signed cert, which had to be located via find-certificate).
+          IDENTITY_HASH=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep "Developer ID Application" | head -1 | awk '{print $2}')
           test -n "$IDENTITY_HASH" || {
-            echo "Uttr release signing certificate was not found in the imported keychain." >&2
+            echo "Developer ID Application certificate was not found in the imported keychain." >&2
             exit 1
           }
 
+          # Prove the private key is usable by signing a disposable Mach-O
+          # before spending the long build.
           SMOKE_PATH="$RUNNER_TEMP/uttr-signing-smoke"
           cp /usr/bin/true "$SMOKE_PATH"
           codesign --force --sign "$IDENTITY_HASH" "$SMOKE_PATH"
@@ -120,12 +119,19 @@ jobs:
           find "$APP/Contents/Frameworks" -name "*.framework" -print0 | xargs -0 -I{} codesign --force --sign "$IDENTITY" --timestamp --options runtime "{}"
           codesign --force --sign "$IDENTITY" --timestamp --options runtime --entitlements Uttr/Supporting/Uttr.entitlements "$APP"
 
-      - name: Verify stable release signing
+      - name: Verify Developer ID release signing
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           APP="build/release/Build/Products/Release/Uttr.app"
           codesign --verify --strict --deep --verbose=2 "$APP"
-          codesign -dvv "$APP" 2>&1 | grep -q "Authority=.*Uttr" || {
-            echo "Uttr.app is not signed with the stable Uttr release certificate." >&2
+          SIGNING_INFO=$(codesign -dvv "$APP" 2>&1)
+          echo "$SIGNING_INFO" | grep -q "Authority=Developer ID Application" || {
+            echo "Uttr.app is not signed with a Developer ID Application certificate." >&2
+            exit 1
+          }
+          echo "$SIGNING_INFO" | grep -q "TeamIdentifier=$APPLE_TEAM_ID" || {
+            echo "Uttr.app's Team ID does not match APPLE_TEAM_ID." >&2
             exit 1
           }
 

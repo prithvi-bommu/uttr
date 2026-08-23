@@ -3,8 +3,8 @@
 #
 # Signing identity is auto-detected (see docs/DECISIONS.md ADR-010):
 #   1. $UTTR_SIGN_IDENTITY            explicit override
-#   2. "Developer ID Application"     the real cert, once M7 lands — used
-#                                     automatically, no script change needed
+#   2. "Developer ID Application"     the real cert — used automatically
+#                                     when installed, no script change needed
 #   3. "Uttr Dev Signing"             free self-signed cert; keeps TCC grants
 #                                     stable across rebuilds on this machine
 #   4. "-"                            ad-hoc fallback (permissions reset on
@@ -12,7 +12,8 @@
 #
 # Recipients of non-Developer-ID builds must right-click -> Open on first
 # launch, or run: xattr -d com.apple.quarantine /Applications/Uttr.app
-# Notarized distribution (Scripts/notarize.sh) replaces that in M7.
+# Notarized distribution (Scripts/notarize.sh) replaces that for Developer
+# ID builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
