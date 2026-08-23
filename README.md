@@ -6,12 +6,12 @@ A menu-bar-only, hold-to-talk, local-first dictation app for macOS.
 
 1. Build the DMG: `./Scripts/release-dmg.sh` → `build/Uttr-<version>.dmg` (SHA-256 checksum written alongside).
 2. Open the DMG and drag **Uttr** to **Applications**.
-3. Official releases use a stable Uttr signing certificate. On a new Mac, macOS may show a Gatekeeper warning once; right-click **Uttr.app** → **Open** → **Open**.
+3. Official releases are Developer ID-signed and notarized — no Gatekeeper warning to dismiss.
 4. On first launch, Uttr's setup walks you through the three required permissions (Microphone, Input Monitoring, Accessibility). Input Monitoring and Accessibility take effect only after you quit and reopen Uttr — the setup says so at the right steps.
 
 ## Updates
 
-Uttr checks for updates automatically and can also be checked manually from the menu bar or Settings → General → Updates. Official releases retain a stable signing identity, so normal updates preserve macOS permission grants after the initial Gatekeeper approval.
+Uttr checks for updates automatically and can also be checked manually from the menu bar or Settings → General → Updates. Official releases retain a stable signing identity, so normal updates preserve macOS permission grants.
 
 ## Requirements
 
@@ -30,11 +30,11 @@ Uttr checks for updates automatically and can also be checked manually from the 
 
 Download the latest signed and notarized DMG from [Releases](https://github.com/prithvibommu/uttr/releases). Drag `Uttr.app` to your Applications folder.
 
-Official releases are stable-signed rather than notarized. Approve the app once with right-click → Open on each new Mac.
+Official releases are Developer ID-signed and notarized — Gatekeeper trusts them outright.
 
 ### First launch (development builds)
 
-If macOS shows a Gatekeeper warning for unsigned development builds, right-click the app and select Open, then confirm. This is not required for notarized release builds.
+Unsigned or ad-hoc-signed development builds still show a Gatekeeper warning: right-click the app and select Open, then confirm. This is not required for notarized release builds.
 
 ## Permissions
 
