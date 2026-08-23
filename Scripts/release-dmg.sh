@@ -52,13 +52,26 @@ xcodebuild \
 VERSION=$(defaults read "$(pwd)/${APP_PATH}/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo "0.0.0")
 echo "==> Built Uttr.app version ${VERSION}"
 
+CODESIGN_ARGS=(--force --sign "$SIGN_IDENTITY" --identifier com.uttr.app --entitlements Uttr/Supporting/Uttr.entitlements)
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
     echo "==> Ad-hoc signing (WARNING: TCC permission grants will reset on every rebuild)"
 else
     echo "==> Signing with identity: ${SIGN_IDENTITY}"
+    # Hardened runtime + a secure timestamp match what release.yml does for
+    # CI builds. Skipped for ad-hoc: it has no trust chain for Gatekeeper to
+    # check anyway, and --timestamp needs network access to Apple's server.
+    CODESIGN_ARGS+=(--timestamp --options runtime)
+
+    # Embedded frameworks/XPC services (e.g. Sparkle.framework) are still
+    # signed from Xcode's own build-phase pass, under a different Team ID (or
+    # none, for ad-hoc). With hardened runtime and library validation on, the
+    # app refuses to load them unless every binary in the bundle shares one
+    # Team ID — re-sign them here too, matching release.yml's approach.
+    find "$APP_PATH/Contents/Frameworks" \( -name "*.xpc" -o -name "*.app" \) -print0 2>/dev/null | xargs -0 -I{} codesign --force --sign "$SIGN_IDENTITY" --timestamp --options runtime "{}"
+    find "$APP_PATH/Contents/Frameworks" -name "*.framework" -print0 2>/dev/null | xargs -0 -I{} codesign --force --sign "$SIGN_IDENTITY" --timestamp --options runtime "{}"
 fi
-codesign --force --sign "$SIGN_IDENTITY" --identifier com.uttr.app "$APP_PATH"
-codesign --verify --strict "$APP_PATH"
+codesign "${CODESIGN_ARGS[@]}" "$APP_PATH"
+codesign --verify --strict --deep "$APP_PATH"
 echo "==> Designated requirement:"
 codesign -d -r- "$APP_PATH" 2>&1 | grep "designated" || true
 

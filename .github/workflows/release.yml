@@ -129,6 +129,23 @@ jobs:
             exit 1
           }
 
+      - name: Launch smoke test
+        run: |
+          # A valid codesign --verify does not prove the app launches: PR #42
+          # shipped a Release build that passed --verify --strict --deep but
+          # aborted at launch with a dyld library-validation error. Actually
+          # launching the Release build is the only check that catches that
+          # failure mode.
+          APP="build/release/Build/Products/Release/Uttr.app"
+          open -g -n "$APP"
+          sleep 5
+          if ! pgrep -f "$APP/Contents/MacOS/Uttr" > /dev/null; then
+            echo "Uttr.app did not stay running after launch (dyld abort or crash-on-launch)." >&2
+            exit 1
+          fi
+          echo "Uttr.app launched and is running."
+          pkill -f "$APP/Contents/MacOS/Uttr" || true
+
       - name: Package DMG
         id: dmg
         run: |
