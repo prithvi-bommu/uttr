@@ -47,7 +47,7 @@ struct CloudPolishSection: View {
                 title: "AI Cleanup — \(provider.title)",
                 apiKey: binding(provider.keyPath.appending(path: \.apiKey)),
                 model: binding(provider.keyPath.appending(path: \.model)),
-                defaultModel: provider.defaultModel,
+                source: provider.source,
                 disclosure: Self.keyDisclosure,
                 testKey: { [keyTester, store] key, model in
                     await keyTester.test(
@@ -57,20 +57,14 @@ struct CloudPolishSection: View {
                 })
 
             Section("AI Cleanup Timing") {
-                HStack {
-                    Text("Wait at most:")
-                    TextField("", value: binding(\.polishBudgetMs), format: .number)
-                        .frame(width: 60)
-                    Text("ms before pasting without cleanup (50–2000)")
-                        .foregroundStyle(.secondary)
-                }
-                HStack {
-                    Text("Request timeout:")
-                    TextField("", value: binding(\.timeoutSeconds), format: .number)
-                        .frame(width: 60)
-                    Text("seconds (1–20)")
-                        .foregroundStyle(.secondary)
-                }
+                NumberStepperRow(
+                    title: "Wait for cleanup",
+                    value: binding(\.polishBudgetMs), range: 50...2000, step: 50, unit: "ms",
+                    help: "If cleanup takes longer, Uttr pastes the uncleaned text instead.")
+                NumberStepperRow(
+                    title: "Request timeout",
+                    value: binding(\.timeoutSeconds), range: 1...20, unit: "s",
+                    help: "Longest a single cleanup request may run.")
             }
         }
     }
@@ -78,16 +72,15 @@ struct CloudPolishSection: View {
     private struct ProviderInfo {
         let title: String
         let keyPath: WritableKeyPath<CloudPolishConfig, ProviderConfig>
-        let defaultModel: String
+        let source: ModelCatalogSource
     }
 
     private var activeProvider: ProviderInfo? {
         switch store.settings.cloudPolish.provider {
         case .none: nil
-        case .openAI: ProviderInfo(title: "OpenAI", keyPath: \.openAI, defaultModel: "gpt-5.6-luna")
-        case .anthropic: ProviderInfo(title: "Anthropic", keyPath: \.anthropic, defaultModel: "claude-haiku-4-5")
-        case .gemini:
-            ProviderInfo(title: "Gemini", keyPath: \.gemini, defaultModel: CloudPolishConfig.defaultGeminiModel)
+        case .openAI: ProviderInfo(title: "OpenAI", keyPath: \.openAI, source: .openAIChat)
+        case .anthropic: ProviderInfo(title: "Anthropic", keyPath: \.anthropic, source: .anthropic)
+        case .gemini: ProviderInfo(title: "Gemini", keyPath: \.gemini, source: .geminiText)
         }
     }
 
