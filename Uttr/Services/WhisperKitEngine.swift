@@ -136,6 +136,9 @@ final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
     /// - `suppressBlank: true`: don't emit leading blank/space tokens.
     /// - `withoutTimestamps: true` + `skipSpecialTokens: true`: we want plain
     ///   text to paste, never timestamp or special tokens.
+    /// - `chunkingStrategy: .vad`: clips longer than one 30 s window (up to
+    ///   the 10-minute cap) are split at pauses rather than at fixed 30 s
+    ///   marks, so words are not cut in half. Shorter clips are unaffected.
     static let dictationDecodeOptions = DecodingOptions(
         task: .transcribe,
         language: "en",
@@ -144,7 +147,8 @@ final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
         usePrefillPrompt: true,
         skipSpecialTokens: true,
         withoutTimestamps: true,
-        suppressBlank: true
+        suppressBlank: true,
+        chunkingStrategy: .vad
     )
 }
 #else

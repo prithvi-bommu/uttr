@@ -20,6 +20,9 @@ protocol HotkeyServiceProtocol: Sendable {
     func updateAIHotkey(_ hotkey: Hotkey?)
     func beginCapture()
     func cancelCapture()
+    /// Arms Escape to cancel while a recording is in progress, even when no
+    /// hotkey is held (toggle mode).
+    func setEscapeCancelArmed(_ armed: Bool)
 }
 
 /// Owns the long-lived Quartz event tap on a dedicated run-loop thread and
@@ -82,6 +85,12 @@ final class EventTapHotkeyService: @unchecked Sendable, HotkeyServiceProtocol {
     func updateAIHotkey(_ hotkey: Hotkey?) {
         lock.withLock {
             processor.updateAIHotkey(hotkey)
+        }
+    }
+
+    func setEscapeCancelArmed(_ armed: Bool) {
+        lock.withLock {
+            processor.setEscapeCancelArmed(armed)
         }
     }
 

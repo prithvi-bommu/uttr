@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Cloud transcription engine (Uttr Pro): OpenAI (`gpt-transcribe`), Gemini (`generateContent` with inline audio) and Meta Muse Voice Transcribe, each with its own API key, model and Test Key; falls back to on-device WhisperKit when a request fails or Pro/key is missing
 - Gemini as a third AI Cleanup (cloud text polish) provider
+- Toggle recording mode (Settings → General → Recording): tap the shortcut to start, tap again to stop; Escape cancels
+- Maximum recording length raised from 2 to 10 minutes; cloud requests over 5 minutes are split at pauses and transcribed in parallel, and WhisperKit splits audio over 30 s at pauses (VAD) instead of fixed windows
 - AI Cleanup settings moved into the Transcription tab next to the engine choice; the old Text Polish tab is now Local Cleanup
 
 - macOS 26 System Speech engine backed by `SpeechAnalyzer`/`SpeechTranscriber`, including on-device asset preparation and automatic WhisperKit fallback on older systems

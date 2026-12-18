@@ -20,7 +20,7 @@ Uttr checks for updates automatically and can also be checked manually from the 
 
 ## Features
 
-- **Hold-to-talk dictation** — press Control+Option+Space to record, release to transcribe and paste
+- **Hold-to-talk or toggle dictation** — hold Control+Option+Space to record and release to transcribe and paste, or switch to tap-to-start/tap-to-stop for long dictation (up to 10 minutes)
 - **Local-first audio** — by default, microphone audio never leaves your Mac
 - **Automatic engine selection** — uses Apple SpeechAnalyzer on macOS 26+ with WhisperKit fallback on macOS 15–25
 - **Optional cloud transcription (Uttr Pro)** — opt-in speech-to-text via OpenAI, Gemini or Meta Muse; this sends your recorded audio to the selected provider, with on-device WhisperKit as the fallback
@@ -50,6 +50,8 @@ The first-run setup guides you through granting each permission.
 ## Default shortcut
 
 **Control + Option + Space** — hold to record, release to transcribe and paste.
+
+Prefer not to hold a key? Settings → General → Recording → **Tap to start, tap again to stop**. Escape cancels a recording in either mode, and recordings stop by themselves after 10 minutes.
 
 You can change this in Settings. The 🌐/Fn key is supported **on its own** as a hold-to-talk key: set System Settings → Keyboard → “Press 🌐 key to” to “Do Nothing” first, then capture it via Settings → Change Shortcut. Fn cannot be combined with other keys, and bare modifier-only shortcuts (e.g. just Control+Shift) remain unsupported.
 

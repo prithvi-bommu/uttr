@@ -40,6 +40,69 @@ enum CloudTranscriberFactory {
     }
 }
 
+/// Splits long recordings so every cloud provider accepts them: Gemini caps
+/// inline requests at 20 MB (base64 adds a third), Meta at 10 minutes.
+/// Clips up to `maxChunkDuration` go out as one request; longer ones are cut
+/// at the quietest 100 ms frame near each boundary (a pause between words),
+/// transcribed concurrently, and joined in order.
+enum CloudAudioChunker {
+    static let maxChunkDuration: TimeInterval = 300
+    /// How far back from a chunk boundary to look for a pause.
+    static let searchWindow: TimeInterval = 10
+    static let frameDuration: TimeInterval = 0.1
+
+    static func split(
+        _ audio: CapturedAudio,
+        maxChunkDuration: TimeInterval = maxChunkDuration,
+        searchWindow: TimeInterval = searchWindow
+    ) -> [CapturedAudio] {
+        let rate = audio.sampleRate
+        let maxSamples = Int(maxChunkDuration * rate)
+        guard rate > 0, maxSamples > 0, audio.samples.count > maxSamples else { return [audio] }
+
+        let frame = max(1, Int(frameDuration * rate))
+        let window = min(Int(searchWindow * rate), maxSamples / 2)
+        var chunks: [CapturedAudio] = []
+        var start = 0
+        while audio.samples.count - start > maxSamples {
+            let hardEnd = start + maxSamples
+            var cut = hardEnd
+            var quietest = Float.greatestFiniteMagnitude
+            var frameStart = hardEnd - frame
+            while frameStart >= hardEnd - window {
+                let rms = AudioPolicy.rootMeanSquare(Array(audio.samples[frameStart..<frameStart + frame]))
+                if rms < quietest {
+                    quietest = rms
+                    cut = frameStart + frame / 2
+                }
+                frameStart -= frame
+            }
+            chunks.append(CapturedAudio(samples: Array(audio.samples[start..<cut]), sampleRate: rate))
+            start = cut
+        }
+        chunks.append(CapturedAudio(samples: Array(audio.samples[start...]), sampleRate: rate))
+        return chunks
+    }
+
+    /// Transcribes `audio` with `transcriber`, chunking when needed. Any chunk
+    /// failing fails the whole call so the caller can fall back as a unit.
+    static func transcribe(_ audio: CapturedAudio, using transcriber: CloudSpeechTranscribing) async throws -> String {
+        let chunks = split(audio)
+        guard chunks.count > 1 else { return try await transcriber.transcribe(audio) }
+
+        return try await withThrowingTaskGroup(of: (Int, String).self) { group in
+            for (index, chunk) in chunks.enumerated() {
+                group.addTask { (index, try await transcriber.transcribe(chunk)) }
+            }
+            var texts = [String](repeating: "", count: chunks.count)
+            for try await (index, text) in group {
+                texts[index] = text
+            }
+            return texts.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+    }
+}
+
 /// Encodes captured Float32 samples as a 16-bit PCM mono WAV file in memory.
 /// Audio is never written to disk.
 enum WAVEncoder {
