@@ -91,12 +91,34 @@ struct GeneralSettingsView: View {
                     }
                 }
 
+                Picker("Recording:", selection: Binding(
+                    get: { store.settings.dictationTrigger },
+                    set: { newValue in try? store.update { $0.dictationTrigger = newValue } }
+                )) {
+                    Text("Hold to talk — release to transcribe").tag(DictationTrigger.holdToTalk)
+                    Text("Tap to start, tap again to stop").tag(DictationTrigger.toggle)
+                }
+                .pickerStyle(.radioGroup)
+                .disabled(appState.dictationState.isRecording)
+                Text(
+                    store.settings.dictationTrigger == .toggle
+                        ? "Press your shortcut once to start and again to stop. Press Escape to cancel. "
+                            + "Recording stops by itself after 10 minutes."
+                        : "Recording stops by itself after 10 minutes. Press Escape to cancel."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
                 if showFnConflictWarning {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Your 🌐 key is currently set to “\(fnGlobeAction.displayName)”, so macOS will also trigger that on every press. For hold-to-talk with the 🌐/Fn key, set “Press 🌐 key to” to “Do Nothing” in Keyboard settings.")
+                            Text(
+                                "Your 🌐 key is currently set to “\(fnGlobeAction.displayName)”, so macOS "
+                                + "will also trigger that on every press. To dictate with the 🌐/Fn key, "
+                                + "set “Press 🌐 key to” to “Do Nothing” in Keyboard settings."
+                            )
                                 .font(.caption)
                             Button("Open Keyboard Settings") {
                                 fnUsage.openKeyboardSettings()

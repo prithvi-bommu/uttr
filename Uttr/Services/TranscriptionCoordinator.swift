@@ -132,7 +132,7 @@ final class TranscriptionCoordinator {
         if usesCloud, let cloud = cloudTranscriberProvider() {
             let start = Date()
             do {
-                let text = try await cloud.transcribe(audio)
+                let text = try await CloudAudioChunker.transcribe(audio, using: cloud)
                 let ms = Int(Date().timeIntervalSince(start) * 1000)
                 logger.info(
                     "Cloud transcription (\(cloud.providerName, privacy: .public)) in \(ms, privacy: .public) ms")

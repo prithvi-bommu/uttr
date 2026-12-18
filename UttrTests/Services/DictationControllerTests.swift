@@ -246,7 +246,7 @@ struct DictationControllerTests {
         #expect(appState.lastTranscript == "Cloud cleaned")
     }
 
-    // MARK: - Max duration (spec §8: stop at 120 s, transcribe what we have)
+    // MARK: - Max duration (stop at the cap, transcribe what we have)
 
     @Test("max duration fires, stops recording, and transcribes")
     func maxDurationStops() async {
@@ -257,7 +257,7 @@ struct DictationControllerTests {
         h.controller.recordingStarted()
         await waitUntil { h.clock.sleepCount == 1 }
 
-        h.clock.fire() // simulate 120 s elapsing while still recording
+        h.clock.fire() // simulate the cap elapsing while still recording
 
         await waitUntil { h.appState.dictationState == .idle && !h.pasteService.pastedTexts.isEmpty }
         #expect(h.pasteService.pastedTexts == ["long dictation"])
