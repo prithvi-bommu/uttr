@@ -1,8 +1,8 @@
 {
     "revenueCatAPIKey": "strp_sb_JbGIuxhhReAfepkXomvexGir",
-    "weeklyProductID": "weekly",
-    "monthlyProductID": "monthly",
-    "annualProductID": "annual",
+    "weeklyProductID": "price_1U6lbJJjUjhU9O8VnmA0MwnJ",
+    "monthlyProductID": "price_1U6lcEJjUjhU9O8VuYvFCuMF",
+    "annualProductID": "price_1U6lcgJjUjhU9O8VhcYxYJb8",
     "trialDurationDays": 3,
     "entitlementID": "uttr_pro",
     "webPurchaseLink": "https://pay.rev.cat/sandbox/amyztfgojkonphpu/",

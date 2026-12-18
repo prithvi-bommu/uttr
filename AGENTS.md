@@ -79,10 +79,15 @@ protocol, not on RevenueCat or EntitlementKit directly.
 ### Subscription plans
 
 Three plans configured in RevenueCat and `PricingConfig.json`, all
-auto-renewable with a 3-day free trial:
-- **Weekly** (`weekly`)
-- **Monthly** (`monthly`)
-- **Annual** (`annual`)
+auto-renewable with a 3-day free trial: **Weekly**, **Monthly** and **Annual**.
+
+`weeklyProductID` / `monthlyProductID` / `annualProductID` hold the **Stripe
+price IDs** (`price_…`), because that is the product identifier RevenueCat Web
+Billing reports for an active entitlement. Plain names like `weekly` never
+match, and the mapper then shows every plan as Monthly. Read them from the
+RevenueCat offering's packages (the store product under each `$rc_…`
+package). Production uses different (live) Stripe price IDs, so update them
+together with the production key (#62).
 
 Uttr does not sell a lifetime plan — deliberately. `SubscriptionStatus` still
 carries a `.lifetime` case with no associated plan, kept as the fallback for

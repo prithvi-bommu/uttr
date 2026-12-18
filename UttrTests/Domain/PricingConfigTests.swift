@@ -56,6 +56,22 @@ struct PricingConfigTests {
         #expect(!config.entitlementID.isEmpty)
     }
 
+    /// RevenueCat Web Billing reports the Stripe price ID as the product
+    /// identifier. With the old "weekly"/"monthly"/"annual" values every plan
+    /// fell back to Monthly in Settings → Subscription.
+    @Test("bundled config maps each Stripe price ID to its own plan")
+    func bundledPriceIDsMapToPlans() {
+        let config = PricingConfigLoader.load()
+        let mapper = SubscriptionStatusMapper(config: config)
+        let ids = [config.weeklyProductID, config.monthlyProductID, config.annualProductID]
+
+        #expect(ids.allSatisfy { $0.hasPrefix("price_") })
+        #expect(Set(ids).count == 3)
+        #expect(mapper.plan(for: config.weeklyProductID) == .weekly)
+        #expect(mapper.plan(for: config.monthlyProductID) == .monthly)
+        #expect(mapper.plan(for: config.annualProductID) == .annual)
+    }
+
     @Test("missing JSON values retain safe defaults")
     func missingValuesUseDefaults() {
         let config = PricingConfigLoader.load(data: Data("{}".utf8))
