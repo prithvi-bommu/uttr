@@ -44,7 +44,15 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
 
       - name: Reject RevenueCat test key in Release
-        run: ./Scripts/verify-release-pricing-key.sh
+        # Free beta (owner decision, 2026-12-18): the rolling "Latest build"
+        # pre-release from main may ship Stripe sandbox billing. Versioned
+        # v* releases stay strict and require production billing (#62).
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            ./Scripts/verify-release-pricing-key.sh --allow-sandbox
+          else
+            ./Scripts/verify-release-pricing-key.sh
+          fi
 
       - name: Resolve packages
         run: |
