@@ -157,8 +157,24 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     /// `billing` silently dropped every real redemption link in any build with
     /// the URL scheme registered but `webPurchaseLink` still empty.
     func handleCallbackURL(_ url: URL) async -> RedemptionOutcome {
-        guard handlesCallbackURL(url) else { return .notForThisApp }
+        // Checkout's success page sends the browser back here with the
+        // redemption link attached, so the customer never needs the email.
+        switch PurchaseReturnLink.parse(url, callbackScheme: config.callbackScheme) {
+        case .redemption(let redemptionURL):
+            logger.info("Returned from checkout with a redemption link")
+            return await redeem(redemptionURL)
+        case .missingRedemptionLink:
+            logger.warning("Returned from checkout without a redemption link")
+            return .returnedWithoutRedemptionLink
+        case .notPurchaseReturn:
+            break
+        }
 
+        guard handlesCallbackURL(url) else { return .notForThisApp }
+        return await redeem(url)
+    }
+
+    private func redeem(_ url: URL) async -> RedemptionOutcome {
         switch await gateway.redeem(url: url) {
         case .notRedemptionURL:
             logger.warning("Callback URL matched our scheme but was not a redemption link")

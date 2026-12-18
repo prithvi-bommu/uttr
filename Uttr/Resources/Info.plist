@@ -28,6 +28,14 @@
 				<string>rc-889e05dd40</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.uttr.app.purchase-return</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>uttr</string>
+			</array>
+		</dict>
 	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
