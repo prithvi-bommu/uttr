@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- WhisperKit models are stored in `~/Library/Application Support/Uttr/Models` instead of WhisperKit's default `~/Documents/huggingface`. Reading `~/Documents` needs a macOS privacy grant that each new build had to get again; while it was denied the model failed to load and every dictation ended in "Transcription engine is not ready". Existing models are downloaded once more into the new folder
+
 - Shortcut rebinding: `EventTapHotkeyService` parked its serial queue's thread inside `CFRunLoopRun()`, so `beginCapture`/`updateHotkey`/`cancelCapture` (dispatched with `queue.async`) never executed — Change Shortcut could never capture or apply a new combination. Decision logic is now a pure, lock-protected `HotkeyEventProcessor` mutated synchronously (ADR-008)
 - Shortcut capture: rejected attempts (modifier-less key, reserved shortcut) now exit capture mode — previously `isCapturing` stayed set, leaving the tap swallowing all keyboard input
 - Shortcut capture: the combination is sampled at key-down instead of key-up, so releasing the modifiers before the main key no longer falsely rejects the capture
