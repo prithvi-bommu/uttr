@@ -33,7 +33,8 @@ Test paste in each:
 ## Edge cases
 
 - [ ] Very short recording (<250ms) does not paste
-- [ ] 120-second max recording stops and transcribes
+- [ ] 10-minute max recording stops and transcribes
+- [ ] Toggle mode: tap to start, tap to stop, Escape cancels after the key is released
 - [ ] Escape during recording cancels without paste
 - [ ] Rapid press/release does not crash
 - [ ] Double key-down does not start duplicate recording

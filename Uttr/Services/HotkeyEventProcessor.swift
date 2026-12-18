@@ -49,6 +49,9 @@ struct HotkeyEventProcessor {
     private(set) var isHotkeyHeld = false
     private(set) var isAIHotkeyHeld = false
     private(set) var isCapturing = false
+    /// True while a recording is in progress. In toggle mode the hotkey is
+    /// no longer held, so this is what lets Escape cancel the recording.
+    private(set) var isEscapeCancelArmed = false
 
     /// Candidate combo sampled at key-DOWN so modifier release order at the
     /// end of the capture gesture cannot falsely reject it.
@@ -73,6 +76,10 @@ struct HotkeyEventProcessor {
         isAIHotkeyHeld = false
     }
 
+    mutating func setEscapeCancelArmed(_ armed: Bool) {
+        isEscapeCancelArmed = armed
+    }
+
     mutating func beginCapture() {
         isCapturing = true
         isHotkeyHeld = false
@@ -94,38 +101,48 @@ struct HotkeyEventProcessor {
 
     // MARK: - Normal hold-to-talk mode
 
+    /// Escape cancels while a hotkey is held or a recording is armed.
+    private mutating func processEscape(_ input: KeyEventInput) -> HotkeyProcessorAction? {
+        guard input.kind == .keyDown, input.keyCode == Self.escapeKeyCode,
+              isHotkeyHeld || isAIHotkeyHeld || isEscapeCancelArmed
+        else { return nil }
+        isHotkeyHeld = false
+        isAIHotkeyHeld = false
+        isEscapeCancelArmed = false
+        return .emit(.escapePressed, swallow: true)
+    }
+
+    /// AI-content hotkey (never bare-Fn). Checked before the primary so a
+    /// more-specific combo (e.g. ⌥A) wins over an overlapping primary.
+    /// Returns nil when the event is not an AI-hotkey event.
+    private mutating func processAIHotkey(_ input: KeyEventInput) -> HotkeyProcessorAction? {
+        guard let aiHotkey, !isHotkeyHeld else { return nil }
+        let aiModifiersMatch = Self.checkModifiers(input.flags, against: aiHotkey.modifiers)
+
+        if input.kind == .keyDown && input.keyCode == aiHotkey.keyCode && aiModifiersMatch {
+            if isAIHotkeyHeld {
+                return .swallow // key repeat
+            }
+            isAIHotkeyHeld = true
+            return .emit(.aiHotkeyDown, swallow: true)
+        }
+        if input.kind == .keyUp && input.keyCode == aiHotkey.keyCode && isAIHotkeyHeld {
+            isAIHotkeyHeld = false
+            return .emit(.aiHotkeyUp, swallow: true)
+        }
+        if input.kind == .flagsChanged && isAIHotkeyHeld {
+            if !Self.checkModifiers(input.flags, against: aiHotkey.modifiers) {
+                isAIHotkeyHeld = false
+                return .emit(.aiHotkeyUp, swallow: false)
+            }
+        }
+        return nil
+    }
+
     private mutating func processHotkey(_ input: KeyEventInput) -> HotkeyProcessorAction {
-        if input.kind == .keyDown && input.keyCode == Self.escapeKeyCode {
-            if isHotkeyHeld || isAIHotkeyHeld {
-                isHotkeyHeld = false
-                isAIHotkeyHeld = false
-                return .emit(.escapePressed, swallow: true)
-            }
-        }
+        if let escape = processEscape(input) { return escape }
 
-        // AI-content hotkey (never bare-Fn). Checked before the primary so a
-        // more-specific combo (e.g. ⌥A) wins over an overlapping primary.
-        if let aiHotkey, !isHotkeyHeld {
-            let aiModifiersMatch = Self.checkModifiers(input.flags, against: aiHotkey.modifiers)
-
-            if input.kind == .keyDown && input.keyCode == aiHotkey.keyCode && aiModifiersMatch {
-                if isAIHotkeyHeld {
-                    return .swallow // key repeat
-                }
-                isAIHotkeyHeld = true
-                return .emit(.aiHotkeyDown, swallow: true)
-            }
-            if input.kind == .keyUp && input.keyCode == aiHotkey.keyCode && isAIHotkeyHeld {
-                isAIHotkeyHeld = false
-                return .emit(.aiHotkeyUp, swallow: true)
-            }
-            if input.kind == .flagsChanged && isAIHotkeyHeld {
-                if !Self.checkModifiers(input.flags, against: aiHotkey.modifiers) {
-                    isAIHotkeyHeld = false
-                    return .emit(.aiHotkeyUp, swallow: false)
-                }
-            }
-        }
+        if let action = processAIHotkey(input) { return action }
 
         if hotkey.isFnGlobe {
             // While an AI dictation is in flight, ignore the primary gesture.

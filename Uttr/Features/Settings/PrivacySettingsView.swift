@@ -5,10 +5,11 @@ struct PrivacySettingsView: View {
         Form {
             Section("Audio Privacy") {
                 Text(
-                    "Microphone audio stays entirely on your Mac. It is captured "
-                    + "only while you hold your dictation shortcut, processed locally, "
-                    + "and immediately discarded. Audio is never written to disk, "
-                    + "transmitted over the network, or retained in any form."
+                    "Microphone audio is captured only while you are dictating and is "
+                    + "never written to disk or retained. With an on-device engine "
+                    + "(WhisperKit or System Speech) it never leaves your Mac. Only if you "
+                    + "select Cloud transcription is the recording sent to the provider "
+                    + "you chose, to be transcribed."
                 )
             }
 

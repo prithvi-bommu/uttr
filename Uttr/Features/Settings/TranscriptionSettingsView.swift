@@ -90,19 +90,11 @@ struct TranscriptionSettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                HStack {
-                    Text("Request timeout:")
-                    TextField("", value: Binding(
-                        get: { store.settings.cloudTranscription.timeoutSeconds },
-                        set: { newValue in
-                            let range = CloudTranscriptionConfig.timeoutRange
-                            let clamped = max(range.lowerBound, min(range.upperBound, newValue))
-                            try? store.update { $0.cloudTranscription.timeoutSeconds = clamped }
-                        }
-                    ), format: .number)
-                    .frame(width: 60)
-                    Text("seconds (5–60)").foregroundStyle(.secondary)
-                }
+                NumberStepperRow(
+                    title: "Request timeout",
+                    value: cloudBinding(\.timeoutSeconds),
+                    range: CloudTranscriptionConfig.timeoutRange, unit: "s",
+                    help: "If the provider takes longer, Uttr transcribes on device with WhisperKit.")
                 if CloudTranscriberFactory.make(config: store.settings.cloudTranscription) == nil {
                     Text("Add an API key below. Until then Uttr uses WhisperKit.")
                         .font(.caption)
@@ -116,7 +108,7 @@ struct TranscriptionSettingsView: View {
                 title: "Cloud Transcription — \(provider.displayName)",
                 apiKey: cloudBinding(keyPath.appending(path: \.apiKey)),
                 model: cloudBinding(keyPath.appending(path: \.model)),
-                defaultModel: CloudTranscriptionConfig.defaultModel(for: provider),
+                source: .forTranscription(provider),
                 disclosure: "Your recorded audio and this API key are sent only to \(provider.displayName). "
                     + "The key is saved in Uttr\u{2019}s local configuration file as plaintext; "
                     + "use a provider spending limit.",

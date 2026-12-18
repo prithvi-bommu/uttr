@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Cloud transcription engine (Uttr Pro): OpenAI (`gpt-transcribe`), Gemini (`generateContent` with inline audio) and Meta Muse Voice Transcribe, each with its own API key, model and Test Key; falls back to on-device WhisperKit when a request fails or Pro/key is missing
 - Gemini as a third AI Cleanup (cloud text polish) provider
+- Model dropdowns for cloud transcription and AI Cleanup: known-good suggestions plus the provider's live model list (fetched with your key), with "Custom…" for any other model ID; timeouts are now steppers instead of plain-looking number fields
+- Toggle recording mode (Settings → General → Recording): tap the shortcut to start, tap again to stop; Escape cancels
+- Maximum recording length raised from 2 to 10 minutes; cloud requests over 5 minutes are split at pauses and transcribed in parallel, and WhisperKit splits audio over 30 s at pauses (VAD) instead of fixed windows
 - AI Cleanup settings moved into the Transcription tab next to the engine choice; the old Text Polish tab is now Local Cleanup
 
 - macOS 26 System Speech engine backed by `SpeechAnalyzer`/`SpeechTranscriber`, including on-device asset preparation and automatic WhisperKit fallback on older systems
@@ -24,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 6 new unit tests for `UpdaterService` (248 total, 0 failures)
 
 ### Fixed
+
+- WhisperKit models are stored in `~/Library/Application Support/Uttr/Models` instead of WhisperKit's default `~/Documents/huggingface`. Reading `~/Documents` needs a macOS privacy grant that each new build had to get again; while it was denied the model failed to load and every dictation ended in "Transcription engine is not ready". Existing models are downloaded once more into the new folder
 
 - Shortcut rebinding: `EventTapHotkeyService` parked its serial queue's thread inside `CFRunLoopRun()`, so `beginCapture`/`updateHotkey`/`cancelCapture` (dispatched with `queue.async`) never executed — Change Shortcut could never capture or apply a new combination. Decision logic is now a pure, lock-protected `HotkeyEventProcessor` mutated synchronously (ADR-008)
 - Shortcut capture: rejected attempts (modifier-less key, reserved shortcut) now exit capture mode — previously `isCapturing` stayed set, leaving the tap swallowing all keyboard input

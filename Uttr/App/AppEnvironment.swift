@@ -60,6 +60,8 @@ final class AppEnvironment {
         reconcileLoginItem()
         appState.onStateChange = { [weak self] state in
             self?.recordingIndicator.stateChanged(state)
+            // Escape cancels any in-progress recording, held or toggled.
+            self?.hotkeyService.setEscapeCancelArmed(state.isRecording)
         }
     }
 
@@ -141,20 +143,31 @@ final class AppEnvironment {
         }
     }
 
-    private func handleHotkeyEvent(_ event: HotkeyEvent) {
-        switch event {
-        case .hotkeyDown:
-            startRecording(mode: .dictation)
-
-        case .aiHotkeyDown:
+    private func perform(_ action: DictationTriggerPolicy.Action) {
+        switch action {
+        case .start(.aiContent):
             guard paymentGateway.subscriptionStatus.hasPremiumAccess else { return }
             guard configStore.settings.aiContent.enabled else { return }
             startRecording(mode: .aiContent)
-
-        case .hotkeyUp, .aiHotkeyUp:
+        case .start(.dictation):
+            startRecording(mode: .dictation)
+        case .stop:
             if appState.handle(.hotkeyUp) {
                 dictationController.recordingEnded()
             }
+        case .ignore:
+            break
+        }
+    }
+
+    private func handleHotkeyEvent(_ event: HotkeyEvent) {
+        switch event {
+        case .hotkeyDown, .aiHotkeyDown, .hotkeyUp, .aiHotkeyUp:
+            let action = DictationTriggerPolicy.action(
+                for: event,
+                trigger: configStore.settings.dictationTrigger,
+                isRecording: appState.dictationState.isRecording)
+            perform(action)
 
         case .escapePressed:
             if appState.handle(.escapePressed) {

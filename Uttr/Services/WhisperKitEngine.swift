@@ -13,6 +13,27 @@ protocol WhisperTranscribing: Sendable {
     func transcribe(samples: [Float]) async throws -> String
 }
 
+/// Where WhisperKit models (and their tokenizers) are stored:
+/// `~/Library/Application Support/Uttr/Models`. WhisperKit's own default is
+/// `~/Documents/huggingface`, which is a macOS-protected folder: every new
+/// signature of Uttr had to be granted Documents access again, and while it
+/// was denied the model silently failed to load ("engine not ready").
+/// Uttr's own Application Support folder needs no permission.
+enum WhisperModelStorage {
+    static var downloadBase: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Uttr", isDirectory: true)
+            .appendingPathComponent("Models", isDirectory: true)
+    }
+
+    /// Creates the folder (owner-only, like Uttr's config) if needed.
+    static func ensureDirectory(at url: URL = downloadBase) throws {
+        try FileManager.default.createDirectory(
+            at: url, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+    }
+}
+
 /// `TranscriptionEngine` conformance backed by WhisperKit v1.0.0 (ADR-004).
 /// Model naming: settings store short IDs ("small.en"); WhisperKit repo model
 /// folders use the "openai_whisper-" prefix.
@@ -78,9 +99,14 @@ final class WhisperKitEngine: TranscriptionEngine {
 /// below, and callers (TranscriptionCoordinator) never run loadModel and
 /// transcribe concurrently for the same dictation.
 final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
+    private let downloadBase: URL
     private let lock = NSLock()
     private var whisperKit: WhisperKit?
     private var loadedModel: String?
+
+    init(downloadBase: URL = WhisperModelStorage.downloadBase) {
+        self.downloadBase = downloadBase
+    }
 
     // Synchronous accessors keep NSLock usage out of async contexts
     // (NSLock.lock/unlock are annotated noasync in Swift 6).
@@ -106,9 +132,11 @@ final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
     func loadModel(_ model: String) async throws {
         if isLoaded(model) { return }
 
-        // Downloads into WhisperKit's application-support location on first
-        // use; never into the app bundle. No audio involved.
-        let config = WhisperKitConfig(model: model)
+        // Downloads into Uttr's Application Support folder on first use
+        // (`WhisperModelStorage`); never into the app bundle or ~/Documents.
+        // No audio involved.
+        try WhisperModelStorage.ensureDirectory(at: downloadBase)
+        let config = WhisperKitConfig(model: model, downloadBase: downloadBase)
         let instance = try await WhisperKit(config)
         store(instance, model: model)
     }
@@ -136,6 +164,9 @@ final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
     /// - `suppressBlank: true`: don't emit leading blank/space tokens.
     /// - `withoutTimestamps: true` + `skipSpecialTokens: true`: we want plain
     ///   text to paste, never timestamp or special tokens.
+    /// - `chunkingStrategy: .vad`: clips longer than one 30 s window (up to
+    ///   the 10-minute cap) are split at pauses rather than at fixed 30 s
+    ///   marks, so words are not cut in half. Shorter clips are unaffected.
     static let dictationDecodeOptions = DecodingOptions(
         task: .transcribe,
         language: "en",
@@ -144,7 +175,8 @@ final class WhisperKitClient: WhisperTranscribing, @unchecked Sendable {
         usePrefillPrompt: true,
         skipSpecialTokens: true,
         withoutTimestamps: true,
-        suppressBlank: true
+        suppressBlank: true,
+        chunkingStrategy: .vad
     )
 }
 #else

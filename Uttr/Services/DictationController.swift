@@ -11,7 +11,7 @@ struct RealDictationClock: DictationClock {
     }
 }
 
-enum DictationMode: Sendable {
+enum DictationMode: Equatable, Sendable {
     case dictation
     case aiContent
 }

@@ -28,14 +28,16 @@ extension AudioRecording {
 ///   `minimumDuration`; deliberate short words are kept and padded (below).
 /// - Use RMS energy rather than peak amplitude to decide "no usable audio",
 ///   so quiet-but-real speech is no longer discarded on a single loud click.
-/// - Cap at 120 s (enforced by the controller's timer; validated defensively).
+/// - Cap at 10 minutes (enforced by the controller's timer). The cap guards
+///   against a stuck hotkey or a forgotten toggle; 10 min is the longest clip
+///   every cloud provider accepts once split into chunks (`CloudAudioChunker`).
 /// Usable-but-short clips are zero-padded up to `minimumDecodeWindow` by
 /// `rightPadded(_:)` so the decoder always sees a full analysis window
 /// instead of dropping or garbling the dictation.
 enum AudioPolicy {
     /// Below this we assume an accidental tap, not intentional dictation.
     static let minimumDuration: TimeInterval = 0.15
-    static let maximumDuration: TimeInterval = 120
+    static let maximumDuration: TimeInterval = 600
     /// Clips shorter than this (seconds) are right-padded with silence before
     /// decoding so short dictations aren't lost.
     static let minimumDecodeWindow: TimeInterval = 1.0

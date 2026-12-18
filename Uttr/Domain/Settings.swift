@@ -4,6 +4,7 @@ struct UttrSettings: Codable, Equatable, Sendable {
     var schemaVersion: Int = 1
     var hasCompletedOnboarding: Bool = false
     var hotkey: HotkeyConfig = HotkeyConfig()
+    var dictationTrigger: DictationTrigger = .holdToTalk
     var transcriptionEngine: TranscriptionEngineSelection = .automatic
     var whisperModel: String = "small.en"
     var cloudPolish: CloudPolishConfig = CloudPolishConfig()
@@ -98,6 +99,14 @@ struct UttrSettings: Codable, Equatable, Sendable {
             CloudTranscriptionConfig.timeoutRange.lowerBound,
             min(CloudTranscriptionConfig.timeoutRange.upperBound, cloudTranscription.timeoutSeconds))
     }
+}
+
+/// How the dictation hotkeys start and stop recording.
+enum DictationTrigger: String, Codable, Equatable, Sendable, CaseIterable {
+    /// Record while the key is held; release to transcribe.
+    case holdToTalk
+    /// Press once to start recording, press again to stop and transcribe.
+    case toggle
 }
 
 struct HotkeyConfig: Codable, Equatable, Sendable {
@@ -271,6 +280,8 @@ extension UttrSettings {
         self.schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         self.hasCompletedOnboarding = try container.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
         self.hotkey = try container.decodeIfPresent(HotkeyConfig.self, forKey: .hotkey) ?? HotkeyConfig()
+        self.dictationTrigger = try container.decodeIfPresent(
+            DictationTrigger.self, forKey: .dictationTrigger) ?? .holdToTalk
         self.transcriptionEngine = try container.decodeIfPresent(TranscriptionEngineSelection.self, forKey: .transcriptionEngine) ?? .automatic
         self.whisperModel = try container.decodeIfPresent(String.self, forKey: .whisperModel) ?? "small.en"
         self.cloudPolish = try container.decodeIfPresent(CloudPolishConfig.self, forKey: .cloudPolish) ?? CloudPolishConfig()

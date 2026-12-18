@@ -29,6 +29,12 @@ final class MockHotkeyService: HotkeyServiceProtocol, @unchecked Sendable {
         lastAIHotkey = hotkey
     }
 
+    private(set) var escapeCancelArmed = false
+
+    func setEscapeCancelArmed(_ armed: Bool) {
+        escapeCancelArmed = armed
+    }
+
     func beginCapture() {
         isCapturing = true
         captureCancelled = false
