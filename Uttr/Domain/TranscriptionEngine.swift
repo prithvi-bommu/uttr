@@ -28,6 +28,12 @@ protocol TranscriptionEngine: Sendable {
     func cancelCurrentWork() async
 }
 
+/// Which kind of engine is transcribing a dictation right now.
+enum TranscriptionSource: Equatable, Sendable {
+    case onDevice
+    case cloud(provider: String)
+}
+
 /// Cloud speech-to-text provider (Uttr Pro). Unlike `TranscriptionEngine`
 /// there is nothing to prepare: each call uploads the captured audio.
 protocol CloudSpeechTranscribing: Sendable {

@@ -203,9 +203,9 @@ struct SettingsTests {
         settings.sanitize()
         #expect(settings.cloudPolish.polishBudgetMs == 50)
 
-        settings.cloudPolish.polishBudgetMs = 5000
+        settings.cloudPolish.polishBudgetMs = 9000
         settings.sanitize()
-        #expect(settings.cloudPolish.polishBudgetMs == 2000)
+        #expect(settings.cloudPolish.polishBudgetMs == 5000)
     }
 
     // MARK: - Active provider config

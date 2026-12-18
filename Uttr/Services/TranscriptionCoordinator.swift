@@ -55,6 +55,14 @@ final class TranscriptionCoordinator {
     /// re-checked on every dictation.
     @ObservationIgnored var cloudTranscriberProvider: @MainActor () -> CloudSpeechTranscribing? = { nil }
 
+    /// Told which engine is transcribing right now (nil when done), so the
+    /// recording indicator can show cloud and on-device work differently.
+    /// Switches to `.onDevice` if a cloud request fails and falls back.
+    @ObservationIgnored var onSourceChange: @MainActor (TranscriptionSource?) -> Void = { _ in }
+
+    /// WhisperKit model behind `activeEngine`, to skip needless reloads.
+    @ObservationIgnored private var activeWhisperModel: String?
+
     @ObservationIgnored private var activeEngine: TranscriptionEngine?
     @ObservationIgnored private var prepareTask: Task<Void, Never>?
     @ObservationIgnored private let factory: TranscriptionEngineFactory
@@ -94,6 +102,17 @@ final class TranscriptionCoordinator {
         usesCloud = selection == .cloud
         let resolved = resolveEngineID(selection: selection)
 
+        // Switching between e.g. WhisperKit and Cloud keeps the same local
+        // engine. Rebuilding it threw away the loaded model and reloaded it
+        // from scratch (observed: 34 s), stalling the next dictation. Keep a
+        // loaded or loading engine; a failed one is rebuilt (retry).
+        let sameModel = resolved == .systemSpeech || whisperModel == activeWhisperModel
+        if activeEngine != nil, resolved == activeEngineID, sameModel,
+           preparationState == .ready || preparationState == .preparing {
+            logger.info("Engine unchanged — keeping the loaded model")
+            return
+        }
+
         let engine: TranscriptionEngine
         switch resolved {
         case .systemSpeech:
@@ -111,6 +130,7 @@ final class TranscriptionCoordinator {
         prepareTask?.cancel()
         activeEngine = engine
         activeEngineID = resolved
+        activeWhisperModel = resolved == .whisperKit ? whisperModel : nil
         preparationState = .preparing
 
         prepareTask = Task { [weak self] in
@@ -129,7 +149,9 @@ final class TranscriptionCoordinator {
     /// Transcribes captured audio with the active engine.
     /// Throws `UttrError.engineNotReady` when no engine is configured/ready.
     func transcribe(_ audio: CapturedAudio) async throws -> String {
+        defer { onSourceChange(nil) }
         if usesCloud, let cloud = cloudTranscriberProvider() {
+            onSourceChange(.cloud(provider: cloud.providerName))
             let start = Date()
             do {
                 let text = try await CloudAudioChunker.transcribe(audio, using: cloud)
@@ -149,6 +171,7 @@ final class TranscriptionCoordinator {
     }
 
     private func transcribeLocally(_ audio: CapturedAudio) async throws -> String {
+        onSourceChange(.onDevice)
         guard let engine = activeEngine else { throw UttrError.engineNotReady }
         if preparationState != .ready {
             // A dictation can race ahead of first-time preparation; wait for

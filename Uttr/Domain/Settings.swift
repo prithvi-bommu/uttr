@@ -41,7 +41,7 @@ struct UttrSettings: Codable, Equatable, Sendable {
             case .timeoutOutOfRange:
                 "Timeout must be between 1 and 20 seconds."
             case .budgetOutOfRange:
-                "Polish budget must be between 50 and 2000 milliseconds."
+                "AI Cleanup wait must be between 50 and 5000 milliseconds."
             }
         }
     }
@@ -75,7 +75,7 @@ struct UttrSettings: Codable, Equatable, Sendable {
         if cloudPolish.timeoutSeconds < 1 || cloudPolish.timeoutSeconds > 20 {
             throw ValidationError.timeoutOutOfRange
         }
-        if cloudPolish.polishBudgetMs < 50 || cloudPolish.polishBudgetMs > 2000 {
+        if !CloudPolishConfig.budgetRange.contains(cloudPolish.polishBudgetMs) {
             throw ValidationError.budgetOutOfRange
         }
     }
@@ -94,7 +94,9 @@ struct UttrSettings: Codable, Equatable, Sendable {
             whisperModel = "small.en"
         }
         cloudPolish.timeoutSeconds = max(1, min(20, cloudPolish.timeoutSeconds))
-        cloudPolish.polishBudgetMs = max(50, min(2000, cloudPolish.polishBudgetMs))
+        cloudPolish.polishBudgetMs = max(
+            CloudPolishConfig.budgetRange.lowerBound,
+            min(CloudPolishConfig.budgetRange.upperBound, cloudPolish.polishBudgetMs))
         cloudTranscription.timeoutSeconds = max(
             CloudTranscriptionConfig.timeoutRange.lowerBound,
             min(CloudTranscriptionConfig.timeoutRange.upperBound, cloudTranscription.timeoutSeconds))
@@ -137,9 +139,17 @@ struct CloudPolishConfig: Codable, Equatable, Sendable {
     var anthropic: ProviderConfig = ProviderConfig(apiKey: "", model: "claude-haiku-4-5")
     var gemini: ProviderConfig = ProviderConfig(apiKey: "", model: CloudPolishConfig.defaultGeminiModel)
     var timeoutSeconds: Int = 4
-    var polishBudgetMs: Int = 250
+    /// How long dictation waits for AI Cleanup before pasting the local text.
+    var polishBudgetMs: Int = CloudPolishConfig.defaultBudgetMs
 
     static let defaultGeminiModel = "gemini-3.5-flash-lite"
+
+    /// A cloud model round trip is typically 0.5–2 s. The original 250 ms
+    /// default was shorter than any real response, so cleanup never applied.
+    static let defaultBudgetMs = 1500
+    /// The original default; configs still holding it are moved to the new one.
+    static let legacyDefaultBudgetMs = 250
+    static let budgetRange = 50...5000
 }
 
 enum PolishProvider: String, Codable, Equatable, Sendable {
@@ -306,7 +316,10 @@ extension CloudPolishConfig {
         anthropic = try container.decodeIfPresent(ProviderConfig.self, forKey: .anthropic) ?? defaults.anthropic
         gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
-        polishBudgetMs = try container.decodeIfPresent(Int.self, forKey: .polishBudgetMs) ?? defaults.polishBudgetMs
+        let budget = try container.decodeIfPresent(Int.self, forKey: .polishBudgetMs) ?? defaults.polishBudgetMs
+        // 250 ms was the shipped default, not a choice: no cloud response
+        // fits in it, so carry those configs over to the working default.
+        polishBudgetMs = budget == Self.legacyDefaultBudgetMs ? Self.defaultBudgetMs : budget
     }
 }
 

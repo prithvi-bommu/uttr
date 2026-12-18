@@ -26,6 +26,9 @@ final class AppEnvironment {
 
         configStore.load()
         recordingIndicator = RecordingIndicatorController(recorder: recorder)
+        transcriptionCoordinator.onSourceChange = { [weak self] source in
+            self?.recordingIndicator.sourceChanged(source)
+        }
         dictationController = DictationController(
             appState: appState,
             recorder: recorder,
