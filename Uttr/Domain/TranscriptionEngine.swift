@@ -3,6 +3,7 @@ import Foundation
 enum TranscriptionEngineID: String, Sendable {
     case systemSpeech
     case whisperKit
+    case cloud
 }
 
 /// In-memory captured audio. Mono Float32 PCM at 16 kHz — the exact format
@@ -25,6 +26,13 @@ protocol TranscriptionEngine: Sendable {
     func prepare() async throws
     func transcribe(_ audio: CapturedAudio) async throws -> String
     func cancelCurrentWork() async
+}
+
+/// Cloud speech-to-text provider (Uttr Pro). Unlike `TranscriptionEngine`
+/// there is nothing to prepare: each call uploads the captured audio.
+protocol CloudSpeechTranscribing: Sendable {
+    var providerName: String { get }
+    func transcribe(_ audio: CapturedAudio) async throws -> String
 }
 
 /// Observable download/readiness state for the active local model,

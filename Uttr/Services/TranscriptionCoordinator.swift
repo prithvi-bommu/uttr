@@ -35,6 +35,9 @@ struct DefaultTranscriptionEngineFactory: TranscriptionEngineFactory {
 ///   its runtime integration is validated on macOS 26.
 /// - `systemSpeech`: System Speech, falling back to WhisperKit per dictation
 /// - `whisperKit`: always WhisperKit
+/// - `cloud`: audio goes to the cloud provider (Uttr Pro); WhisperKit is
+///   prepared as the local fallback and used whenever the cloud provider is
+///   unavailable (no Pro, no key) or a request fails.
 /// Prepares the active engine asynchronously, republishes preparation state
 /// for Settings, and invalidates on engine/model change.
 @MainActor
@@ -42,6 +45,15 @@ struct DefaultTranscriptionEngineFactory: TranscriptionEngineFactory {
 final class TranscriptionCoordinator {
     private(set) var preparationState: ModelPreparationState = .notPrepared
     private(set) var activeEngineID: TranscriptionEngineID?
+    /// True when the user selected the cloud engine.
+    private(set) var usesCloud = false
+    /// Engine that produced the most recent transcript (for metrics).
+    @ObservationIgnored private(set) var lastTranscriptionEngineID: TranscriptionEngineID?
+
+    /// Returns the cloud transcriber when it may be used right now, or nil.
+    /// The Uttr Pro gate lives in this closure (AppEnvironment), so it is
+    /// re-checked on every dictation.
+    @ObservationIgnored var cloudTranscriberProvider: @MainActor () -> CloudSpeechTranscribing? = { nil }
 
     @ObservationIgnored private var activeEngine: TranscriptionEngine?
     @ObservationIgnored private var prepareTask: Task<Void, Never>?
@@ -65,7 +77,7 @@ final class TranscriptionCoordinator {
         switch selection {
         case .whisperKit:
             return .whisperKit
-        case .automatic:
+        case .automatic, .cloud:
             return .whisperKit
         case .systemSpeech:
             if availability.isSystemSpeechAvailable, factory.makeSystemSpeechEngine() != nil {
@@ -79,6 +91,7 @@ final class TranscriptionCoordinator {
     /// Applies settings: builds the selected engine if it changed and kicks off
     /// background preparation. Never blocks the caller.
     func configure(selection: TranscriptionEngineSelection, whisperModel: String) {
+        usesCloud = selection == .cloud
         let resolved = resolveEngineID(selection: selection)
 
         let engine: TranscriptionEngine
@@ -89,7 +102,9 @@ final class TranscriptionCoordinator {
                 return
             }
             engine = systemEngine
-        case .whisperKit:
+        case .whisperKit, .cloud:
+            // `.cloud` never resolves here (the local engine behind cloud is
+            // WhisperKit); handled for exhaustiveness.
             engine = factory.makeWhisperKitEngine(model: whisperModel)
         }
 
@@ -114,6 +129,26 @@ final class TranscriptionCoordinator {
     /// Transcribes captured audio with the active engine.
     /// Throws `UttrError.engineNotReady` when no engine is configured/ready.
     func transcribe(_ audio: CapturedAudio) async throws -> String {
+        if usesCloud, let cloud = cloudTranscriberProvider() {
+            let start = Date()
+            do {
+                let text = try await cloud.transcribe(audio)
+                let ms = Int(Date().timeIntervalSince(start) * 1000)
+                logger.info(
+                    "Cloud transcription (\(cloud.providerName, privacy: .public)) in \(ms, privacy: .public) ms")
+                lastTranscriptionEngineID = .cloud
+                return text
+            } catch {
+                // A cancelled dictation must not fall through to a local run.
+                if Task.isCancelled { throw CancellationError() }
+                logger.error(
+                    "Cloud transcription failed, using local engine: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        return try await transcribeLocally(audio)
+    }
+
+    private func transcribeLocally(_ audio: CapturedAudio) async throws -> String {
         guard let engine = activeEngine else { throw UttrError.engineNotReady }
         if preparationState != .ready {
             // A dictation can race ahead of first-time preparation; wait for
@@ -121,6 +156,7 @@ final class TranscriptionCoordinator {
             await prepareTask?.value
             guard preparationState == .ready else { throw UttrError.engineNotReady }
         }
+        lastTranscriptionEngineID = engine.id
         return try await engine.transcribe(audio)
     }
 

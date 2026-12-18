@@ -31,6 +31,8 @@ enum TextPolisherFactory {
             return OpenAITextPolisher(config: providerConfig, timeout: timeout)
         case .anthropic:
             return AnthropicTextPolisher(config: providerConfig, timeout: timeout)
+        case .gemini:
+            return GeminiTextPolisher(config: providerConfig, timeout: timeout)
         }
     }
 
@@ -43,6 +45,8 @@ enum TextPolisherFactory {
             providerConfig = config.openAI
         case .anthropic:
             providerConfig = config.anthropic
+        case .gemini:
+            providerConfig = config.gemini
         }
 
         guard

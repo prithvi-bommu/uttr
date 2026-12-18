@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Cloud transcription engine (Uttr Pro): OpenAI (`gpt-transcribe`), Gemini (`generateContent` with inline audio) and Meta Muse Voice Transcribe, each with its own API key, model and Test Key; falls back to on-device WhisperKit when a request fails or Pro/key is missing
+- Gemini as a third AI Cleanup (cloud text polish) provider
+- AI Cleanup settings moved into the Transcription tab next to the engine choice; the old Text Polish tab is now Local Cleanup
+
 - macOS 26 System Speech engine backed by `SpeechAnalyzer`/`SpeechTranscriber`, including on-device asset preparation and automatic WhisperKit fallback on older systems
 - Working OpenAI and Anthropic cloud transcript polishers, wired after optional local cleanup with fail-open behavior
 - Unit coverage for cloud provider requests/parsing, pipeline ordering, and the System Speech adapter

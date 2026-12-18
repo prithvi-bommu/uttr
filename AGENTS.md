@@ -73,7 +73,8 @@ protocol, not on RevenueCat or EntitlementKit directly.
 | Free (always available) | Premium (Uttr Pro) |
 | --- | --- |
 | Hold-to-talk dictation | AI Content mode (⌥A hotkey) |
-| Local polish (rule-based, offline) | Cloud Text Polish (OpenAI / Anthropic) |
+| Local polish (rule-based, offline) | AI Cleanup / cloud text polish (OpenAI / Anthropic / Gemini) |
+| On-device transcription (WhisperKit, System Speech) | Cloud transcription (OpenAI / Gemini / Meta Muse) |
 
 ### Subscription plans
 
@@ -131,8 +132,8 @@ Premium features are blocked at four independent levels:
    locked premium banner instead of the enable toggle.
 2. **Hotkey dispatch** — `AppEnvironment.handleHotkeyEvent(.aiHotkeyDown)`
    checks `hasPremiumAccess` before processing.
-3. **Provider closures** — `aiProvider` and `cloudPolisherProvider` return `nil`
-   without premium access.
+3. **Provider closures** — `aiProvider`, `cloudPolisherProvider` and the
+   coordinator's `cloudTranscriberProvider` return `nil` without premium access.
 4. **Menu bar** — shows "✦ Upgrade to Uttr Pro…" for free-tier users.
 
 The deepest gate (provider closures) is authoritative.
