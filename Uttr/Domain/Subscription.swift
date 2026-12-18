@@ -94,6 +94,48 @@ enum RedemptionOutcome: Equatable, Sendable {
     case redeemedWithoutAccess
     /// The provider rejected the redemption.
     case failed
+    /// The browser returned to Uttr after checkout, but without a redemption
+    /// link (e.g. Redemption Links are off for this purchase link). The
+    /// customer still has the emailed link.
+    case returnedWithoutRedemptionLink
+}
+
+/// The link RevenueCat's checkout success page redirects to:
+/// `uttr://purchase-complete?redeem_url=<redemption link>`.
+///
+/// Configure it in the RevenueCat dashboard as the Web Purchase Link's
+/// "Redirect to a custom success page" URL. With Redemption Links enabled,
+/// RevenueCat appends `redeem_url` (the same one-time link it emails), so
+/// the purchase activates without the customer opening the email.
+enum PurchaseReturnLink {
+    static let scheme = "uttr"
+    static let host = "purchase-complete"
+
+    enum Parsed: Equatable {
+        /// Not a purchase-return link.
+        case notPurchaseReturn
+        /// A purchase return carrying a redemption link for this app.
+        case redemption(URL)
+        /// A purchase return without a usable redemption link: missing, or
+        /// on another scheme (never redeemed, so the return link cannot be
+        /// used to feed arbitrary URLs to the redemption flow).
+        case missingRedemptionLink
+    }
+
+    static func parse(_ url: URL, callbackScheme: String) -> Parsed {
+        guard url.scheme?.caseInsensitiveCompare(scheme) == .orderedSame,
+              url.host?.caseInsensitiveCompare(host) == .orderedSame
+        else { return .notPurchaseReturn }
+
+        guard
+            let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "redeem_url" })?.value,
+            let redemption = URL(string: value),
+            redemption.scheme?.caseInsensitiveCompare(callbackScheme) == .orderedSame
+        else { return .missingRedemptionLink }
+
+        return .redemption(redemption)
+    }
 }
 
 enum PaymentError: LocalizedError, Sendable {

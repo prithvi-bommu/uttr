@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Checkout returns straight to Uttr: the RevenueCat success page redirects to `uttr://purchase-complete` with the redemption link attached, so Uttr Pro activates without opening the email (requires the dashboard redirect setting; the emailed link still works)
+- Uttr now confirms the result of a purchase or redemption link with an alert instead of staying silent
+
 - Cloud transcription engine (Uttr Pro): OpenAI (`gpt-transcribe`), Gemini (`generateContent` with inline audio) and Meta Muse Voice Transcribe, each with its own API key, model and Test Key; falls back to on-device WhisperKit when a request fails or Pro/key is missing
 - Gemini as a third AI Cleanup (cloud text polish) provider
 - Model dropdowns for cloud transcription and AI Cleanup: known-good suggestions plus the provider's live model list (fetched with your key), with "Custom…" for any other model ID; timeouts are now steppers instead of plain-looking number fields
