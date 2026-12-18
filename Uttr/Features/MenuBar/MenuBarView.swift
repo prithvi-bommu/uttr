@@ -91,7 +91,9 @@ struct MenuBarView: View {
     /// whether the model is still downloading. Shown only when informative.
     private var engineLine: String? {
         guard let coordinator else { return nil }
-        let engine = coordinator.activeEngineID == .systemSpeech ? "System Speech" : "WhisperKit \(configStore.settings.whisperModel)"
+        let local = coordinator.activeEngineID == .systemSpeech
+            ? "System Speech" : "WhisperKit \(configStore.settings.whisperModel)"
+        let engine = coordinator.usesCloud ? "Offline fallback (\(local))" : local
         switch coordinator.preparationState {
         case .ready:
             return nil // healthy steady state — don't add noise

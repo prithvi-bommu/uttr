@@ -286,7 +286,7 @@ final class DictationController {
         }
         metrics.record(DictationRecord(
             startedAt: attemptStartedAt,
-            engineID: coordinator.activeEngineID,
+            engineID: coordinator.lastTranscriptionEngineID ?? coordinator.activeEngineID,
             result: result,
             audioDurationSeconds: audio?.duration ?? 0,
             hitMaxDuration: hitMaxDuration,

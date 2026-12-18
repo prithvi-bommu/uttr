@@ -37,11 +37,29 @@ struct PolishKeyTester: Sendable {
         ) else {
             return .unknownError("No provider selected")
         }
+        return await run(request, label: provider.rawValue)
+    }
 
+    /// Key/model check for a cloud transcription provider.
+    func test(
+        transcriptionProvider provider: CloudTranscriptionProvider,
+        config: ProviderConfig,
+        timeoutSeconds: Int
+    ) async -> PolishTestResult {
+        guard let request = Self.request(
+            transcriptionProvider: provider, config: config,
+            timeout: TimeInterval(timeoutSeconds)
+        ) else {
+            return .unknownError("Invalid model name")
+        }
+        return await run(request, label: "transcription-\(provider.rawValue)")
+    }
+
+    private func run(_ request: URLRequest, label: String) async -> PolishTestResult {
         do {
             let (_, status) = try await http.send(request)
             let result = Self.result(forStatus: status)
-            logger.info("Key test (\(provider.rawValue, privacy: .public)): HTTP \(status, privacy: .public)")
+            logger.info("Key test (\(label, privacy: .public)): HTTP \(status, privacy: .public)")
             return result
         } catch let error as URLError where error.code == .timedOut {
             return .timeout
@@ -89,6 +107,10 @@ struct PolishKeyTester: Sendable {
         case .anthropic:
             url = URL(string: "https://api.anthropic.com/v1/models/\(model)")!
             headers = ["x-api-key": key, "anthropic-version": "2023-06-01"]
+        case .gemini:
+            guard let geminiURL = GeminiAPI.modelURL(model: model) else { return nil }
+            url = geminiURL
+            headers = ["x-goog-api-key": key]
         }
 
         var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -97,6 +119,36 @@ struct PolishKeyTester: Sendable {
             request.setValue(value, forHTTPHeaderField: field)
         }
         return request
+    }
+}
+
+extension PolishKeyTester {
+    /// Model-lookup request for a cloud transcription provider. OpenAI and
+    /// Gemini reuse the polish checks; Meta uses `GET /v1/models/{model}`.
+    static func request(
+        transcriptionProvider provider: CloudTranscriptionProvider,
+        config: ProviderConfig,
+        timeout: TimeInterval
+    ) -> URLRequest? {
+        switch provider {
+        case .openAI:
+            return request(provider: .openAI, config: config, timeout: timeout)
+        case .gemini:
+            return request(provider: .gemini, config: config, timeout: timeout)
+        case .meta:
+            let model = config.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !model.isEmpty,
+                  model.rangeOfCharacter(from: CharacterSet(charactersIn: "/?#")) == nil,
+                  let encoded = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+                  let url = URL(string: "https://api.meta.ai/v1/models/\(encoded)")
+            else { return nil }
+            var request = URLRequest(url: url, timeoutInterval: timeout)
+            request.httpMethod = "GET"
+            request.setValue(
+                "Bearer \(config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines))",
+                forHTTPHeaderField: "Authorization")
+            return request
+        }
     }
 }
 

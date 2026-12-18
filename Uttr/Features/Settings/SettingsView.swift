@@ -54,12 +54,13 @@ struct SettingsView: View {
             TranscriptionSettingsView(
                 store: store,
                 coordinator: transcriptionCoordinator,
+                paymentGateway: paymentGateway,
                 onSelectionChanged: onTranscriptionChanged
             )
             .tabItem { Label("Transcription", systemImage: "waveform") }
 
-            PolishSettingsView(store: store, paymentGateway: paymentGateway)
-                .tabItem { Label("Text Polish", systemImage: "sparkles") }
+            PolishSettingsView(store: store)
+                .tabItem { Label("Local Cleanup", systemImage: "sparkles") }
 
             AIContentSettingsView(store: store, paymentGateway: paymentGateway, onConfigChanged: onAIConfigChanged)
                 .tabItem { Label("AI Content", systemImage: "wand.and.stars") }
@@ -73,6 +74,6 @@ struct SettingsView: View {
             SubscriptionSettingsView(paymentGateway: paymentGateway)
                 .tabItem { Label("Subscription", systemImage: "creditcard") }
         }
-        .frame(minWidth: 500, minHeight: 400)
+        .frame(minWidth: 560, minHeight: 520)
     }
 }

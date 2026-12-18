@@ -51,6 +51,10 @@ final class AppEnvironment {
                 PolishCoordinator(budgetMs: configStore.settings.cloudPolish.polishBudgetMs)
             }
         )
+        transcriptionCoordinator.cloudTranscriberProvider = { [configStore, gateway] in
+            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
+            return CloudTranscriberFactory.make(config: configStore.settings.cloudTranscription)
+        }
         configureTranscription()
         startHotkeyService()
         reconcileLoginItem()
