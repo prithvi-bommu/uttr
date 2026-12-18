@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The transcribing indicator shows which engine is working: a pulsing blue cloud with the provider's name for cloud transcription, the spinner with "on device" for WhisperKit and System Speech
+
 - Checkout returns straight to Uttr: the RevenueCat success page redirects to `uttr://purchase-complete` with the redemption link attached, so Uttr Pro activates without opening the email (requires the dashboard redirect setting; the emailed link still works)
 - Uttr now confirms the result of a purchase or redemption link with an alert instead of staying silent
 
@@ -30,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 6 new unit tests for `UpdaterService` (248 total, 0 failures)
 
 ### Fixed
+
+- Switching the transcription engine (e.g. WhisperKit ↔ Cloud) no longer reloads the already-loaded speech model; the reload took up to 34 s and stalled the next dictation
+- AI Cleanup is now actually applied: the wait for it defaults to 1500 ms (was 250 ms, shorter than any cloud response) and can go up to 5 s; configs on the old default move to the new one
 
 - WhisperKit models are stored in `~/Library/Application Support/Uttr/Models` instead of WhisperKit's default `~/Documents/huggingface`. Reading `~/Documents` needs a macOS privacy grant that each new build had to get again; while it was denied the model failed to load and every dictation ended in "Transcription engine is not ready". Existing models are downloaded once more into the new folder
 

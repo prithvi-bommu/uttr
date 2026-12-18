@@ -59,7 +59,7 @@ struct CloudPolishSection: View {
             Section("AI Cleanup Timing") {
                 NumberStepperRow(
                     title: "Wait for cleanup",
-                    value: binding(\.polishBudgetMs), range: 50...2000, step: 50, unit: "ms",
+                    value: binding(\.polishBudgetMs), range: CloudPolishConfig.budgetRange, step: 250, unit: "ms",
                     help: "If cleanup takes longer, Uttr pastes the uncleaned text instead.")
                 NumberStepperRow(
                     title: "Request timeout",

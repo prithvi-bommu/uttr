@@ -19,7 +19,7 @@ struct PolishResult: Sendable {
 }
 
 struct PolishCoordinator: Sendable {
-    static let defaultBudgetMs: Int = 250
+    static let defaultBudgetMs: Int = CloudPolishConfig.defaultBudgetMs
 
     let budgetMs: Int
     private let logger = Logger(subsystem: "com.uttr.app", category: "polish")

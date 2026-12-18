@@ -9,10 +9,14 @@ import SwiftUI
 final class RecordingIndicatorModel {
     enum Phase: Equatable {
         case recording
-        case working(label: String) // transcribing / polishing / pasting
+        /// Styled by `source`: cloud and on-device look different.
+        case transcribing
+        case working(label: String) // polishing / asking AI / pasting
     }
 
     var phase: Phase = .recording
+    /// Which engine is transcribing; nil until the engine starts.
+    var source: TranscriptionSource?
     /// Smoothed input level 0...1 for the waveform.
     var level: Float = 0
 }
@@ -49,6 +53,8 @@ struct RecordingIndicatorView: View {
                 Text("Listening")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
+            case .transcribing:
+                TranscribingContent(source: model.source)
             case .working(let label):
                 ProgressView()
                     .controlSize(.small)
@@ -71,8 +77,52 @@ struct RecordingIndicatorView: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Uttr recording indicator")
-        .accessibilityValue(model.phase == .recording ? "Listening" : "Working")
+        .accessibilityValue(accessibilityValue)
         .allowsHitTesting(false)
+    }
+}
+
+extension RecordingIndicatorView {
+    var accessibilityValue: String {
+        switch model.phase {
+        case .recording: "Listening"
+        case .transcribing: TranscribingContent.label(for: model.source)
+        case .working(let label): label
+        }
+    }
+}
+
+/// Transcribing looks different per engine so it is clear at a glance
+/// whether audio is being processed in the cloud or on this Mac:
+/// - cloud: a pulsing blue cloud and the provider's name;
+/// - on device: the spinner with "on device".
+struct TranscribingContent: View {
+    let source: TranscriptionSource?
+
+    static func label(for source: TranscriptionSource?) -> String {
+        switch source {
+        case .cloud(let provider): "Transcribing · \(provider)"
+        case .onDevice: "Transcribing on device"
+        case nil: "Transcribing…"
+        }
+    }
+
+    var body: some View {
+        switch source {
+        case .cloud:
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color(red: 0.45, green: 0.75, blue: 1.0))
+                .symbolEffect(.pulse, options: .repeating)
+        case .onDevice, nil:
+            ProgressView()
+                .controlSize(.small)
+                .tint(.white)
+        }
+        Text(Self.label(for: source))
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.white.opacity(0.9))
+            .lineLimit(1)
     }
 }
 
@@ -189,7 +239,7 @@ final class RecordingIndicatorController {
             startLevelPolling()
         case .transcribing:
             stopLevelPolling()
-            model.phase = .working(label: "Transcribing…")
+            model.phase = .transcribing
             show()
         case .polishing:
             model.phase = .working(label: "Polishing…")
@@ -203,9 +253,19 @@ final class RecordingIndicatorController {
             show()
         case .idle, .awaitingHotkey, .blocked:
             stopLevelPolling()
+            model.source = nil
             hide()
         }
     }
+
+    /// Call when the engine doing the transcription changes (or finishes).
+    func sourceChanged(_ source: TranscriptionSource?) {
+        model.source = source
+    }
+
+    /// Current indicator state, for tests.
+    var currentPhase: RecordingIndicatorModel.Phase { model.phase }
+    var currentSource: TranscriptionSource? { model.source }
 
     // MARK: - Private
 
