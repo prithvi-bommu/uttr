@@ -7,6 +7,8 @@ struct OnboardingView: View {
     @State private var micStatus: PermissionStatus = .unknown
     @State private var inputStatus: PermissionStatus = .unknown
     @State private var accessibilityStatus: PermissionStatus = .unknown
+    /// Watches for a grant made in System Settings (see `watchForGrant`).
+    @State private var grantWatch: Task<Void, Never>?
     let permissionService: PermissionChecking
     var hotkeyDisplay: String = "Control + Option + Space"
     let onComplete: () -> Void
@@ -52,7 +54,11 @@ struct OnboardingView: View {
             refreshStatuses()
         }
         .onChange(of: step) {
+            stopWatchingForGrant()
             refreshStatuses()
+        }
+        .onDisappear {
+            stopWatchingForGrant()
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -76,6 +82,39 @@ struct OnboardingView: View {
         micStatus = permissionService.microphoneStatus()
         inputStatus = permissionService.inputMonitoringStatus()
         accessibilityStatus = permissionService.accessibilityStatus()
+    }
+
+    /// Uttr has no Dock icon, so when a macOS permission prompt closes,
+    /// macOS returns focus to the previously frontmost app and this window
+    /// ends up behind everything. Bring it back.
+    private func bringSetupToFront() {
+        WindowFocus.focusWindow(sceneID: "onboarding")
+    }
+
+    /// Input Monitoring and Accessibility are granted in System Settings,
+    /// which then covers this window. Check every second (cheap, local
+    /// calls) and come back to the front as soon as the grant appears;
+    /// never while the user is still in System Settings. Gives up after
+    /// five minutes or when the step changes.
+    private func watchForGrant(_ status: @escaping @MainActor () -> PermissionStatus) {
+        stopWatchingForGrant()
+        let initial = status()
+        grantWatch = Task { @MainActor in
+            for _ in 0..<300 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                if OnboardingFocus.shouldReturnToSetup(previous: initial, current: status()) {
+                    refreshStatuses()
+                    bringSetupToFront()
+                    return
+                }
+            }
+        }
+    }
+
+    private func stopWatchingForGrant() {
+        grantWatch?.cancel()
+        grantWatch = nil
     }
 
     @ViewBuilder
@@ -120,6 +159,8 @@ struct OnboardingView: View {
             requestAction: {
                 Task { @MainActor in
                     micStatus = await permissionService.requestMicrophone()
+                    // The system prompt has closed by the time this returns.
+                    bringSetupToFront()
                 }
             },
             action: { permissionService.openMicrophoneSettings() },
@@ -128,6 +169,7 @@ struct OnboardingView: View {
             repairAction: {
                 Task { @MainActor in
                     micStatus = await permissionService.repairMicrophone()
+                    bringSetupToFront()
                 }
             }
         )
@@ -143,10 +185,12 @@ struct OnboardingView: View {
             requestAction: {
                 permissionService.requestInputMonitoring()
                 refreshStatuses()
+                watchForGrant { permissionService.inputMonitoringStatus() }
             },
             action: {
                 permissionService.openInputMonitoringSettings()
                 permissionService.revealAppForManualAdd()
+                watchForGrant { permissionService.inputMonitoringStatus() }
             },
             actionLabel: "Open Settings + Show App",
             note: "If Uttr isn't listed in the pane, drag the Uttr icon from the Finder window into the list (or click + and pick it). macOS may offer to quit and reopen Uttr — accept it; this is the last step of setup.",
@@ -168,8 +212,12 @@ struct OnboardingView: View {
             requestAction: {
                 permissionService.requestAccessibility()
                 refreshStatuses()
+                watchForGrant { permissionService.accessibilityStatus() }
             },
-            action: { permissionService.openAccessibilitySettings() },
+            action: {
+                permissionService.openAccessibilitySettings()
+                watchForGrant { permissionService.accessibilityStatus() }
+            },
             actionLabel: "Open System Settings",
             note: "After granting, quit and reopen Uttr for the change to take effect."
         )
@@ -295,5 +343,13 @@ enum OnboardingStep: Int, CaseIterable {
 
     var previous: OnboardingStep {
         OnboardingStep(rawValue: rawValue - 1) ?? .welcome
+    }
+}
+
+/// When the setup window should come back to the front after the user went
+/// to System Settings: only on the change to granted.
+enum OnboardingFocus {
+    static func shouldReturnToSetup(previous: PermissionStatus, current: PermissionStatus) -> Bool {
+        previous != .granted && current == .granted
     }
 }
