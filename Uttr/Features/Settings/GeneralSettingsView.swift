@@ -9,6 +9,7 @@ struct GeneralSettingsView: View {
     /// Applies the login-item change to the system; returns false on refusal.
     /// Nil (previews/tests) falls back to persisting the setting only.
     var onStartAtLoginChanged: ((Bool) -> Bool)? = nil
+    var onPreviewIndicator: (() -> Void)?
     var updater: UpdaterServicing?
     var fnUsage: FnUsageChecking = RealFnUsageService()
 
@@ -38,6 +39,8 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.red)
                 }
             }
+
+            indicatorSection
 
             if let updater {
                 Section("Updates") {
@@ -147,6 +150,25 @@ struct GeneralSettingsView: View {
         ) { _ in
             // Re-check after the user returns from System Settings.
             refreshFnAction()
+        }
+    }
+
+    private var indicatorSection: some View {
+        Section("Recording Indicator") {
+            Picker("Style:", selection: Binding(
+                get: { store.settings.indicatorStyle },
+                set: { newValue in try? store.update { $0.indicatorStyle = newValue } }
+            )) {
+                Text("Classic").tag(IndicatorStyle.classic)
+                Text("Waveform").tag(IndicatorStyle.waveform)
+                Text("Upload").tag(IndicatorStyle.upload)
+            }
+            .pickerStyle(.radioGroup)
+            Button("Preview") { onPreviewIndicator?() }
+                .disabled(appState.dictationState != .idle)
+            Text("Temporary: pick the style you like; the others will be removed.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 

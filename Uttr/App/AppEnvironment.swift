@@ -25,7 +25,10 @@ final class AppEnvironment {
         Task { await gateway.configure() }
 
         configStore.load()
-        recordingIndicator = RecordingIndicatorController(recorder: recorder)
+        recordingIndicator = RecordingIndicatorController(
+            recorder: recorder,
+            styleProvider: { [configStore] in configStore.settings.indicatorStyle }
+        )
         transcriptionCoordinator.onSourceChange = { [weak self] source in
             self?.recordingIndicator.sourceChanged(source)
         }
@@ -66,6 +69,13 @@ final class AppEnvironment {
             // Escape cancels any in-progress recording, held or toggled.
             self?.hotkeyService.setEscapeCancelArmed(state.isRecording)
         }
+    }
+
+    /// Plays a scripted run of the recording pill in the chosen style.
+    /// Does nothing while a real dictation is in progress.
+    func previewIndicator() {
+        guard appState.dictationState == .idle else { return }
+        recordingIndicator.preview()
     }
 
     /// Applies the user's start-at-login choice to the system and persists it.

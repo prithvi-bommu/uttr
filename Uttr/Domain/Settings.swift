@@ -1,5 +1,11 @@
 import Foundation
 
+/// Look of the floating recording pill's transcribing/pasting symbols.
+/// Temporary comparison setting: one style will be kept and the rest removed.
+enum IndicatorStyle: String, Codable, CaseIterable, Sendable {
+    case classic, waveform, upload
+}
+
 struct UttrSettings: Codable, Equatable, Sendable {
     var schemaVersion: Int = 1
     var hasCompletedOnboarding: Bool = false
@@ -12,6 +18,7 @@ struct UttrSettings: Codable, Equatable, Sendable {
     var localPolish: LocalPolishConfig = LocalPolishConfig()
     var aiContent: AIContentConfig = AIContentConfig()
     var startAtLogin: Bool = false
+    var indicatorStyle: IndicatorStyle = .classic
 
     static let `default` = UttrSettings()
 
@@ -300,6 +307,7 @@ extension UttrSettings {
         self.localPolish = try container.decodeIfPresent(LocalPolishConfig.self, forKey: .localPolish) ?? LocalPolishConfig()
         self.aiContent = try container.decodeIfPresent(AIContentConfig.self, forKey: .aiContent) ?? AIContentConfig()
         self.startAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startAtLogin) ?? false
+        self.indicatorStyle = try container.decodeIfPresent(IndicatorStyle.self, forKey: .indicatorStyle) ?? .classic
     }
 }
 

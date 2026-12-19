@@ -35,6 +35,7 @@ struct UttrApp: App {
                 onTranscriptionChanged: { env.configureTranscription() },
                 onStartAtLoginChanged: { env.applyStartAtLogin($0) },
                 onAIConfigChanged: { env.applyAIHotkey() },
+                onPreviewIndicator: { env.previewIndicator() },
                 updater: env.updaterService
             )
         }
