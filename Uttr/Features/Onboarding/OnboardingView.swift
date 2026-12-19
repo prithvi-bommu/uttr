@@ -49,8 +49,15 @@ struct OnboardingView: View {
             }
             .padding()
         }
-        .frame(width: 500, height: 400)
+        .frame(width: 520, height: 460)
         .onAppear {
+            // As a Dock-less accessory app, macOS gives focus back to the
+            // previous app when a permission prompt closes, and the setup
+            // window sinks behind everything. While setup is open, behave
+            // like a normal app (Dock icon, ⌘-Tab) so focus returns here and
+            // the window is always findable. Back to menu-bar-only on close.
+            NSApplication.shared.setActivationPolicy(.regular)
+            bringSetupToFront()
             refreshStatuses()
         }
         .onChange(of: step) {
@@ -59,6 +66,7 @@ struct OnboardingView: View {
         }
         .onDisappear {
             stopWatchingForGrant()
+            NSApplication.shared.setActivationPolicy(.accessory)
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -89,6 +97,13 @@ struct OnboardingView: View {
     /// ends up behind everything. Bring it back.
     private func bringSetupToFront() {
         WindowFocus.focusWindow(sceneID: "onboarding")
+        // macOS can hand focus back to the previous app a moment after a
+        // prompt closes, undoing the first attempt; try again shortly after.
+        for delay in [0.4, 1.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                WindowFocus.focusWindow(sceneID: "onboarding")
+            }
+        }
     }
 
     /// Input Monitoring and Accessibility are granted in System Settings,
@@ -203,7 +218,31 @@ struct OnboardingView: View {
     }
 
     private var accessibilityStep: some View {
-        permissionStep(
+        if PasteAccessGuidance.usesProtectionOverride() {
+            // macOS 27.3 moved apps that press keys in other apps (Uttr
+            // pastes with ⌘V) from Accessibility to System & App Protection
+            // Override. There is no prompt any more: the user adds the app
+            // with +. The request call still lists Uttr under "Recently
+            // Requested" in that sheet, so make it part of the button.
+            return AnyView(permissionStep(
+                icon: "hand.tap",
+                title: "Allow Pasting",
+                description: "Uttr types your text into other apps by pressing ⌘V for you. "
+                    + "On this version of macOS that needs System & App Protection Override.",
+                status: accessibilityStatus,
+                requestLabel: nil,
+                requestAction: {},
+                action: {
+                    permissionService.requestAccessibility()
+                    permissionService.openAccessibilitySettings()
+                    watchForGrant { permissionService.accessibilityStatus() }
+                },
+                actionLabel: "Open System Settings",
+                guide: PasteAccessGuidance.protectionOverrideSteps,
+                note: "If Uttr doesn\u{2019}t show Granted after a few seconds, quit and reopen Uttr."
+            ))
+        }
+        return AnyView(permissionStep(
             icon: "universal.access",
             title: "Accessibility",
             description: "Uttr needs Accessibility access to paste transcribed text into other applications using a simulated keyboard shortcut.",
@@ -220,7 +259,7 @@ struct OnboardingView: View {
             },
             actionLabel: "Open System Settings",
             note: "After granting, quit and reopen Uttr for the change to take effect."
-        )
+        ))
     }
 
     private var doneStep: some View {
@@ -256,73 +295,20 @@ struct OnboardingView: View {
         title: String,
         description: String,
         status: PermissionStatus,
-        requestLabel: String,
+        requestLabel: String?,
         requestAction: @escaping () -> Void,
         action: @escaping () -> Void,
         actionLabel: String,
+        guide: [String] = [],
         note: String? = nil,
         repairLabel: String? = nil,
         repairAction: (() -> Void)? = nil
     ) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 48))
-                .foregroundStyle(.blue)
-
-            Text(title)
-                .font(.title2)
-                .fontWeight(.bold)
-
-            Text(description)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-
-            HStack {
-                statusLabel(status)
-                Spacer()
-                if status != .granted {
-                    Button(requestLabel) {
-                        requestAction()
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                Button(actionLabel) {
-                    action()
-                }
-            }
-            .padding()
-            .background(.quaternary)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            if let note {
-                Text(note)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-            }
-
-            if status != .granted, let repairLabel, let repairAction {
-                Button(repairLabel) {
-                    repairAction()
-                }
-                .buttonStyle(.link)
-                .font(.caption)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func statusLabel(_ status: PermissionStatus) -> some View {
-        switch status {
-        case .granted:
-            Label("Granted", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-        case .notGranted:
-            Label("Not Granted", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
-        case .unknown:
-            Label("Check Required", systemImage: "questionmark.circle.fill")
-                .foregroundStyle(.secondary)
-        }
+        PermissionStepView(
+            icon: icon, title: title, description: description, status: status,
+            requestLabel: requestLabel, requestAction: requestAction,
+            action: action, actionLabel: actionLabel, guide: guide, note: note,
+            repairLabel: repairLabel, repairAction: repairAction)
     }
 }
 
@@ -352,4 +338,21 @@ enum OnboardingFocus {
     static func shouldReturnToSetup(previous: PermissionStatus, current: PermissionStatus) -> Bool {
         previous != .granted && current == .granted
     }
+}
+
+/// macOS 27.3 moved "control other apps / press keys" from Accessibility to
+/// System & App Protection Override, which has no request prompt.
+enum PasteAccessGuidance {
+    static func usesProtectionOverride(
+        _ version: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+    ) -> Bool {
+        (version.majorVersion, version.minorVersion) >= (27, 3)
+    }
+
+    static let protectionOverrideSteps = [
+        "Click Open System Settings.",
+        "Click + below the list.",
+        "Choose Uttr (under Recently Requested, or from Applications).",
+        "Choose Override System Protections (not Choose Apps) and confirm.",
+    ]
 }

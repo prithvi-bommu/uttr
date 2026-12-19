@@ -51,8 +51,12 @@ struct PermissionsSettingsView: View {
                 )
 
                 permissionRow(
-                    title: "Accessibility",
-                    description: "Required to paste transcribed text into other applications.",
+                    title: PasteAccessGuidance.usesProtectionOverride()
+                        ? "System & App Protection Override" : "Accessibility",
+                    description: PasteAccessGuidance.usesProtectionOverride()
+                        ? "Required to paste text into other apps. In System Settings, click +, choose Uttr, "
+                            + "then Override System Protections."
+                        : "Required to paste transcribed text into other applications.",
                     status: accessibilityStatus,
                     actions: .init(
                         request: {

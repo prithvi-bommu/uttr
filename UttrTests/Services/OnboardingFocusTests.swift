@@ -28,3 +28,29 @@ struct OnboardingFocusTests {
         #expect(!WindowFocus.identifierMatches("com_apple_SwiftUI_Settings_window", marker: "onboarding"))
     }
 }
+
+@Suite("Paste permission guidance by macOS version")
+struct PasteAccessGuidanceTests {
+    private func version(_ major: Int, _ minor: Int) -> OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0)
+    }
+
+    @Test("macOS 27.3 and later use System & App Protection Override")
+    func newPane() {
+        #expect(PasteAccessGuidance.usesProtectionOverride(version(27, 3)))
+        #expect(PasteAccessGuidance.usesProtectionOverride(version(27, 4)))
+        #expect(PasteAccessGuidance.usesProtectionOverride(version(28, 0)))
+    }
+
+    @Test("earlier versions keep the Accessibility prompt")
+    func oldPane() {
+        #expect(!PasteAccessGuidance.usesProtectionOverride(version(27, 2)))
+        #expect(!PasteAccessGuidance.usesProtectionOverride(version(26, 5)))
+        #expect(!PasteAccessGuidance.usesProtectionOverride(version(15, 0)))
+    }
+
+    @Test("the steps tell users to pick Override, not Choose Apps")
+    func steps() {
+        #expect(PasteAccessGuidance.protectionOverrideSteps.contains { $0.contains("Override System Protections") })
+    }
+}
