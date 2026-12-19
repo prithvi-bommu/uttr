@@ -25,10 +25,10 @@ final class AppEnvironment {
         Task { await gateway.configure() }
 
         configStore.load()
-        recordingIndicator = RecordingIndicatorController(recorder: recorder)
-        transcriptionCoordinator.onSourceChange = { [weak self] source in
-            self?.recordingIndicator.sourceChanged(source)
-        }
+        recordingIndicator = RecordingIndicatorController(
+            recorder: recorder,
+            styleProvider: { [configStore] in configStore.settings.indicatorStyle }
+        )
         dictationController = DictationController(
             appState: appState,
             recorder: recorder,
@@ -62,10 +62,7 @@ final class AppEnvironment {
                 PolishCoordinator(budgetMs: configStore.settings.cloudPolish.polishBudgetMs)
             }
         )
-        transcriptionCoordinator.cloudTranscriberProvider = { [configStore, gateway] in
-            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
-            return CloudTranscriberFactory.make(config: configStore.settings.cloudTranscription)
-        }
+        wireTranscriptionCallbacks(gateway: gateway)
         configureTranscription()
         startHotkeyService()
         reconcileLoginItem()
@@ -73,6 +70,25 @@ final class AppEnvironment {
             self?.recordingIndicator.stateChanged(state)
             // Escape cancels any in-progress recording, held or toggled.
             self?.hotkeyService.setEscapeCancelArmed(state.isRecording)
+        }
+    }
+
+    /// Plays a scripted run of the recording pill in the chosen style.
+    /// Does nothing while a real dictation is in progress.
+    func previewIndicator() {
+        guard appState.dictationState == .idle else { return }
+        recordingIndicator.preview()
+    }
+
+    /// Connects the transcription coordinator to the recording indicator and
+    /// to cloud transcription (gated on Uttr Pro, re-checked per dictation).
+    private func wireTranscriptionCallbacks(gateway: any PaymentGateway) {
+        transcriptionCoordinator.onSourceChange = { [weak self] source in
+            self?.recordingIndicator.sourceChanged(source)
+        }
+        transcriptionCoordinator.cloudTranscriberProvider = { [configStore, gateway] in
+            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
+            return CloudTranscriberFactory.make(config: configStore.settings.cloudTranscription)
         }
     }
 

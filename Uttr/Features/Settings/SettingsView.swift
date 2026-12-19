@@ -11,6 +11,7 @@ struct SettingsView: View {
     private let onTranscriptionChanged: (() -> Void)?
     private let onStartAtLoginChanged: ((Bool) -> Bool)?
     private let onAIConfigChanged: (() -> Void)?
+    private let onPreviewIndicator: (() -> Void)?
     private let updater: UpdaterServicing?
 
     init(
@@ -24,6 +25,7 @@ struct SettingsView: View {
         onTranscriptionChanged: (() -> Void)? = nil,
         onStartAtLoginChanged: ((Bool) -> Bool)? = nil,
         onAIConfigChanged: (() -> Void)? = nil,
+        onPreviewIndicator: (() -> Void)? = nil,
         updater: UpdaterServicing? = nil
     ) {
         self._store = State(initialValue: store)
@@ -36,6 +38,7 @@ struct SettingsView: View {
         self.onTranscriptionChanged = onTranscriptionChanged
         self.onStartAtLoginChanged = onStartAtLoginChanged
         self.onAIConfigChanged = onAIConfigChanged
+        self.onPreviewIndicator = onPreviewIndicator
         self.updater = updater
     }
 
@@ -54,6 +57,7 @@ struct SettingsView: View {
                 onBeginCapture: onBeginCapture,
                 onCancelCapture: onCancelCapture,
                 onStartAtLoginChanged: onStartAtLoginChanged,
+                onPreviewIndicator: onPreviewIndicator,
                 updater: updater
             )
             .tabItem { Label("General", systemImage: "gear") }
