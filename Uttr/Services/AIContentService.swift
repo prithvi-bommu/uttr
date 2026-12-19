@@ -28,6 +28,14 @@ enum AIContentError: LocalizedError {
 enum AIContentProviderFactory {
     static func make(config: AIContentConfig) -> AIContentGenerating {
         switch config.provider {
+        case .openAI:
+            return OpenAICompatibleProvider(
+                config: HTTPProviderConfig(
+                    baseURL: HTTPProviderConfig.openAIBaseURL,
+                    apiKey: config.openAI.apiKey,
+                    model: config.openAI.model),
+                systemPrompt: config.systemPrompt,
+                timeout: TimeInterval(config.timeoutSeconds))
         case .httpEndpoint:
             return OpenAICompatibleProvider(
                 config: config.http,

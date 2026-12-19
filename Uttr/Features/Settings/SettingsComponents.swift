@@ -1,24 +1,22 @@
 import SwiftUI
 
-/// Model + API key + "Test Key…" for one cloud provider. Shared by cloud
-/// transcription and AI cleanup so both behave identically.
+/// Model choice for one cloud provider. The API key itself lives in
+/// Settings → API Keys; this section only reads it to load the provider's
+/// live model list, and points there when it is missing.
 ///
 /// The model is a dropdown: known-good suggestions, plus the provider's live
-/// model list (fetched with the key once one is entered), plus "Custom…" for
-/// any other model ID.
-struct ProviderCredentialsSection: View {
+/// model list, plus "Custom…" for any other model ID.
+struct ModelPickerSection: View {
     let title: String
-    @Binding var apiKey: String
     @Binding var model: String
     let source: ModelCatalogSource
-    let disclosure: String
-    /// Runs the provider's key/model check (sends only the key and model name).
-    let testKey: (_ apiKey: String, _ model: String) async -> PolishTestResult
+    let keyProvider: APIKeyProvider
+    /// The shared key for `keyProvider` (read-only here).
+    let apiKey: String
+    let onOpenAPIKeys: (() -> Void)?
+    var footnote: String?
     var catalog = ModelCatalog()
 
-    @State private var revealKey = false
-    @State private var testing = false
-    @State private var testResult: String?
     @State private var customModel = false
     @State private var fetchedModels: [String] = []
     @State private var fetchStatus: String?
@@ -32,6 +30,10 @@ struct ProviderCredentialsSection: View {
 
     var body: some View {
         Section(title) {
+            if !hasKey {
+                MissingKeyNotice(provider: keyProvider, onOpenAPIKeys: onOpenAPIKeys)
+            }
+
             Picker("Model", selection: modelSelection) {
                 ForEach(ModelCatalog.options(suggestions: suggestions, fetched: fetchedModels, current: model),
                         id: \.self) { id in
@@ -45,69 +47,33 @@ struct ProviderCredentialsSection: View {
                 TextField("Custom model", text: $model, prompt: Text("Exact model ID from the provider"))
             }
 
-            HStack {
-                Button(fetching ? "Loading models…" : "Refresh Model List") { Task { await loadModels() } }
-                    .disabled(fetching || !hasKey)
-                if let fetchStatus {
-                    Text(fetchStatus)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if !hasKey {
-                    Text("Add your API key to see all of this provider\u{2019}s models.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            LabeledContent("API Key") {
+            if hasKey {
                 HStack {
-                    Group {
-                        if revealKey {
-                            TextField("API Key", text: $apiKey, prompt: Text("Paste your key"))
-                        } else {
-                            SecureField("API Key", text: $apiKey, prompt: Text("Paste your key"))
-                        }
+                    Button(fetching ? "Loading models…" : "Refresh Model List") { Task { await loadModels() } }
+                        .disabled(fetching)
+                    if let fetchStatus {
+                        Text(fetchStatus)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    Toggle("Show", isOn: $revealKey)
-                        .toggleStyle(.checkbox)
                 }
             }
 
-            HStack {
-                Button(testing ? "Testing…" : "Test Key…") { runTest() }
-                    .disabled(testing || !hasKey)
-                if testing {
-                    ProgressView().controlSize(.small)
-                }
-            }
-
-            if let testResult {
-                Text(testResult)
+            if let footnote {
+                Text(footnote)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
-            Text(disclosure)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
-                .accessibilityIdentifier("plaintextDisclosure")
         }
-        // A different provider is a different key and model list.
+        // A different provider has a different model list.
         .onChange(of: title) {
-            testResult = nil
             fetchedModels = []
             fetchStatus = nil
             customModel = false
         }
-        // Load the live list when the section appears, the provider changes,
-        // or the key changes (debounced while typing).
+        // Load the live list when shown and whenever the provider or key changes.
         .task(id: "\(title)|\(apiKey)") {
             guard hasKey else { return }
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            guard !Task.isCancelled else { return }
             await loadModels()
         }
     }
@@ -138,16 +104,38 @@ struct ProviderCredentialsSection: View {
             fetchStatus = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
+}
 
-    private func runTest() {
-        testing = true
-        testResult = nil
-        let key = apiKey
-        let modelName = model
-        Task {
-            let result = await testKey(key, modelName)
-            testResult = result.displayText
-            testing = false
+/// "Add your OpenAI key in API Keys" with a button that opens that tab.
+struct MissingKeyNotice: View {
+    let provider: APIKeyProvider
+    let onOpenAPIKeys: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Label("Add your \(provider.displayName) key in API Keys to use this.",
+                  systemImage: "key.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+            Spacer()
+            if let onOpenAPIKeys {
+                Button("Open API Keys", action: onOpenAPIKeys)
+                    .controlSize(.small)
+            }
+        }
+    }
+}
+
+/// Collapsed "Advanced" section for settings few people change.
+struct AdvancedSection<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var expanded = false
+
+    var body: some View {
+        Section {
+            DisclosureGroup("Advanced", isExpanded: $expanded) {
+                content
+            }
         }
     }
 }

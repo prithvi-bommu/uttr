@@ -1,11 +1,14 @@
 import SwiftUI
 
+/// How speech becomes text: the engine (on device or cloud), the cloud
+/// provider and model, and the offline WhisperKit model. Cleanup of the
+/// resulting text lives in the Cleanup tab; keys live in API Keys.
 struct TranscriptionSettingsView: View {
     @Bindable var store: ConfigurationStore
     var coordinator: TranscriptionCoordinator?
     var paymentGateway: (any PaymentGateway)?
     var onSelectionChanged: (() -> Void)?
-    var keyTester = PolishKeyTester()
+    var onOpenAPIKeys: (() -> Void)?
     @State private var showPaywall = false
 
     private var hasPremiumAccess: Bool {
@@ -16,22 +19,22 @@ struct TranscriptionSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Transcription Engine") {
-                Picker("Engine:", selection: Binding(
+            Section("Engine") {
+                Picker("Transcribe with", selection: Binding(
                     get: { store.settings.transcriptionEngine },
                     set: { newValue in
                         try? store.update { $0.transcriptionEngine = newValue }
                         onSelectionChanged?()
                     }
                 )) {
+                    Text("On device (WhisperKit)").tag(TranscriptionEngineSelection.whisperKit)
+                    Text("Cloud (Uttr Pro)").tag(TranscriptionEngineSelection.cloud)
                     Text("Automatic").tag(TranscriptionEngineSelection.automatic)
-                    Text("System Speech (Experimental; macOS 26+)").tag(TranscriptionEngineSelection.systemSpeech)
-                    Text("WhisperKit (on device)").tag(TranscriptionEngineSelection.whisperKit)
-                    Text("Cloud — OpenAI, Gemini or Meta Muse (Uttr Pro)").tag(TranscriptionEngineSelection.cloud)
+                    Text("System Speech (experimental, macOS 26+)").tag(TranscriptionEngineSelection.systemSpeech)
                 }
                 .pickerStyle(.radioGroup)
 
-                engineCaption
+                caption(engineCaption)
             }
 
             if engine == .cloud {
@@ -42,11 +45,15 @@ struct TranscriptionSettingsView: View {
                 whisperKitSection
             }
 
-            CloudPolishSection(
-                store: store,
-                hasPremiumAccess: hasPremiumAccess,
-                onUpgrade: upgradeAction,
-                keyTester: keyTester)
+            if engine == .cloud, hasPremiumAccess {
+                AdvancedSection {
+                    NumberStepperRow(
+                        title: "Cloud request timeout",
+                        value: cloudBinding(\.timeoutSeconds),
+                        range: CloudTranscriptionConfig.timeoutRange, unit: "s",
+                        help: "If the provider takes longer, Uttr transcribes on device instead.")
+                }
+            }
         }
         .formStyle(.grouped)
         .padding()
@@ -57,95 +64,84 @@ struct TranscriptionSettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private var engineCaption: some View {
+    private var engineCaption: String {
         switch engine {
-        case .automatic:
-            caption("Uttr uses WhisperKit. System Speech is available as an opt-in on macOS 26+.")
-        case .systemSpeech:
-            caption("System Speech is unavailable on this macOS version. "
-                    + "WhisperKit will be used until macOS 26+ support lands.")
         case .whisperKit:
-            caption("Audio is transcribed on your Mac and never leaves it.")
+            "Private and offline: audio never leaves your Mac."
         case .cloud:
-            caption("Your recorded audio is sent to the selected provider for transcription. "
-                    + "If the request fails, Uttr transcribes on device with WhisperKit instead.")
+            "Most accurate. Your recording is sent to the provider below; if that fails, "
+                + "Uttr transcribes on device instead."
+        case .automatic:
+            "Uses on-device WhisperKit."
+        case .systemSpeech:
+            "Apple\u{2019}s on-device speech engine. Not available on this macOS version yet, "
+                + "so WhisperKit is used."
         }
     }
 
     @ViewBuilder
     private var cloudSections: some View {
         if !hasPremiumAccess {
-            Section("Cloud Transcription") {
+            Section("Cloud") {
                 ProFeatureBanner(
-                    message: "Cloud transcription uses OpenAI, Gemini or Meta Muse speech models for higher "
-                        + "accuracy. Until you upgrade, Uttr keeps transcribing on device with WhisperKit.",
+                    message: "Cloud transcription uses OpenAI, Gemini or Meta Muse for higher accuracy. "
+                        + "Until you upgrade, Uttr keeps transcribing on device.",
                     onUpgrade: upgradeAction)
             }
         } else {
-            Section("Cloud Transcription") {
-                Picker("Provider:", selection: cloudBinding(\.provider)) {
+            let provider = store.settings.cloudTranscription.provider
+            let keyProvider = Self.keyProvider(for: provider)
+            Section("Cloud") {
+                Picker("Provider", selection: cloudBinding(\.provider)) {
                     ForEach(CloudTranscriptionProvider.allCases, id: \.self) { provider in
                         Text(provider.displayName).tag(provider)
                     }
                 }
                 .pickerStyle(.segmented)
-                NumberStepperRow(
-                    title: "Request timeout",
-                    value: cloudBinding(\.timeoutSeconds),
-                    range: CloudTranscriptionConfig.timeoutRange, unit: "s",
-                    help: "If the provider takes longer, Uttr transcribes on device with WhisperKit.")
-                if CloudTranscriberFactory.make(config: store.settings.cloudTranscription) == nil {
-                    Text("Add an API key below. Until then Uttr uses WhisperKit.")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
             }
-
-            let provider = store.settings.cloudTranscription.provider
-            let keyPath = CloudTranscriptionConfig.keyPath(for: provider)
-            ProviderCredentialsSection(
-                title: "Cloud Transcription — \(provider.displayName)",
-                apiKey: cloudBinding(keyPath.appending(path: \.apiKey)),
-                model: cloudBinding(keyPath.appending(path: \.model)),
+            ModelPickerSection(
+                title: "\(provider.displayName) model",
+                model: cloudBinding(CloudTranscriptionConfig.keyPath(for: provider).appending(path: \.model)),
                 source: .forTranscription(provider),
-                disclosure: "Your recorded audio and this API key are sent only to \(provider.displayName). "
-                    + "The key is saved in Uttr\u{2019}s local configuration file as plaintext; "
-                    + "use a provider spending limit.",
-                testKey: { [keyTester] key, model in
-                    await keyTester.test(
-                        transcriptionProvider: provider,
-                        config: ProviderConfig(apiKey: key, model: model),
-                        timeoutSeconds: 10)
-                })
+                keyProvider: keyProvider,
+                apiKey: store.settings.apiKeys[keyProvider],
+                onOpenAPIKeys: onOpenAPIKeys)
         }
     }
 
     private var whisperKitSection: some View {
-        Section(engine == .cloud ? "WhisperKit Model (offline fallback)" : "WhisperKit Model") {
-            Picker("Model:", selection: Binding(
+        Section(engine == .cloud ? "On-device model (used if the cloud fails)" : "On-device model") {
+            Picker("Model", selection: Binding(
                 get: { store.settings.whisperModel },
                 set: { newValue in
                     try? store.update { $0.whisperModel = newValue }
                     onSelectionChanged?()
                 }
             )) {
-                Text("Tiny (fastest, lowest accuracy)").tag("tiny.en")
+                Text("Tiny (fastest, least accurate)").tag("tiny.en")
                 Text("Base (fast)").tag("base.en")
-                Text("Small (default balance)").tag("small.en")
+                Text("Small (balanced, default)").tag("small.en")
                 Text("Medium (slower, more accurate)").tag("medium.en")
             }
 
             HStack {
-                Button("Download Selected Model") {
-                    onSelectionChanged?()
-                }
-                .disabled(coordinator?.preparationState == .preparing)
-                Spacer()
                 Text(coordinator?.preparationState.statusText ?? ModelPreparationState.notPrepared.statusText)
                     .font(.caption)
                     .foregroundStyle(statusColor)
+                Spacer()
+                if case .failed = coordinator?.preparationState {
+                    Button("Retry Download") { onSelectionChanged?() }
+                        .controlSize(.small)
+                }
             }
+        }
+    }
+
+    static func keyProvider(for provider: CloudTranscriptionProvider) -> APIKeyProvider {
+        switch provider {
+        case .openAI: .openAI
+        case .gemini: .gemini
+        case .meta: .meta
         }
     }
 

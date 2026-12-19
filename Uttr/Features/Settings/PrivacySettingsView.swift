@@ -13,9 +13,9 @@ struct PrivacySettingsView: View {
                 )
             }
 
-            Section("Text Polish Privacy") {
+            Section("AI Cleanup Privacy") {
                 Text(
-                    "When text polish is enabled and a provider is selected, only "
+                    "When AI Cleanup is on, only "
                     + "the final transcript text is sent to the chosen provider for "
                     + "cleanup. No audio, device identifiers, clipboard contents, "
                     + "file paths, or metadata are ever included in the request."
