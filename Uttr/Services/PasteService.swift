@@ -68,6 +68,8 @@ final class PasteService: PasteServicing {
 
     private let clipboard: ClipboardRestoreService
     private let keyboard: KeyboardPosting
+    /// The clipboard restore of the last paste, still waiting out its delay.
+    private var pendingRestore: (task: Task<Void, Never>, snapshot: ClipboardSnapshot)?
     private let clock: DictationClock
     private let logger = Logger(subsystem: "com.uttr.app", category: "paste")
 
@@ -81,8 +83,21 @@ final class PasteService: PasteServicing {
         self.clock = clock
     }
 
+    /// Pastes `text` and returns as soon as Command-V is posted. The text
+    /// appears ~50 ms after this is called; the prior clipboard is restored
+    /// in the background 400 ms later, so the next dictation is not held up.
     func paste(_ text: String) async -> Bool {
-        let snapshot = clipboard.snapshot()
+        // A paste arriving while the previous restore is still waiting would
+        // otherwise snapshot the previous transcript. Take over that restore
+        // so the user's original clipboard is what comes back.
+        let snapshot: ClipboardSnapshot
+        if let pending = pendingRestore {
+            pending.task.cancel()
+            snapshot = pending.snapshot
+            pendingRestore = nil
+        } else {
+            snapshot = clipboard.snapshot()
+        }
         let ourChangeCount = clipboard.write(text)
 
         try? await clock.sleep(for: Self.pasteboardPropagationDelay)
@@ -93,11 +108,26 @@ final class PasteService: PasteServicing {
             return false
         }
 
-        try? await clock.sleep(for: Self.clipboardRestoreDelay)
-
-        let outcome = clipboard.restoreIfSafe(snapshot, expectedChangeCount: ourChangeCount)
-        logger.info("Paste posted (\(text.count, privacy: .public) characters, restore: \(String(describing: outcome), privacy: .public))")
-        DebugFileLog.append("paste", "Paste posted (\(text.count) characters, restore: \(String(describing: outcome)))")
+        let characters = text.count
+        let task = Task { @MainActor [weak self, clock] in
+            try? await clock.sleep(for: Self.clipboardRestoreDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.finishRestore(snapshot, expectedChangeCount: ourChangeCount, characters: characters)
+        }
+        pendingRestore = (task, snapshot)
         return true
+    }
+
+    /// Waits for a background clipboard restore to finish (tests, shutdown).
+    func finishPendingRestore() async {
+        await pendingRestore?.task.value
+    }
+
+    private func finishRestore(_ snapshot: ClipboardSnapshot, expectedChangeCount: Int, characters: Int) {
+        pendingRestore = nil
+        let outcome = clipboard.restoreIfSafe(snapshot, expectedChangeCount: expectedChangeCount)
+        let restore = String(describing: outcome)
+        logger.info("Paste posted (\(characters, privacy: .public) characters, restore: \(restore, privacy: .public))")
+        DebugFileLog.append("paste", "Paste posted (\(characters) characters, restore: \(String(describing: outcome)))")
     }
 }

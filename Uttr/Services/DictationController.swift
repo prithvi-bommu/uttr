@@ -66,6 +66,7 @@ final class DictationController {
         currentMode = mode
         attemptStartedAt = Date()
         currentSessionID = UUID()
+        coordinator.prepareForDictation()
         pipelineTask = Task { [weak self] in
             guard let self else { return }
             do {

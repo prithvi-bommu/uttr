@@ -105,39 +105,40 @@ struct PasteServiceTests {
     /// restore delay) and returns the paste result.
     @MainActor
     private func runPaste(
-        _ h: Harness,
+        _ harness: Harness,
         text: String,
         betweenSleeps: @MainActor () -> Void = {}
     ) async -> Bool {
-        let task = Task { await h.service.paste(text) }
+        let task = Task { await harness.service.paste(text) }
 
-        await waitUntil { h.clock.sleepCount == 1 }
-        #expect(h.clock.sleepCount == 1)
-        h.clock.fire()
+        await waitUntil { harness.clock.sleepCount == 1 }
+        #expect(harness.clock.sleepCount == 1)
+        harness.clock.fire()
 
-        // Only wait for the second sleep if posting succeeded (a posting
-        // failure returns before the 400 ms wait).
-        if h.keyboard.succeed {
-            await waitUntil { h.clock.sleepCount == 2 }
-            #expect(h.clock.sleepCount == 2)
+        // paste() returns right after Command-V; the restore waits 400 ms
+        // in the background. A posting failure schedules no restore.
+        let result = await task.value
+        if harness.keyboard.succeed {
+            await waitUntil { harness.clock.sleepCount == 2 }
+            #expect(harness.clock.sleepCount == 2)
             betweenSleeps()
-            h.clock.fire()
+            harness.clock.fire()
+            await harness.service.finishPendingRestore()
         }
-
-        return await task.value
+        return result
     }
 
     @Test("happy path: transcript pasted, prior text clipboard restored")
     func happyPathRestoresClipboard() async {
-        let h = makeHarness(priorClipboard: "prior clipboard")
+        let harness = makeHarness(priorClipboard: "prior clipboard")
 
-        let result = await runPaste(h, text: "the transcript")
+        let result = await runPaste(harness, text: "the transcript")
 
         #expect(result)
-        #expect(h.keyboard.postCount == 1)
-        #expect(h.pasteboard.string() == "prior clipboard")
-        #expect(h.pasteboard.setStringCalls == ["the transcript", "prior clipboard"])
-        #expect(h.clock.requestedDurations == [
+        #expect(harness.keyboard.postCount == 1)
+        #expect(harness.pasteboard.string() == "prior clipboard")
+        #expect(harness.pasteboard.setStringCalls == ["the transcript", "prior clipboard"])
+        #expect(harness.clock.requestedDurations == [
             PasteService.pasteboardPropagationDelay,
             PasteService.clipboardRestoreDelay
         ])
@@ -145,11 +146,11 @@ struct PasteServiceTests {
 
     @Test("transcript is on the pasteboard before Command-V is posted")
     func transcriptWrittenBeforePost() async {
-        let h = makeHarness(priorClipboard: "prior")
+        let harness = makeHarness(priorClipboard: "prior")
         var clipboardAtPostTime: String?
-        h.keyboard.onPost = { clipboardAtPostTime = h.pasteboard.string() }
+        harness.keyboard.onPost = { clipboardAtPostTime = harness.pasteboard.string() }
 
-        let result = await runPaste(h, text: "the transcript")
+        let result = await runPaste(harness, text: "the transcript")
 
         #expect(result)
         #expect(clipboardAtPostTime == "the transcript")
@@ -157,42 +158,84 @@ struct PasteServiceTests {
 
     @Test("race: clipboard changed by another app during the wait is never overwritten")
     func externalClipboardChangeIsNotOverwritten() async {
-        let h = makeHarness(priorClipboard: "prior")
+        let harness = makeHarness(priorClipboard: "prior")
 
-        let result = await runPaste(h, text: "the transcript") {
-            h.pasteboard.simulateExternalWrite("someone else's copy")
+        let result = await runPaste(harness, text: "the transcript") {
+            harness.pasteboard.simulateExternalWrite("someone else's copy")
         }
 
         #expect(result)
-        #expect(h.pasteboard.string() == "someone else's copy")
+        #expect(harness.pasteboard.string() == "someone else's copy")
         // Exactly one write from us — the transcript; no restore write.
-        #expect(h.pasteboard.setStringCalls == ["the transcript"])
+        #expect(harness.pasteboard.setStringCalls == ["the transcript"])
     }
 
     @Test("non-text/empty prior clipboard: no restoration attempted, transcript remains")
     func nonTextClipboardIsNotRestored() async {
-        let h = makeHarness(priorClipboard: nil)
+        let harness = makeHarness(priorClipboard: nil)
 
-        let result = await runPaste(h, text: "the transcript")
+        let result = await runPaste(harness, text: "the transcript")
 
         #expect(result)
-        #expect(h.pasteboard.string() == "the transcript")
-        #expect(h.pasteboard.setStringCalls == ["the transcript"])
+        #expect(harness.pasteboard.string() == "the transcript")
+        #expect(harness.pasteboard.setStringCalls == ["the transcript"])
+    }
+
+    @Test("paste returns before the clipboard restore, so the next dictation is not held up")
+    func returnsBeforeRestore() async {
+        let harness = makeHarness(priorClipboard: "prior")
+        let task = Task { await harness.service.paste("the transcript") }
+        await waitUntil { harness.clock.sleepCount == 1 }
+        harness.clock.fire()
+
+        #expect(await task.value)
+        // Command-V posted and paste() returned while the restore still waits.
+        #expect(harness.keyboard.postCount == 1)
+        #expect(harness.pasteboard.string() == "the transcript")
+
+        await waitUntil { harness.clock.sleepCount == 2 }
+        harness.clock.fire()
+        await harness.service.finishPendingRestore()
+        #expect(harness.pasteboard.string() == "prior")
+    }
+
+    @Test("a second paste during the restore wait still brings back the original clipboard")
+    func backToBackPastesRestoreOriginal() async {
+        let harness = makeHarness(priorClipboard: "original")
+
+        let first = Task { await harness.service.paste("first") }
+        await waitUntil { harness.clock.sleepCount == 1 }
+        harness.clock.fire()
+        #expect(await first.value)
+        await waitUntil { harness.clock.sleepCount == 2 }   // first restore now waiting
+
+        let second = Task { await harness.service.paste("second") }
+        await waitUntil { harness.clock.sleepCount == 3 }
+        harness.clock.fire()                                // wakes the (cancelled) first restore too
+        #expect(await second.value)
+        await waitUntil { harness.clock.sleepCount == 4 }
+        harness.clock.fire()
+        await harness.service.finishPendingRestore()
+
+        #expect(harness.keyboard.postCount == 2)
+        #expect(harness.pasteboard.string() == "original")
+        // The last write is the original clipboard, never the first transcript.
+        #expect(harness.pasteboard.setStringCalls.last == "original")
     }
 
     @Test("posting failure: returns false and leaves transcript on clipboard")
     func postFailureLeavesTextOnClipboard() async {
-        let h = makeHarness(priorClipboard: "prior")
-        h.keyboard.succeed = false
+        let harness = makeHarness(priorClipboard: "prior")
+        harness.keyboard.succeed = false
 
-        let result = await runPaste(h, text: "the transcript")
+        let result = await runPaste(harness, text: "the transcript")
 
         #expect(!result)
-        #expect(h.keyboard.postCount == 1)
+        #expect(harness.keyboard.postCount == 1)
         // Transcript stays for manual Command-V; prior text is NOT restored.
-        #expect(h.pasteboard.string() == "the transcript")
+        #expect(harness.pasteboard.string() == "the transcript")
         // Only the 50 ms propagation wait happened — no 400 ms restore wait.
-        #expect(h.clock.requestedDurations == [PasteService.pasteboardPropagationDelay])
+        #expect(harness.clock.requestedDurations == [PasteService.pasteboardPropagationDelay])
     }
 
     @Test("paste failure routes AppState to idle with pasteFailedText set")

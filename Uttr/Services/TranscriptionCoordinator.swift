@@ -66,14 +66,17 @@ final class TranscriptionCoordinator {
     @ObservationIgnored private var activeEngine: TranscriptionEngine?
     @ObservationIgnored private var prepareTask: Task<Void, Never>?
     @ObservationIgnored private let factory: TranscriptionEngineFactory
+    @ObservationIgnored private let connectionWarmer: ConnectionWarming
     @ObservationIgnored private let availability: SystemSpeechAvailability
     @ObservationIgnored private let logger = Logger(subsystem: "com.uttr.app", category: "transcription")
 
     init(
         factory: TranscriptionEngineFactory = DefaultTranscriptionEngineFactory(),
-        availability: SystemSpeechAvailability = RuntimeSystemSpeechAvailability()
+        availability: SystemSpeechAvailability = RuntimeSystemSpeechAvailability(),
+        connectionWarmer: ConnectionWarming = ConnectionWarmer()
     ) {
         self.factory = factory
+        self.connectionWarmer = connectionWarmer
         self.availability = availability
     }
 
@@ -144,6 +147,13 @@ final class TranscriptionCoordinator {
                 self?.logger.error("Engine preparation failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// Called when recording starts: if this dictation will go to the
+    /// cloud, open the provider's connection while the user speaks.
+    func prepareForDictation() {
+        guard usesCloud, let url = cloudTranscriberProvider()?.warmUpURL else { return }
+        connectionWarmer.warm(url)
     }
 
     /// Transcribes captured audio with the active engine.

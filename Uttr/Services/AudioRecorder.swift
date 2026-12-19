@@ -17,6 +17,13 @@ protocol AudioRecording: Sendable {
     /// Instantaneous input level (RMS, 0...~1) of the most recent audio
     /// buffer. 0 when not recording. Drives the recording indicator waveform.
     func currentAudioLevel() async -> Float
+    /// Prepares capture ahead of the next recording so the key press starts
+    /// recording sooner. Never starts the microphone.
+    func prewarm() async
+}
+
+extension AudioRecording {
+    func prewarm() async {}
 }
 
 extension AudioRecording {
@@ -153,6 +160,12 @@ actor AVAudioEngineRecorder: AudioRecording {
 
     private var engine: AVAudioEngine?
     private var captureState: CaptureState?
+    /// An engine whose input node is already set up, waiting for the next
+    /// key press. Creating the input node took most of the ~110 ms between
+    /// key press and recording. It is not running: nothing is captured and
+    /// the microphone indicator stays off until `startRecording()`.
+    private var preparedEngine: AVAudioEngine?
+    private var configurationObserver: NSObjectProtocol?
 
     private static let targetFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32,
@@ -164,7 +177,7 @@ actor AVAudioEngineRecorder: AudioRecording {
     func startRecording() async throws {
         guard engine == nil else { return } // already recording; controller prevents this
 
-        let engine = AVAudioEngine()
+        let engine = takePreparedEngine() ?? AVAudioEngine()
         let input = engine.inputNode
         let nativeFormat = input.outputFormat(forBus: 0)
 
@@ -202,6 +215,7 @@ actor AVAudioEngineRecorder: AudioRecording {
 
     func stopRecording() async -> CapturedAudio {
         let samples = tearDown()
+        schedulePrewarm()
         let audio = CapturedAudio(samples: samples, sampleRate: CapturedAudio.requiredSampleRate)
         logger.info("Recording stopped: \(String(format: "%.2f", audio.duration), privacy: .public)s captured")
         return audio
@@ -209,6 +223,7 @@ actor AVAudioEngineRecorder: AudioRecording {
 
     func cancelRecording() async {
         _ = tearDown()
+        schedulePrewarm()
         logger.info("Recording cancelled")
     }
 
@@ -216,7 +231,46 @@ actor AVAudioEngineRecorder: AudioRecording {
         captureState?.currentLevel() ?? 0
     }
 
+    func prewarm() async {
+        // Only with microphone access already granted: touching the input
+        // node must never be what triggers the permission prompt.
+        guard engine == nil, preparedEngine == nil,
+              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        else { return }
+
+        let prepared = AVAudioEngine()
+        _ = prepared.inputNode
+        // A device change (e.g. AirPods connecting) makes this engine stale.
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: prepared, queue: nil
+        ) { [weak self] _ in
+            Task { await self?.discardPreparedEngine() }
+        }
+        preparedEngine = prepared
+    }
+
     // MARK: - Private
+
+    /// Prepares the next engine after this call returns, off the path of
+    /// the recording that just ended.
+    private func schedulePrewarm() {
+        Task { [weak self] in await self?.prewarm() }
+    }
+
+    /// Hands the prepared engine to a new recording (nil if none is ready).
+    private func takePreparedEngine() -> AVAudioEngine? {
+        let prepared = preparedEngine
+        discardPreparedEngine()
+        return prepared
+    }
+
+    private func discardPreparedEngine() {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+        }
+        configurationObserver = nil
+        preparedEngine = nil
+    }
 
     private func tearDown() -> [Float] {
         guard let engine else { return [] }

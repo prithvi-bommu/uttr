@@ -38,7 +38,14 @@ enum TranscriptionSource: Equatable, Sendable {
 /// there is nothing to prepare: each call uploads the captured audio.
 protocol CloudSpeechTranscribing: Sendable {
     var providerName: String { get }
+    /// The provider's host, opened while the user speaks so the upload
+    /// does not wait for a fresh HTTPS connection. nil: no warm-up.
+    var warmUpURL: URL? { get }
     func transcribe(_ audio: CapturedAudio) async throws -> String
+}
+
+extension CloudSpeechTranscribing {
+    var warmUpURL: URL? { nil }
 }
 
 /// Observable download/readiness state for the active local model,
