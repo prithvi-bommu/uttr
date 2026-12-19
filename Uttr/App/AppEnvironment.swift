@@ -25,10 +25,7 @@ final class AppEnvironment {
         Task { await gateway.configure() }
 
         configStore.load()
-        recordingIndicator = RecordingIndicatorController(
-            recorder: recorder,
-            styleProvider: { [configStore] in configStore.settings.indicatorStyle }
-        )
+        recordingIndicator = RecordingIndicatorController(recorder: recorder)
         dictationController = DictationController(
             appState: appState,
             recorder: recorder,

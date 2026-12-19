@@ -18,10 +18,11 @@ final class RecordingIndicatorModel {
     var phase: Phase = .recording
     /// Which engine is transcribing; nil until the engine starts.
     var source: TranscriptionSource?
+    /// Last engine that reported, kept after transcription ends so the
+    /// pasting waves keep that engine's colours.
+    var lastSource: TranscriptionSource?
     /// Smoothed input level 0...1 for the waveform.
     var level: Float = 0
-    /// Symbol style for transcribing/pasting; refreshed on every state change.
-    var style: IndicatorStyle = .classic
 }
 
 // MARK: - Indicator view
@@ -57,7 +58,7 @@ struct RecordingIndicatorView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
             case .transcribing:
-                TranscribingContent(source: model.source, style: model.style)
+                TranscribingWaves(source: model.source)
             case .working(let label):
                 ProgressView()
                     .controlSize(.small)
@@ -66,14 +67,11 @@ struct RecordingIndicatorView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
             case .pasting:
-                IndicatorSymbolView(symbol: IndicatorSymbols.pasting(style: model.style))
-                Text("Pasting…")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
+                TranscribingWaves(source: model.lastSource)
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 34)
+        .frame(height: 38)
         .background(Capsule().fill(Color.black.opacity(0.78)))
         .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
@@ -101,28 +99,15 @@ extension RecordingIndicatorView {
     }
 }
 
-/// Transcribing looks different per engine so it is clear at a glance
-/// whether audio is being processed in the cloud or on this Mac:
-/// the symbol comes from `IndicatorSymbols` for the chosen `IndicatorStyle`
-/// (classic: pulsing blue cloud for cloud, spinner on device).
-struct TranscribingContent: View {
-    let source: TranscriptionSource?
-    var style: IndicatorStyle = .classic
-
+/// Spoken/accessibility text for the transcribing phase. The pill itself
+/// shows only `TranscribingWaves`, coloured by engine.
+enum TranscribingContent {
     static func label(for source: TranscriptionSource?) -> String {
         switch source {
         case .cloud(let provider): "Transcribing · \(provider)"
         case .onDevice: "Transcribing on device"
         case nil: "Transcribing…"
         }
-    }
-
-    var body: some View {
-        IndicatorSymbolView(symbol: IndicatorSymbols.transcribing(style: style, source: source))
-        Text(Self.label(for: source))
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(0.9))
-            .lineLimit(1)
     }
 }
 
@@ -226,21 +211,19 @@ final class RecordingIndicatorController {
     private var levelTask: Task<Void, Never>?
     private var previewTask: Task<Void, Never>?
     private let recorder: AudioRecording
-    private let styleProvider: @MainActor () -> IndicatorStyle
 
-    init(recorder: AudioRecording, styleProvider: @escaping @MainActor () -> IndicatorStyle = { .classic }) {
+    init(recorder: AudioRecording) {
         self.recorder = recorder
-        self.styleProvider = styleProvider
     }
 
     /// Call whenever the dictation state changes.
     func stateChanged(_ state: DictationState) {
         previewTask?.cancel()
         previewTask = nil
-        model.style = styleProvider()
         switch state {
         case .recording:
             model.phase = .recording
+            model.lastSource = nil
             show()
             startLevelPolling()
         case .transcribing:
@@ -260,6 +243,7 @@ final class RecordingIndicatorController {
         case .idle, .awaitingHotkey, .blocked:
             stopLevelPolling()
             model.source = nil
+            model.lastSource = nil
             hide()
         }
     }
@@ -267,6 +251,7 @@ final class RecordingIndicatorController {
     /// Call when the engine doing the transcription changes (or finishes).
     func sourceChanged(_ source: TranscriptionSource?) {
         model.source = source
+        if let source { model.lastSource = source }
     }
 
     /// Current indicator state, for tests.
@@ -298,8 +283,8 @@ final class RecordingIndicatorController {
     ]
 
     private func runPreview() async {
-        model.style = styleProvider()
         model.source = nil
+        model.lastSource = nil
         model.phase = .recording
         show()
         let start = ContinuousClock.now
@@ -313,9 +298,11 @@ final class RecordingIndicatorController {
         for step in Self.previewSteps {
             model.phase = step.phase
             model.source = step.source
+            if let source = step.source { model.lastSource = source }
             do { try await Task.sleep(for: .seconds(step.seconds)) } catch { return }
         }
         model.source = nil
+        model.lastSource = nil
         hide()
     }
 

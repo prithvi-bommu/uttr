@@ -155,18 +155,9 @@ struct GeneralSettingsView: View {
 
     private var indicatorSection: some View {
         Section("Recording Indicator") {
-            Picker("Style:", selection: Binding(
-                get: { store.settings.indicatorStyle },
-                set: { newValue in try? store.update { $0.indicatorStyle = newValue } }
-            )) {
-                Text("Classic").tag(IndicatorStyle.classic)
-                Text("Waveform").tag(IndicatorStyle.waveform)
-                Text("Upload").tag(IndicatorStyle.upload)
-            }
-            .pickerStyle(.radioGroup)
             Button("Preview") { onPreviewIndicator?() }
                 .disabled(appState.dictationState != .idle)
-            Text("Temporary: pick the style you like; the others will be removed.")
+            Text("Plays the transcribing animation: cloud colours, then on-device colours.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
