@@ -328,7 +328,12 @@ struct CloudSettingsDecodingTests {
         #expect(decoded.cloudPolish.provider == .anthropic)
         #expect(decoded.cloudPolish.anthropic.apiKey == "ak-1")
         #expect(decoded.cloudPolish.gemini == ProviderConfig(apiKey: "", model: CloudPolishConfig.defaultGeminiModel))
-        #expect(decoded.cloudTranscription == CloudTranscriptionConfig())
+        // The OpenAI key moves to the shared store, so cloud transcription
+        // (otherwise default) now has it too.
+        var expectedTranscription = CloudTranscriptionConfig()
+        expectedTranscription.openAI.apiKey = "sk-1"
+        #expect(decoded.cloudTranscription == expectedTranscription)
+        #expect(decoded.apiKeys.openAI == "sk-1")
     }
 
     @Test("cloud transcription settings round-trip")
@@ -336,7 +341,8 @@ struct CloudSettingsDecodingTests {
         var settings = UttrSettings()
         settings.transcriptionEngine = .cloud
         settings.cloudTranscription.provider = .meta
-        settings.cloudTranscription.meta.apiKey = "mk"
+        settings.apiKeys.meta = "mk"
+        settings.syncAPIKeys()
 
         let decoded = try JSONDecoder().decode(UttrSettings.self, from: JSONEncoder().encode(settings))
 

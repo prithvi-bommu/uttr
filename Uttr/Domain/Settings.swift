@@ -11,6 +11,8 @@ struct UttrSettings: Codable, Equatable, Sendable {
     var cloudTranscription: CloudTranscriptionConfig = CloudTranscriptionConfig()
     var localPolish: LocalPolishConfig = LocalPolishConfig()
     var aiContent: AIContentConfig = AIContentConfig()
+    /// Provider API keys, entered once and shared by all features.
+    var apiKeys: APIKeys = APIKeys()
     var startAtLogin: Bool = false
 
     static let `default` = UttrSettings()
@@ -248,7 +250,10 @@ struct AIContentConfig: Codable, Equatable, Sendable {
     var enabled: Bool = false
     /// Default ⌥A (keyCode 0 = "a").
     var hotkey: HotkeyConfig = HotkeyConfig(keyCode: 0, modifiers: [.option])
-    var provider: AIProviderKind = .httpEndpoint
+    var provider: AIProviderKind = .openAI
+    /// OpenAI, using the shared key from Settings → API Keys.
+    var openAI: ProviderConfig = ProviderConfig(apiKey: "", model: "gpt-5.6-luna")
+    /// Custom OpenAI-compatible server (local model, gateway) with its own key.
     var http: HTTPProviderConfig = HTTPProviderConfig()
     var anthropic: ProviderConfig = ProviderConfig(apiKey: "", model: "claude-haiku-4-5")
     var cli: CLIProviderConfig = CLIProviderConfig()
@@ -264,6 +269,7 @@ struct AIContentConfig: Codable, Equatable, Sendable {
 }
 
 enum AIProviderKind: String, Codable, Equatable, Sendable, CaseIterable {
+    case openAI
     case httpEndpoint
     case anthropic
     case commandLine
@@ -272,6 +278,8 @@ enum AIProviderKind: String, Codable, Equatable, Sendable, CaseIterable {
 /// OpenAI-compatible chat-completions endpoint. Base URL is configurable so
 /// the same code serves api.openai.com, a local server, or any gateway.
 struct HTTPProviderConfig: Codable, Equatable, Sendable {
+    static let openAIBaseURL = "https://api.openai.com/v1"
+
     var baseURL: String = "https://api.openai.com/v1"
     var apiKey: String = ""
     var model: String = "gpt-5.6-luna"
@@ -309,6 +317,12 @@ extension UttrSettings {
         self.localPolish = try container.decodeIfPresent(LocalPolishConfig.self, forKey: .localPolish) ?? LocalPolishConfig()
         self.aiContent = try container.decodeIfPresent(AIContentConfig.self, forKey: .aiContent) ?? AIContentConfig()
         self.startAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startAtLogin) ?? false
+        self.apiKeys = APIKeys()
+        // Configs from before the shared key store take each provider's key
+        // from wherever the user had entered it, so nothing is retyped.
+        self.apiKeys = try container.decodeIfPresent(APIKeys.self, forKey: .apiKeys)
+            ?? Self.migratedAPIKeys(from: self)
+        syncAPIKeys()
     }
 }
 
@@ -319,8 +333,11 @@ extension CloudPolishConfig {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = CloudPolishConfig()
-        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
         provider = try container.decodeIfPresent(PolishProvider.self, forKey: .provider) ?? defaults.provider
+        // "On" with no provider never ran. The Cleanup tab no longer has a
+        // "None" choice, so load that as off rather than silently picking one.
+        let storedEnabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
+        enabled = storedEnabled && provider != .none
         openAI = try container.decodeIfPresent(ProviderConfig.self, forKey: .openAI) ?? defaults.openAI
         anthropic = try container.decodeIfPresent(ProviderConfig.self, forKey: .anthropic) ?? defaults.anthropic
         gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
@@ -344,5 +361,35 @@ extension CloudTranscriptionConfig {
         gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
         meta = try container.decodeIfPresent(ProviderConfig.self, forKey: .meta) ?? defaults.meta
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
+    }
+}
+
+extension AIContentConfig {
+    /// Tolerant decoder (new fields like `openAI` must not reset the config).
+    /// Migrates the old "HTTP endpoint" pointed at api.openai.com to the
+    /// dedicated OpenAI option, which uses the shared key.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AIContentConfig()
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
+        hotkey = try container.decodeIfPresent(HotkeyConfig.self, forKey: .hotkey) ?? defaults.hotkey
+        http = try container.decodeIfPresent(HTTPProviderConfig.self, forKey: .http) ?? defaults.http
+        anthropic = try container.decodeIfPresent(ProviderConfig.self, forKey: .anthropic) ?? defaults.anthropic
+        cli = try container.decodeIfPresent(CLIProviderConfig.self, forKey: .cli) ?? defaults.cli
+        timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
+        systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt) ?? defaults.systemPrompt
+
+        let storedOpenAI = try container.decodeIfPresent(ProviderConfig.self, forKey: .openAI)
+        var provider = try container.decodeIfPresent(AIProviderKind.self, forKey: .provider) ?? defaults.provider
+        var openAI = storedOpenAI ?? defaults.openAI
+        let pointsAtOpenAI = http.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+            == HTTPProviderConfig.openAIBaseURL
+        if storedOpenAI == nil, provider == .httpEndpoint, pointsAtOpenAI {
+            provider = .openAI
+            openAI.model = http.model
+            openAI.apiKey = http.apiKey
+        }
+        self.provider = provider
+        self.openAI = openAI
     }
 }
