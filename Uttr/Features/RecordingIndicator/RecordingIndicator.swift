@@ -96,7 +96,7 @@ struct RecordingIndicatorView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 38)
-        .background(Capsule().fill(Color.black.opacity(0.78)))
+        .background(Capsule().fill(Color.black.opacity(0.55)))
         .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
         // Pin the hosting view's ideal size so it can never disagree with
