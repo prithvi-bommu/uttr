@@ -26,15 +26,12 @@ struct WavePaletteTests {
         #expect(palette.allSatisfy { $0.red == 255 && $0.green == 255 && $0.blue == 255 && $0.alpha == 0.5 })
     }
 
-    @Test("wave tapers to the midline at both ends and stays within the frame")
-    func geometry() {
-        for layer in 0..<3 {
-            #expect(abs(TranscribingWaves.offset(layer: layer, x: 0, width: 110, height: 28, time: 1)) < 1e-9)
-            #expect(abs(TranscribingWaves.offset(layer: layer, x: 110, width: 110, height: 28, time: 1)) < 1e-9)
-            for x in stride(from: 0.0, through: 110, by: 1) {
-                #expect(abs(TranscribingWaves.offset(layer: layer, x: x, width: 110, height: 28, time: 2)) <= 11.5)
-            }
-        }
+    @Test("blend moves linearly between palettes")
+    func blend() {
+        let mid = WavePalette.blend(WavePalette.cloud, WavePalette.onDevice, 0.5)
+        #expect(mid[0].red == 172.5)
+        #expect(WavePalette.blend(WavePalette.cloud, WavePalette.onDevice, 0) == WavePalette.cloud)
+        #expect(WavePalette.blend(WavePalette.cloud, WavePalette.onDevice, 1) == WavePalette.onDevice)
     }
 
     @Test("a config.json still carrying the removed indicatorStyle key decodes")
