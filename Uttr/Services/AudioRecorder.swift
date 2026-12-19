@@ -20,10 +20,14 @@ protocol AudioRecording: Sendable {
     /// Prepares capture ahead of the next recording so the key press starts
     /// recording sooner. Never starts the microphone.
     func prewarm() async
+    /// Also deliver the next recording live to `sink` (nil: no live audio).
+    /// Set before `startRecording()`; cleared when the recording ends.
+    func setLiveAudioSink(_ sink: LiveAudioSink?) async
 }
 
 extension AudioRecording {
     func prewarm() async {}
+    func setLiveAudioSink(_ sink: LiveAudioSink?) async {}
 }
 
 extension AudioRecording {
@@ -91,24 +95,54 @@ enum AudioPolicy {
 /// Float32 happens synchronously inside the tap so no non-Sendable AVFoundation
 /// object ever crosses a concurrency boundary.
 private final class CaptureState: @unchecked Sendable {
+    /// Optional second conversion for live streaming (24 kHz).
+    struct Live {
+        let converter: AVAudioConverter
+        let format: AVAudioFormat
+        let sink: LiveAudioSink
+    }
+
     private let lock = NSLock()
     private let converter: AVAudioConverter
+    private let live: Live?
     private let targetFormat: AVAudioFormat
     private var samples: [Float] = []
     private var latestLevel: Float = 0
     private let logger = Logger(subsystem: "com.uttr.app", category: "audio")
 
-    init(converter: AVAudioConverter, targetFormat: AVAudioFormat) {
+    init(converter: AVAudioConverter, targetFormat: AVAudioFormat, live: Live? = nil) {
         self.converter = converter
         self.targetFormat = targetFormat
+        self.live = live
         samples.reserveCapacity(Int(targetFormat.sampleRate * 30))
     }
 
     /// Called on the audio render thread by the input tap.
     func consume(_ buffer: AVAudioPCMBuffer) {
-        let ratio = targetFormat.sampleRate / buffer.format.sampleRate
+        if let live, let liveOut = Self.convert(buffer, with: live.converter, to: live.format),
+           let liveChannel = liveOut.floatChannelData?[0] {
+            live.sink(Array(UnsafeBufferPointer(start: liveChannel, count: Int(liveOut.frameLength))))
+        }
+
+        guard let out = Self.convert(buffer, with: converter, to: targetFormat),
+              let channel = out.floatChannelData?[0] else { return }
+        // Cheap per-buffer level for the recording indicator: one vDSP call,
+        // no allocation — safe on the render thread.
+        var rms: Float = 0
+        vDSP_rmsqv(channel, 1, &rms, vDSP_Length(out.frameLength))
+        lock.lock()
+        samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(out.frameLength)))
+        latestLevel = rms
+        lock.unlock()
+    }
+
+    /// Converts one tap buffer; nil (and logged) on failure.
+    private static func convert(
+        _ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter, to format: AVAudioFormat
+    ) -> AVAudioPCMBuffer? {
+        let ratio = format.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up) + 16)
-        guard let out = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else { return }
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
 
         var fed = false
         var conversionError: NSError?
@@ -122,18 +156,11 @@ private final class CaptureState: @unchecked Sendable {
             return buffer
         }
         if let conversionError {
-            logger.error("Buffer conversion failed: \(conversionError.localizedDescription, privacy: .public)")
-            return
+            Logger(subsystem: "com.uttr.app", category: "audio")
+                .error("Buffer conversion failed: \(conversionError.localizedDescription, privacy: .public)")
+            return nil
         }
-        guard let channel = out.floatChannelData?[0] else { return }
-        // Cheap per-buffer level for the recording indicator: one vDSP call,
-        // no allocation — safe on the render thread.
-        var rms: Float = 0
-        vDSP_rmsqv(channel, 1, &rms, vDSP_Length(out.frameLength))
-        lock.lock()
-        samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(out.frameLength)))
-        latestLevel = rms
-        lock.unlock()
+        return out
     }
 
     func currentLevel() -> Float {
@@ -174,6 +201,18 @@ actor AVAudioEngineRecorder: AudioRecording {
         interleaved: false
     )!
 
+    /// Live audio receiver for the next recording (streaming transcription).
+    private var liveSink: LiveAudioSink?
+
+    /// 24 kHz mono for the live stream; nil only if AVFoundation rejects it,
+    /// in which case the recording simply is not streamed.
+    private static let liveFormat = AVAudioFormat(
+        commonFormat: .pcmFormatFloat32,
+        sampleRate: CapturedAudio.liveSampleRate,
+        channels: 1,
+        interleaved: false
+    )
+
     func startRecording() async throws {
         guard engine == nil else { return } // already recording; controller prevents this
 
@@ -195,7 +234,14 @@ actor AVAudioEngineRecorder: AudioRecording {
                     userInfo: [NSLocalizedDescriptionKey: "Cannot convert input format"]))
         }
 
-        let state = CaptureState(converter: converter, targetFormat: Self.targetFormat)
+        // A separate converter for the live stream: properly filtered
+        // resampling to 24 kHz rather than upsampling the 16 kHz copy.
+        var live: CaptureState.Live?
+        if let sink = liveSink, let liveFormat = Self.liveFormat,
+           let liveConverter = AVAudioConverter(from: nativeFormat, to: liveFormat) {
+            live = CaptureState.Live(converter: liveConverter, format: liveFormat, sink: sink)
+        }
+        let state = CaptureState(converter: converter, targetFormat: Self.targetFormat, live: live)
         input.installTap(onBus: 0, bufferSize: 4096, format: nativeFormat) { buffer, _ in
             state.consume(buffer)
         }
@@ -229,6 +275,10 @@ actor AVAudioEngineRecorder: AudioRecording {
 
     func currentAudioLevel() async -> Float {
         captureState?.currentLevel() ?? 0
+    }
+
+    func setLiveAudioSink(_ sink: LiveAudioSink?) async {
+        liveSink = sink
     }
 
     func prewarm() async {
@@ -273,6 +323,7 @@ actor AVAudioEngineRecorder: AudioRecording {
     }
 
     private func tearDown() -> [Float] {
+        liveSink = nil
         guard let engine else { return [] }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()

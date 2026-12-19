@@ -91,6 +91,10 @@ final class AppEnvironment {
             guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
             return CloudTranscriberFactory.make(config: configStore.settings.cloudTranscription)
         }
+        transcriptionCoordinator.streamingSessionProvider = { [configStore, gateway] in
+            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
+            return StreamingTranscriberFactory.make(config: configStore.settings.cloudTranscription)
+        }
     }
 
     /// Applies the user's start-at-login choice to the system and persists it.

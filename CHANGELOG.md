@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Live (streaming) transcription for OpenAI: audio streams over OpenAI's Realtime API (`gpt-live-transcribe`) while you hold the key, so the transcript is ready sooner after release. On by default with a "Transcribe while you speak" toggle in Transcription → Cloud; if streaming fails or is blocked, Uttr uploads the recording instead, then falls back to on-device WhisperKit
+
 ### Changed
 
 - Settings reorganized so each tab has one job: **Transcription** (engine, cloud provider and model, offline model), **Cleanup** (on-device rules plus AI Cleanup, replacing "Local Cleanup"), **AI Content**, and a new **API Keys** tab where each provider's key is entered once and shared by every feature. Existing keys move there automatically. Timeouts and the cleanup wait sit in collapsed Advanced sections.

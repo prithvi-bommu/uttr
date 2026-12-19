@@ -184,6 +184,10 @@ struct CloudTranscriptionConfig: Codable, Equatable, Sendable {
     var openAI: ProviderConfig = ProviderConfig(apiKey: "", model: CloudTranscriptionConfig.defaultOpenAIModel)
     var gemini: ProviderConfig = ProviderConfig(apiKey: "", model: CloudTranscriptionConfig.defaultGeminiModel)
     var meta: ProviderConfig = ProviderConfig(apiKey: "", model: CloudTranscriptionConfig.defaultMetaModel)
+    /// Stream audio to the provider while the user speaks (OpenAI only for
+    /// now). Off for networks or policies that do not allow live streaming;
+    /// Uttr then uploads the recording after the key release.
+    var streaming: Bool = true
     var timeoutSeconds: Int = 15
 
     static let defaultOpenAIModel = "gpt-transcribe"
@@ -368,6 +372,7 @@ extension CloudTranscriptionConfig {
         openAI = try container.decodeIfPresent(ProviderConfig.self, forKey: .openAI) ?? defaults.openAI
         gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
         meta = try container.decodeIfPresent(ProviderConfig.self, forKey: .meta) ?? defaults.meta
+        streaming = try container.decodeIfPresent(Bool.self, forKey: .streaming) ?? defaults.streaming
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
     }
 }

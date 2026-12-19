@@ -66,12 +66,14 @@ final class DictationController {
         currentMode = mode
         attemptStartedAt = Date()
         currentSessionID = UUID()
-        coordinator.prepareForDictation()
+        let liveSink = coordinator.beginDictation()
         pipelineTask = Task { [weak self] in
             guard let self else { return }
             do {
+                await recorder.setLiveAudioSink(liveSink)
                 try await recorder.startRecording()
             } catch {
+                coordinator.cancelStreaming()
                 logger.error("Recorder failed to start: \(error.localizedDescription, privacy: .public)")
                 DebugFileLog.append("dictation", "Recorder FAILED to start: \(error.localizedDescription)")
                 await recorder.cancelRecording()
@@ -93,6 +95,7 @@ final class DictationController {
     func recordingCancelled() {
         cancelMaxDurationTimer()
         currentSessionID = UUID()
+        coordinator.cancelStreaming()
         pipelineTask = Task { [weak self] in
             await self?.recorder.cancelRecording()
             self?.recordOutcome(.cancelled, polishOutcome: .cancelled)
@@ -108,6 +111,7 @@ final class DictationController {
         DebugFileLog.append("dictation", "Captured \(String(format: "%.2f", audio.duration))s of audio")
 
         guard rejectUnusableAudio(audio, hitMaxDuration: hitMaxDuration) == nil else {
+            coordinator.cancelStreaming()
             return
         }
 

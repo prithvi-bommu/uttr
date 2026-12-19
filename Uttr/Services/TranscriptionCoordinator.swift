@@ -149,6 +149,16 @@ final class TranscriptionCoordinator {
         }
     }
 
+    /// Opens a live (streaming) transcription when one may be used now, or
+    /// nil. The Uttr Pro, provider, key and on/off checks live in this closure
+    /// (AppEnvironment), re-evaluated on every dictation.
+    @ObservationIgnored var streamingSessionProvider: @MainActor () -> StreamingTranscriptionSession? = { nil }
+    @ObservationIgnored private var activeStream: StreamingTranscriptionSession?
+
+    /// How long to wait for the final live transcript after the key release
+    /// before falling back to uploading the recording.
+    static let streamFinishTimeout: TimeInterval = 6
+
     /// Called when recording starts: if this dictation will go to the
     /// cloud, open the provider's connection while the user speaks.
     func prepareForDictation() {
@@ -156,10 +166,47 @@ final class TranscriptionCoordinator {
         connectionWarmer.warm(url)
     }
 
+    /// Called when recording starts. With live transcription available,
+    /// opens the stream and returns where the recorder should send live
+    /// audio; otherwise warms the upload connection and returns nil.
+    func beginDictation() -> LiveAudioSink? {
+        cancelStreaming()
+        if usesCloud, let stream = streamingSessionProvider() {
+            activeStream = stream
+            return { [weak stream] samples in stream?.append(samples) }
+        }
+        prepareForDictation()
+        return nil
+    }
+
+    /// Closes a live transcription that will not be used (cancelled,
+    /// recorder failed, audio rejected).
+    func cancelStreaming() {
+        activeStream?.cancel()
+        activeStream = nil
+    }
+
     /// Transcribes captured audio with the active engine.
     /// Throws `UttrError.engineNotReady` when no engine is configured/ready.
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         defer { onSourceChange(nil) }
+        if let stream = activeStream {
+            activeStream = nil
+            onSourceChange(.cloud(provider: stream.providerName))
+            let start = Date()
+            do {
+                let text = try await stream.finish(timeout: Self.streamFinishTimeout)
+                let ms = Int(Date().timeIntervalSince(start) * 1000)
+                logger.info("Live transcription final \(ms, privacy: .public) ms after release")
+                lastTranscriptionEngineID = .cloud
+                return text
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                // The full recording is still here: upload it instead.
+                logger.error(
+                    "Live transcription failed, uploading instead: \(error.localizedDescription, privacy: .public)")
+            }
+        }
         if usesCloud, let cloud = cloudTranscriberProvider() {
             onSourceChange(.cloud(provider: cloud.providerName))
             let start = Date()
