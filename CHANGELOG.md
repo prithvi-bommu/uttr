@@ -40,6 +40,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- First-run setup no longer drops behind other windows after the microphone prompt: while setup is open Uttr acts as a normal app (Dock icon, ⌘-Tab) and re-focuses the window after each prompt; it also comes back once a permission is granted in System Settings
+- The hotkey now starts working as soon as Input Monitoring is granted, without restarting Uttr: the key listener retries every 2 s while the permission is missing (on macOS 27.3, granting Override System Protections includes Input Monitoring)
+- macOS 27.3+: the paste permission step explains System & App Protection Override (add Uttr with +, choose Override System Protections), since the old Accessibility prompt no longer appears
+
 - Switching the transcription engine (e.g. WhisperKit ↔ Cloud) no longer reloads the already-loaded speech model; the reload took up to 34 s and stalled the next dictation
 - AI Cleanup is now actually applied: the wait for it defaults to 1500 ms (was 250 ms, shorter than any cloud response) and can go up to 5 s; configs on the old default move to the new one
 

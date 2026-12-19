@@ -196,6 +196,14 @@ final class AppEnvironment {
 
         case .shortcutCaptureRejected:
             appState.handle(.cancelHotkeyCapture)
+
+        case .listenerStarted:
+            // A late grant took effect: clear the "Input Monitoring
+            // missing" state, but not a block for another permission.
+            if appState.dictationState == .blocked(.inputMonitoring) {
+                appState.handle(.permissionResolved)
+                logger.info("Input Monitoring now active — hotkey listening")
+            }
         }
     }
 
