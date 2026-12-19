@@ -21,6 +21,28 @@ struct CapturedAudio: Sendable, Equatable {
     }
 }
 
+/// Receives live audio while recording: mono Float32 at
+/// `CapturedAudio.liveSampleRate`, in render-sized chunks (~85 ms). Called on
+/// the audio thread, so it must only hand the chunk off.
+typealias LiveAudioSink = @Sendable ([Float]) -> Void
+
+extension CapturedAudio {
+    /// Sample rate of the live stream (OpenAI's realtime API accepts 24 kHz).
+    static let liveSampleRate: Double = 24_000
+}
+
+/// A streaming transcription in progress: audio is appended while the user
+/// speaks; `finish` commits it and returns the final transcript.
+protocol StreamingTranscriptionSession: AnyObject, Sendable {
+    var providerName: String { get }
+    /// Live chunks at `CapturedAudio.liveSampleRate`. Non-blocking.
+    func append(_ samples: [Float])
+    /// Commits the audio and waits for the final transcript.
+    func finish(timeout: TimeInterval) async throws -> String
+    /// Closes the connection without a transcript (cancel, rejected audio).
+    func cancel()
+}
+
 protocol TranscriptionEngine: Sendable {
     var id: TranscriptionEngineID { get }
     func prepare() async throws

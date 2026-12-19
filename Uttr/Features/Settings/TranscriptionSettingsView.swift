@@ -99,6 +99,22 @@ struct TranscriptionSettingsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            if provider == .openAI {
+                Section {
+                    Toggle("Transcribe while you speak", isOn: cloudBinding(\.streaming))
+                } footer: {
+                    Text(
+                        store.settings.cloudTranscription.streaming
+                            ? "Faster: audio streams to OpenAI live while you hold the key, so text is ready "
+                                + "sooner. Uses \(RealtimeTranscriptionProtocol.model) (about $0.017/min vs "
+                                + "$0.0045/min for uploading). If streaming is blocked, Uttr uploads the "
+                                + "recording instead. Turn off where live streaming isn\u{2019}t allowed."
+                            : "Off: the recording is uploaded after you release the key, using the model below."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
             ModelPickerSection(
                 title: "\(provider.displayName) model",
                 model: cloudBinding(CloudTranscriptionConfig.keyPath(for: provider).appending(path: \.model)),
