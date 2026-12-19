@@ -15,7 +15,7 @@ struct WaveMorphTests {
         #expect(layers[0].opacity == 0.95)
         #expect(layers[1].opacity == 0 && layers[2].opacity == 0)
         #expect(layers.allSatisfy { abs($0.amplitude - 0.5 * unit) < 1e-9 })
-        #expect(layers.allSatisfy { $0.cycles == 4.5 && $0.phase == 0 && $0.taper == 0 })
+        #expect(layers.allSatisfy { $0.cycles == 3.1 && $0.phase == 0 && $0.taper == 0 })
     }
 
     @Test("silence keeps a small moving line")
@@ -30,7 +30,7 @@ struct WaveMorphTests {
         let layers = WaveMorph.layers(progress: 1, level: 0.9, source: .onDevice)
         #expect(layers.map(\.color) == WavePalette.onDevice)
         #expect(layers.map(\.opacity) == [0.95, 0.7, 0.7])
-        #expect(layers.map(\.cycles) == [4, 5.5, 3])
+        #expect(layers.map(\.cycles) == [2.8, 3.8, 2.1])
         #expect(layers.allSatisfy { $0.taper == 1 })
         #expect(layers.map(\.phase) == [0, 1.7, 3.1])
         #expect(layers.map(\.speed) == [5, 6, 7])
@@ -43,7 +43,7 @@ struct WaveMorphTests {
     func midpoint() {
         let layers = WaveMorph.layers(progress: 0.5, level: 0, source: .cloud(provider: "x"))
         #expect(abs(layers[1].opacity - 0.35) < 1e-9)
-        #expect(abs(layers[1].cycles - 5) < 1e-9)
+        #expect(abs(layers[1].cycles - 3.45) < 1e-9)
         #expect(abs(layers[1].phase - 0.85) < 1e-9)
         #expect(layers[0].color == WavePalette.listening.mixed(with: WavePalette.cloud[0], 0.5))
     }
@@ -74,8 +74,8 @@ struct WaveMorphTests {
 
     @Test("wave extent grows from the mouth to full width")
     func extent() {
-        #expect(WaveMorph.xRange(progress: 0) == WaveMorph.mouthX...180)
-        #expect(WaveMorph.xRange(progress: 1) == 0...180)
+        #expect(WaveMorph.xRange(progress: 0) == WaveMorph.mouthX...125)
+        #expect(WaveMorph.xRange(progress: 1) == 0...125)
         #expect(abs(WaveMorph.xRange(progress: 0.5).lowerBound - WaveMorph.mouthX / 2) < 1e-9)
     }
 
@@ -89,10 +89,10 @@ struct WaveMorphTests {
     @Test("wave tapers to the midline at both ends and stays inside the frame")
     func geometry() {
         for layer in WaveMorph.layers(progress: 1, level: 1, source: nil) {
-            #expect(abs(WaveMorph.offset(layer: layer, x: 0, width: 180, time: 1)) < 1e-9)
-            #expect(abs(WaveMorph.offset(layer: layer, x: 180, width: 180, time: 1)) < 1e-9)
-            for x in stride(from: 0.0, through: 180, by: 1) {
-                #expect(abs(WaveMorph.offset(layer: layer, x: x, width: 180, time: 2)) <= unit + 1e-9)
+            #expect(abs(WaveMorph.offset(layer: layer, x: 0, width: WaveMorph.width, time: 1)) < 1e-9)
+            #expect(abs(WaveMorph.offset(layer: layer, x: WaveMorph.width, width: WaveMorph.width, time: 1)) < 1e-9)
+            for x in stride(from: 0.0, through: WaveMorph.width, by: 1) {
+                #expect(abs(WaveMorph.offset(layer: layer, x: x, width: WaveMorph.width, time: 2)) <= unit + 1e-9)
             }
         }
     }

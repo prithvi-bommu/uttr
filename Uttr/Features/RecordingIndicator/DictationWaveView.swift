@@ -20,7 +20,7 @@ struct DictationWaveView: View {
             let time = stillFrame ? 0 : date.timeIntervalSince(origin)
             ZStack {
                 Canvas { context, _ in
-                    Self.drawHead(level: Double(model.level), progress: progress, into: &context)
+                    Self.drawEmitter(level: Double(model.level), progress: progress, into: &context)
                     Self.draw(layers, progress: progress, time: time, into: &context)
                 }
             }
@@ -43,13 +43,14 @@ struct DictationWaveView: View {
         return WavePalette.blend(WavePalette.forSource(model.sourceFadeFrom), target, amount)
     }
 
-    private static func drawHead(level: Double, progress: Double, into context: inout GraphicsContext) {
+    private static func drawEmitter(level: Double, progress: Double, into context: inout GraphicsContext) {
         let opacity = WaveMorph.labelOpacity(progress: progress)
         guard opacity > 0.001 else { return }
         context.fill(
-            SpeakerHead.path(in: SpeakerHead.rect, level: level),
-            with: .color(.white.opacity(0.9 * opacity))
+            SpeakerEmitter.path(in: SpeakerEmitter.rect, level: level),
+            with: .color(WavePalette.listening.color.opacity(opacity))
         )
+        context.fill(SpeakerEmitter.eye(in: SpeakerEmitter.rect), with: .color(.black.opacity(0.75 * opacity)))
     }
 
     private static func draw(

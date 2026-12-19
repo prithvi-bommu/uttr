@@ -22,15 +22,15 @@ struct WaveLayer: Equatable {
 /// colour waves; in between layers 1 and 2 peel off layer 0.
 enum WaveMorph {
     static let height = 30.0
-    static let width = 180.0
+    static let width = 125.0
     /// Where the listening wave starts: the speaker's mouth.
-    static let mouthX = SpeakerHead.mouth(in: SpeakerHead.rect).x
+    static let mouthX = SpeakerEmitter.mouthPoint(in: SpeakerEmitter.rect).x
     static let duration = 0.6
     static let sourceFadeDuration = 0.3
 
     static let amplitudes = [0.95, 0.65, 0.8]
-    static let listeningCycles = 4.5
-    static let cycles = [4.0, 5.5, 3.0]
+    static let listeningCycles = 3.1
+    static let cycles = [2.8, 3.8, 2.1]
     static let phases = [0.0, 1.7, 3.1]
     static let opacities = [0.95, 0.7, 0.7]
 
@@ -49,7 +49,7 @@ enum WaveMorph {
         (mouthX * (1 - progress))...width
     }
 
-    /// Opacity of the head.
+    /// Opacity of the emitter.
     static func labelOpacity(progress: Double) -> Double {
         1 - min(1, progress * 1.6)
     }
