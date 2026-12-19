@@ -4,14 +4,14 @@
     <title>Uttr</title>
     <item>
       <title>Uttr 0.0.1</title>
-      <pubDate>Fri, 18 Dec 2026 05:55:36 +0000</pubDate>
-      <sparkle:version>33</sparkle:version>
+      <pubDate>Sat, 19 Dec 2026 03:32:54 +0000</pubDate>
+      <sparkle:version>36</sparkle:version>
       <sparkle:shortVersionString>0.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<p>Uttr 0.0.1 (build 33)</p>]]></description>
+      <description><![CDATA[<p>Uttr 0.0.1 (build 36)</p>]]></description>
       <enclosure url="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"
-       sparkle:edSignature="Jemyh4ICZjc1Ms4VqSfU2kUA6EkrOIspguKxIM1P2Fc4JR2E9n3nl92XqHF7UFpS0L7K2sH0nqBI3QV7ipsaAw=="
-       length="8768903"
+       sparkle:edSignature="1LLPnO1Y4gXuinHEYjNCqEf0ramyNDWwzLvpAvg7TwkBvCQ1EWFrV5oSV5Td9voGlUdRppanizHw6FXJMYfnCw=="
+       length="8803704"
        type="application/octet-stream" />
     </item>
   </channel>
