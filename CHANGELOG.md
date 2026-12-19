@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Skip for cloud transcripts" (AI Cleanup, on by default): cloud transcription already returns punctuated text, so AI Cleanup now runs only on on-device transcripts (including cloud fallbacks), saving about a second per cloud dictation
 
-- The transcribing indicator shows which engine is working: a pulsing blue cloud with the provider's name for cloud transcription, the spinner with "on device" for WhisperKit and System Speech
+- The transcribing and pasting indicator is now three layered colour waves that show which engine is working: cool blue/violet/teal for cloud transcription, warm orange/pink/amber for on-device (WhisperKit and System Speech), and white until the engine reports. It replaces the spinner and label; Reduce Motion shows a still frame. The listening bars are now one red wave that swells with your voice and splits into the three colour waves when you release the key (about 0.6 s). Settings → General has a Preview button that plays the whole thing
 
 - Checkout returns straight to Uttr: the RevenueCat success page redirects to `uttr://purchase-complete` with the redemption link attached, so Uttr Pro activates without opening the email (requires the dashboard redirect setting; the emailed link still works)
 - Uttr now confirms the result of a purchase or redemption link with an alert instead of staying silent

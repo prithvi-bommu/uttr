@@ -15,13 +15,52 @@ final class RecordingIndicatorModel {
         case pasting
     }
 
-    var phase: Phase = .recording
+    private(set) var phase: Phase = .recording
     /// Which engine is transcribing; nil until the engine starts.
-    var source: TranscriptionSource?
+    private(set) var source: TranscriptionSource?
+    /// Last engine that reported, kept after transcription ends so the
+    /// pasting waves keep that engine's colours.
+    private(set) var lastSource: TranscriptionSource?
+    /// When the listening → transcribing split began; nil means fully split.
+    private(set) var morphStart: Date?
+    /// Previous engine and start of the colour fade to the current one.
+    private(set) var sourceFadeFrom: TranscriptionSource?
+    private(set) var sourceFadeStart: Date?
+
+    /// Engine whose colours the waves show.
+    var displaySource: TranscriptionSource? { source ?? lastSource }
+
+    func enter(_ new: Phase, now: Date = Date()) {
+        if new == .recording {
+            morphStart = nil
+        } else if new == .transcribing, phase != .transcribing {
+            // Only a split from listening animates; anything else starts split.
+            morphStart = phase == .recording ? now : nil
+        }
+        phase = new
+    }
+
+    /// Records an engine change, starting a colour fade when it changes the
+    /// colours on screen.
+    func applySource(_ new: TranscriptionSource?, now: Date = Date()) {
+        let before = displaySource
+        source = new
+        if let new { lastSource = new }
+        if displaySource != before {
+            sourceFadeFrom = before
+            sourceFadeStart = now
+        }
+    }
+
+    func resetSource() {
+        source = nil
+        lastSource = nil
+        sourceFadeFrom = nil
+        sourceFadeStart = nil
+    }
+
     /// Smoothed input level 0...1 for the waveform.
     var level: Float = 0
-    /// Symbol style for transcribing/pasting; refreshed on every state change.
-    var style: IndicatorStyle = .classic
 }
 
 // MARK: - Indicator view
@@ -40,24 +79,12 @@ struct RecordingIndicatorView: View {
     static let windowSize = NSSize(width: 230, height: 44)
 
     let model: RecordingIndicatorModel
-    @State private var pulsing = false
 
     var body: some View {
         HStack(spacing: 8) {
             switch model.phase {
-            case .recording:
-                Circle()
-                    .fill(.red)
-                    .frame(width: 8, height: 8)
-                    .opacity(pulsing ? 0.35 : 1)
-                    .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulsing)
-                    .onAppear { pulsing = true }
-                WaveformBars(level: model.level)
-                Text("Listening")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
-            case .transcribing:
-                TranscribingContent(source: model.source, style: model.style)
+            case .recording, .transcribing, .pasting:
+                DictationWaveView(model: model)
             case .working(let label):
                 ProgressView()
                     .controlSize(.small)
@@ -65,15 +92,10 @@ struct RecordingIndicatorView: View {
                 Text(label)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white.opacity(0.9))
-            case .pasting:
-                IndicatorSymbolView(symbol: IndicatorSymbols.pasting(style: model.style))
-                Text("Pasting…")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.9))
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 34)
+        .frame(height: 38)
         .background(Capsule().fill(Color.black.opacity(0.78)))
         .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
@@ -101,57 +123,15 @@ extension RecordingIndicatorView {
     }
 }
 
-/// Transcribing looks different per engine so it is clear at a glance
-/// whether audio is being processed in the cloud or on this Mac:
-/// the symbol comes from `IndicatorSymbols` for the chosen `IndicatorStyle`
-/// (classic: pulsing blue cloud for cloud, spinner on device).
-struct TranscribingContent: View {
-    let source: TranscriptionSource?
-    var style: IndicatorStyle = .classic
-
+/// Spoken/accessibility text for the transcribing phase. The pill itself
+/// shows `DictationWaveView`, coloured by engine.
+enum TranscribingContent {
     static func label(for source: TranscriptionSource?) -> String {
         switch source {
         case .cloud(let provider): "Transcribing · \(provider)"
         case .onDevice: "Transcribing on device"
         case nil: "Transcribing…"
         }
-    }
-
-    var body: some View {
-        IndicatorSymbolView(symbol: IndicatorSymbols.transcribing(style: style, source: source))
-        Text(Self.label(for: source))
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(0.9))
-            .lineLimit(1)
-    }
-}
-
-/// Five bars that scale with the input level, with slight per-bar variation
-/// so the movement reads as a waveform rather than a single VU meter.
-struct WaveformBars: View {
-    let level: Float
-    private static let barWeights: [Float] = [0.55, 0.85, 1.0, 0.75, 0.5]
-
-    var body: some View {
-        HStack(spacing: 2.5) {
-            ForEach(0..<Self.barWeights.count, id: \.self) { index in
-                Capsule()
-                    .fill(.red)
-                    .frame(width: 3, height: barHeight(index))
-                    .animation(.easeOut(duration: 0.12), value: level)
-            }
-        }
-        .frame(height: 18)
-    }
-
-    private func barHeight(_ index: Int) -> CGFloat {
-        Self.height(level: level, weight: Self.barWeights[index])
-    }
-
-    /// Pure height mapping: 4 pt floor at silence, 18 pt ceiling at full level.
-    static func height(level: Float, weight: Float) -> CGFloat {
-        let weighted = min(1, max(0, level) * weight)
-        return CGFloat(4 + weighted * 14)
     }
 }
 
@@ -226,47 +206,45 @@ final class RecordingIndicatorController {
     private var levelTask: Task<Void, Never>?
     private var previewTask: Task<Void, Never>?
     private let recorder: AudioRecording
-    private let styleProvider: @MainActor () -> IndicatorStyle
 
-    init(recorder: AudioRecording, styleProvider: @escaping @MainActor () -> IndicatorStyle = { .classic }) {
+    init(recorder: AudioRecording) {
         self.recorder = recorder
-        self.styleProvider = styleProvider
     }
 
     /// Call whenever the dictation state changes.
     func stateChanged(_ state: DictationState) {
         previewTask?.cancel()
         previewTask = nil
-        model.style = styleProvider()
         switch state {
         case .recording:
-            model.phase = .recording
+            model.resetSource()
+            model.enter(.recording)
             show()
             startLevelPolling()
         case .transcribing:
             stopLevelPolling()
-            model.phase = .transcribing
+            model.enter(.transcribing)
             show()
         case .polishing:
-            model.phase = .working(label: "Polishing…")
+            model.enter(.working(label: "Polishing…"))
             show()
         case .prompting:
             stopLevelPolling()
-            model.phase = .working(label: "Asking AI…")
+            model.enter(.working(label: "Asking AI…"))
             show()
         case .pasting:
-            model.phase = .pasting
+            model.enter(.pasting)
             show()
         case .idle, .awaitingHotkey, .blocked:
             stopLevelPolling()
-            model.source = nil
+            model.resetSource()
             hide()
         }
     }
 
     /// Call when the engine doing the transcription changes (or finishes).
     func sourceChanged(_ source: TranscriptionSource?) {
-        model.source = source
+        model.applySource(source)
     }
 
     /// Current indicator state, for tests.
@@ -283,39 +261,24 @@ final class RecordingIndicatorController {
         }
     }
 
-    private struct PreviewStep {
-        let phase: RecordingIndicatorModel.Phase
-        let source: TranscriptionSource?
-        let seconds: Double
-    }
-
-    private static let previewSteps: [PreviewStep] = [
-        PreviewStep(phase: .transcribing, source: .cloud(provider: "OpenAI"), seconds: 2.5),
-        // The cloud → on-device fallback morph.
-        PreviewStep(phase: .transcribing, source: .onDevice, seconds: 2.0),
-        PreviewStep(phase: .working(label: "Polishing…"), source: nil, seconds: 1.0),
-        PreviewStep(phase: .pasting, source: nil, seconds: 1.2)
-    ]
-
     private func runPreview() async {
-        model.style = styleProvider()
-        model.source = nil
-        model.phase = .recording
+        model.resetSource()
+        model.enter(.recording)
         show()
         let start = ContinuousClock.now
         while ContinuousClock.now - start < .milliseconds(1500) {
-            // Simulated speech level: a sine wave between 0.1 and 0.9.
+            // Simulated speech: a moving level between 0.1 and 0.9.
             let parts = (ContinuousClock.now - start).components
             let elapsed = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-            model.level = Float(0.5 + 0.4 * sin(elapsed * 8))
+            model.level = Float(0.5 + 0.4 * sin(elapsed * 8) * sin(elapsed * 2.3))
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
         }
-        for step in Self.previewSteps {
-            model.phase = step.phase
-            model.source = step.source
-            do { try await Task.sleep(for: .seconds(step.seconds)) } catch { return }
-        }
-        model.source = nil
+        model.enter(.transcribing) // the listening → waves split
+        model.applySource(.cloud(provider: "OpenAI"))
+        do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
+        model.applySource(.onDevice) // the cloud → on-device fallback
+        do { try await Task.sleep(for: .seconds(2.0)) } catch { return }
+        model.resetSource()
         hide()
     }
 
