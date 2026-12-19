@@ -38,6 +38,16 @@ struct CloudPolishSection: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
+
+                Toggle("Skip for cloud transcripts (faster)", isOn: binding(\.skipForCloudTranscripts))
+                    .disabled(!store.settings.cloudPolish.enabled)
+                Text(
+                    "Cloud transcription already returns punctuated text, so skipping AI Cleanup "
+                    + "saves about a second per dictation. On-device transcripts, including cloud "
+                    + "requests that fell back to WhisperKit, are still cleaned up."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
 
