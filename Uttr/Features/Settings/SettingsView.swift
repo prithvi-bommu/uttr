@@ -42,8 +42,15 @@ struct SettingsView: View {
         self.updater = updater
     }
 
+    /// Settings tabs, in order: each has one job.
+    enum Tab: Hashable {
+        case general, transcription, cleanup, aiContent, apiKeys, permissions, privacy, subscription
+    }
+
+    @State private var selectedTab: Tab = .general
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             GeneralSettingsView(
                 store: store,
                 appState: appState,
@@ -54,30 +61,48 @@ struct SettingsView: View {
                 updater: updater
             )
             .tabItem { Label("General", systemImage: "gear") }
+            .tag(Tab.general)
 
             TranscriptionSettingsView(
                 store: store,
                 coordinator: transcriptionCoordinator,
                 paymentGateway: paymentGateway,
-                onSelectionChanged: onTranscriptionChanged
+                onSelectionChanged: onTranscriptionChanged,
+                onOpenAPIKeys: openAPIKeys
             )
             .tabItem { Label("Transcription", systemImage: "waveform") }
+            .tag(Tab.transcription)
 
-            PolishSettingsView(store: store)
-                .tabItem { Label("Local Cleanup", systemImage: "sparkles") }
+            CleanupSettingsView(store: store, paymentGateway: paymentGateway, onOpenAPIKeys: openAPIKeys)
+                .tabItem { Label("Cleanup", systemImage: "sparkles") }
+                .tag(Tab.cleanup)
 
-            AIContentSettingsView(store: store, paymentGateway: paymentGateway, onConfigChanged: onAIConfigChanged)
+            AIContentSettingsView(
+                store: store, paymentGateway: paymentGateway,
+                onConfigChanged: onAIConfigChanged, onOpenAPIKeys: openAPIKeys)
                 .tabItem { Label("AI Content", systemImage: "wand.and.stars") }
+                .tag(Tab.aiContent)
+
+            APIKeysSettingsView(store: store)
+                .tabItem { Label("API Keys", systemImage: "key") }
+                .tag(Tab.apiKeys)
 
             PermissionsSettingsView(permissionService: permissionService)
                 .tabItem { Label("Permissions", systemImage: "lock.shield") }
+                .tag(Tab.permissions)
 
             PrivacySettingsView()
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
+                .tag(Tab.privacy)
 
             SubscriptionSettingsView(paymentGateway: paymentGateway)
                 .tabItem { Label("Subscription", systemImage: "creditcard") }
+                .tag(Tab.subscription)
         }
-        .frame(minWidth: 560, minHeight: 520)
+        .frame(minWidth: 620, minHeight: 520)
+    }
+
+    private func openAPIKeys() {
+        selectedTab = .apiKeys
     }
 }

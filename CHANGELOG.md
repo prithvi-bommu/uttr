@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings reorganized so each tab has one job: **Transcription** (engine, cloud provider and model, offline model), **Cleanup** (on-device rules plus AI Cleanup, replacing "Local Cleanup"), **AI Content**, and a new **API Keys** tab where each provider's key is entered once and shared by every feature. Existing keys move there automatically. Timeouts and the cleanup wait sit in collapsed Advanced sections.
+- AI Content has a dedicated OpenAI option using the shared key; an existing "HTTP endpoint" pointed at api.openai.com migrates to it. Custom endpoints keep their own key.
+
 ### Added
+
+- "Skip for cloud transcripts" (AI Cleanup, on by default): cloud transcription already returns punctuated text, so AI Cleanup now runs only on on-device transcripts (including cloud fallbacks), saving about a second per cloud dictation
 
 - The transcribing indicator shows which engine is working: a pulsing blue cloud with the provider's name for cloud transcription, the spinner with "on device" for WhisperKit and System Speech
 
@@ -32,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 6 new unit tests for `UpdaterService` (248 total, 0 failures)
 
 ### Fixed
+
+- First-run setup no longer drops behind other windows after the microphone prompt: while setup is open Uttr acts as a normal app (Dock icon, ⌘-Tab) and re-focuses the window after each prompt; it also comes back once a permission is granted in System Settings
+- The hotkey now starts working as soon as Input Monitoring is granted, without restarting Uttr: the key listener retries every 2 s while the permission is missing (on macOS 27.3, granting Override System Protections includes Input Monitoring)
+- macOS 27.3+: the paste permission step explains System & App Protection Override (add Uttr with +, choose Override System Protections), since the old Accessibility prompt no longer appears
 
 - Switching the transcription engine (e.g. WhisperKit ↔ Cloud) no longer reloads the already-loaded speech model; the reload took up to 34 s and stalled the next dictation
 - AI Cleanup is now actually applied: the wait for it defaults to 1500 ms (was 250 ms, shorter than any cloud response) and can go up to 5 s; configs on the old default move to the new one

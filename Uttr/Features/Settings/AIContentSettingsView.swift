@@ -1,109 +1,90 @@
 import SwiftUI
 
-/// Settings for AI Content mode: a second hold-to-talk hotkey (⌥A) whose
-/// transcript is sent to a configurable AI backend, with the response pasted.
+/// AI Content mode: a second hotkey (⌥A) whose transcript is sent to an AI
+/// as a request, and the AI's answer is pasted. OpenAI and Anthropic use the
+/// shared keys from API Keys; a custom endpoint or local tool is set up here.
 struct AIContentSettingsView: View {
     @Bindable var store: ConfigurationStore
     var paymentGateway: (any PaymentGateway)?
     /// Re-registers the AI hotkey when the enabled state changes.
     var onConfigChanged: (() -> Void)?
+    var onOpenAPIKeys: (() -> Void)?
     @State private var revealKey = false
     @State private var showPaywall = false
 
+    private var hasPremiumAccess: Bool {
+        paymentGateway?.subscriptionStatus.hasPremiumAccess == true
+    }
+
+    private var config: AIContentConfig { store.settings.aiContent }
+
     var body: some View {
         Form {
-            Section("AI Content") {
-                if paymentGateway?.subscriptionStatus.hasPremiumAccess != true {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Uttr Pro Feature", systemImage: "lock.fill")
-                            .font(.headline)
-                            .foregroundStyle(.secondary)
-                        Text(
-                            "Hold ⌥A and speak a request (\u{201C}write an email to…\u{201D}). "
-                            + "The AI\u{2019}s response is pasted instead of your words. "
-                            + "Upgrade to Uttr Pro to enable this feature."
-                        )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        // Offered only when there is a gateway to buy through;
-                        // the paywall sheet has nothing to present without one.
-                        if paymentGateway != nil {
-                            Button("Upgrade to Uttr Pro") {
-                                showPaywall = true
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .padding(.top, 2)
-                        }
-                    }
-                    .padding(.vertical, 4)
+            Section {
+                if !hasPremiumAccess {
+                    ProFeatureBanner(
+                        message: "Hold ⌥A and speak a request (\u{201C}write an email to…\u{201D}). "
+                            + "The AI\u{2019}s answer is pasted instead of your words. "
+                            + "Upgrade to Uttr Pro to use it.",
+                        onUpgrade: paymentGateway == nil ? nil : { showPaywall = true })
                 } else {
-                    Toggle("Enable AI content mode", isOn: Binding(
-                        get: { store.settings.aiContent.enabled },
+                    Toggle("Enable AI Content (⌥A)", isOn: Binding(
+                        get: { config.enabled },
                         set: { newValue in
                             try? store.update { $0.aiContent.enabled = newValue }
                             onConfigChanged?()
                         }
                     ))
+                }
+            } header: {
+                Text("AI Content")
+            } footer: {
+                if hasPremiumAccess {
                     Text(
-                        "Hold ⌥A and speak a request (\u{201C}write an email to…\u{201D}). "
-                        + "The transcription happens on-device; only the transcribed text "
-                        + "is sent to the provider below, and the AI\u{2019}s response is pasted "
-                        + "instead of your words. Audio never leaves your Mac."
+                        "Hold ⌥A and speak a request (\u{201C}write an email to…\u{201D}). Your words are "
+                        + "transcribed with your Transcription engine, the text is sent to the AI below, "
+                        + "and its answer is pasted."
                     )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
 
-            if store.settings.aiContent.enabled, paymentGateway?.subscriptionStatus.hasPremiumAccess == true {
-                Section("Provider") {
-                    Picker("Backend:", selection: Binding(
-                        get: { store.settings.aiContent.provider },
-                        set: { newValue in
-                            try? store.update { $0.aiContent.provider = newValue }
-                        }
-                    )) {
-                        Text("HTTP endpoint (OpenAI-compatible)").tag(AIProviderKind.httpEndpoint)
+            if config.enabled, hasPremiumAccess {
+                Section("AI") {
+                    Picker("Use", selection: binding(\.provider)) {
+                        Text("OpenAI").tag(AIProviderKind.openAI)
                         Text("Anthropic").tag(AIProviderKind.anthropic)
+                        Text("Custom endpoint (OpenAI-compatible)").tag(AIProviderKind.httpEndpoint)
                         Text("Command-line tool").tag(AIProviderKind.commandLine)
                     }
                     .pickerStyle(.radioGroup)
                 }
 
-                switch store.settings.aiContent.provider {
-                case .httpEndpoint: httpSection
-                case .anthropic: anthropicSection
-                case .commandLine: cliSection
+                switch config.provider {
+                case .openAI:
+                    ModelPickerSection(
+                        title: "OpenAI model", model: binding(\.openAI.model), source: .openAIChat,
+                        keyProvider: .openAI, apiKey: store.settings.apiKeys.openAI,
+                        onOpenAPIKeys: onOpenAPIKeys)
+                case .anthropic:
+                    ModelPickerSection(
+                        title: "Anthropic model", model: binding(\.anthropic.model), source: .anthropic,
+                        keyProvider: .anthropic, apiKey: store.settings.apiKeys.anthropic,
+                        onOpenAPIKeys: onOpenAPIKeys)
+                case .httpEndpoint:
+                    customEndpointSection
+                case .commandLine:
+                    cliSection
                 }
 
-                Section("Request") {
-                    HStack {
-                        Text("Timeout:")
-                        TextField("", value: Binding(
-                            get: { store.settings.aiContent.timeoutSeconds },
-                            set: { newValue in
-                                try? store.update { $0.aiContent.timeoutSeconds = max(5, min(120, newValue)) }
-                            }
-                        ), format: .number)
-                        .frame(width: 60)
-                        Text("seconds (5–120)").foregroundStyle(.secondary)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("System prompt:")
-                        TextEditor(text: Binding(
-                            get: { store.settings.aiContent.systemPrompt },
-                            set: { newValue in
-                                try? store.update { $0.aiContent.systemPrompt = newValue }
-                            }
-                        ))
-                        .font(.caption.monospaced())
-                        .frame(height: 70)
-                        Button("Reset to default") {
-                            try? store.update { $0.aiContent.systemPrompt = AIContentConfig.defaultSystemPrompt }
-                        }
-                        .controlSize(.small)
-                    }
+                promptSection
+
+                AdvancedSection {
+                    NumberStepperRow(
+                        title: "Request timeout",
+                        value: binding(\.timeoutSeconds), range: 5...120, step: 5, unit: "s",
+                        help: "Longest the AI may take to answer.")
                 }
             }
         }
@@ -111,123 +92,85 @@ struct AIContentSettingsView: View {
         .padding()
         .sheet(isPresented: $showPaywall) {
             if let paymentGateway {
-                UttrPaywallView(
-                    paymentGateway: paymentGateway,
-                    onDismiss: { showPaywall = false }
-                )
+                UttrPaywallView(paymentGateway: paymentGateway, onDismiss: { showPaywall = false })
             }
         }
     }
 
-    private var httpSection: some View {
-        Section("HTTP Endpoint") {
-            HStack {
-                Text("Base URL:")
-                TextField("https://api.openai.com/v1", text: Binding(
-                    get: { store.settings.aiContent.http.baseURL },
-                    set: { v in try? store.update { $0.aiContent.http.baseURL = v } }
-                ))
-                .textFieldStyle(.roundedBorder)
+    private var promptSection: some View {
+        Section {
+            TextEditor(text: binding(\.systemPrompt))
+                .font(.caption.monospaced())
+                .frame(height: 70)
+            Button("Reset to Default") {
+                try? store.update { $0.aiContent.systemPrompt = AIContentConfig.defaultSystemPrompt }
             }
-            HStack {
-                Text("Model:")
-                TextField("Model", text: Binding(
-                    get: { store.settings.aiContent.http.model },
-                    set: { v in try? store.update { $0.aiContent.http.model = v } }
-                ))
-                .textFieldStyle(.roundedBorder)
-            }
-            HStack {
-                Text("API Key:")
-                if revealKey {
-                    TextField("API Key (optional for local servers)", text: httpKeyBinding)
-                        .textFieldStyle(.roundedBorder)
-                } else {
-                    SecureField("API Key (optional for local servers)", text: httpKeyBinding)
-                        .textFieldStyle(.roundedBorder)
-                }
-                Toggle("Show", isOn: $revealKey).toggleStyle(.checkbox)
-            }
-            Text(
-                "Works with any OpenAI-compatible chat-completions server: "
-                + "api.openai.com, a local model server, or a gateway you have "
-                + "access to. Configure the URL for your environment — no key "
-                + "needed for most local servers."
-            )
+            .controlSize(.small)
+        } header: {
+            Text("Instructions for the AI")
+        } footer: {
+            Text("Sent with every request so the answer pastes cleanly.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
-    private var httpKeyBinding: Binding<String> {
-        Binding(
-            get: { store.settings.aiContent.http.apiKey },
-            set: { v in try? store.update { $0.aiContent.http.apiKey = v } }
-        )
-    }
-
-    private var anthropicSection: some View {
-        Section("Anthropic") {
-            HStack {
-                Text("Model:")
-                TextField("Model", text: Binding(
-                    get: { store.settings.aiContent.anthropic.model },
-                    set: { v in try? store.update { $0.aiContent.anthropic.model = v } }
-                ))
-                .textFieldStyle(.roundedBorder)
-            }
-            HStack {
-                Text("API Key:")
-                if revealKey {
-                    TextField("API Key", text: anthropicKeyBinding)
-                        .textFieldStyle(.roundedBorder)
-                } else {
-                    SecureField("API Key", text: anthropicKeyBinding)
-                        .textFieldStyle(.roundedBorder)
+    private var customEndpointSection: some View {
+        Section {
+            TextField("Base URL", text: binding(\.http.baseURL), prompt: Text("http://localhost:11434/v1"))
+            TextField("Model", text: binding(\.http.model), prompt: Text("Model name on that server"))
+            LabeledContent("API Key") {
+                HStack {
+                    Group {
+                        if revealKey {
+                            TextField("API Key", text: binding(\.http.apiKey), prompt: Text("Optional"))
+                        } else {
+                            SecureField("API Key", text: binding(\.http.apiKey), prompt: Text("Optional"))
+                        }
+                    }
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    Toggle("Show", isOn: $revealKey).toggleStyle(.checkbox)
                 }
-                Toggle("Show", isOn: $revealKey).toggleStyle(.checkbox)
             }
+        } header: {
+            Text("Custom endpoint")
+        } footer: {
+            Text(
+                "Any OpenAI-compatible chat server: a local model (Ollama, LM Studio) or a gateway. "
+                + "Most local servers need no key. This key is separate from API Keys."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-    }
-
-    private var anthropicKeyBinding: Binding<String> {
-        Binding(
-            get: { store.settings.aiContent.anthropic.apiKey },
-            set: { v in try? store.update { $0.aiContent.anthropic.apiKey = v } }
-        )
     }
 
     private var cliSection: some View {
-        Section("Command-Line Tool") {
-            HStack {
-                Text("Executable:")
-                TextField("/path/to/tool", text: Binding(
-                    get: { store.settings.aiContent.cli.executablePath },
-                    set: { v in try? store.update { $0.aiContent.cli.executablePath = v } }
-                ))
-                .textFieldStyle(.roundedBorder)
+        Section {
+            TextField("Executable", text: binding(\.cli.executablePath), prompt: Text("/path/to/tool"))
                 .font(.body.monospaced())
-            }
-            HStack {
-                Text("Arguments:")
-                TextField("space-separated; {prompt} substitutes the prompt", text: Binding(
-                    get: { store.settings.aiContent.cli.arguments.joined(separator: " ") },
-                    set: { v in
-                        try? store.update {
-                            $0.aiContent.cli.arguments = v.split(separator: " ").map(String.init)
-                        }
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .font(.body.monospaced())
-            }
+            TextField("Arguments", text: Binding(
+                get: { config.cli.arguments.joined(separator: " ") },
+                set: { value in
+                    try? store.update { $0.aiContent.cli.arguments = value.split(separator: " ").map(String.init) }
+                }
+            ), prompt: Text("space-separated; {prompt} is replaced by your request"))
+            .font(.body.monospaced())
+        } header: {
+            Text("Command-line tool")
+        } footer: {
             Text(
-                "Runs a local tool of your choice: the prompt is piped to stdin "
-                + "(or substituted for {prompt} in the arguments) and the tool\u{2019}s "
-                + "output is pasted. Configuration stays on this Mac."
+                "Runs a local tool: your request goes to its input (or replaces {prompt}) and "
+                + "its output is pasted. Nothing leaves this Mac unless the tool sends it."
             )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
+    }
+
+    private func binding<Value>(_ keyPath: WritableKeyPath<AIContentConfig, Value>) -> Binding<Value> {
+        Binding(
+            get: { store.settings.aiContent[keyPath: keyPath] },
+            set: { newValue in try? store.update { $0.aiContent[keyPath: keyPath] = newValue } })
     }
 }
