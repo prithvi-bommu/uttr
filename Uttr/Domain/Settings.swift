@@ -138,6 +138,10 @@ struct CloudPolishConfig: Codable, Equatable, Sendable {
     var openAI: ProviderConfig = ProviderConfig(apiKey: "", model: "gpt-5.6-luna")
     var anthropic: ProviderConfig = ProviderConfig(apiKey: "", model: "claude-haiku-4-5")
     var gemini: ProviderConfig = ProviderConfig(apiKey: "", model: CloudPolishConfig.defaultGeminiModel)
+    /// Cloud speech-to-text already returns punctuated text, so a second AI
+    /// pass mostly adds latency (~1–1.5 s observed). When on, AI Cleanup runs
+    /// only on on-device transcripts, including cloud requests that fell back.
+    var skipForCloudTranscripts: Bool = true
     var timeoutSeconds: Int = 4
     /// How long dictation waits for AI Cleanup before pasting the local text.
     var polishBudgetMs: Int = CloudPolishConfig.defaultBudgetMs
@@ -150,6 +154,11 @@ struct CloudPolishConfig: Codable, Equatable, Sendable {
     /// The original default; configs still holding it are moved to the new one.
     static let legacyDefaultBudgetMs = 250
     static let budgetRange = 50...5000
+
+    /// Whether AI Cleanup should run on a transcript produced by `engine`.
+    func applies(toTranscriptFrom engine: TranscriptionEngineID?) -> Bool {
+        !(skipForCloudTranscripts && engine == .cloud)
+    }
 }
 
 enum PolishProvider: String, Codable, Equatable, Sendable {
@@ -315,6 +324,8 @@ extension CloudPolishConfig {
         openAI = try container.decodeIfPresent(ProviderConfig.self, forKey: .openAI) ?? defaults.openAI
         anthropic = try container.decodeIfPresent(ProviderConfig.self, forKey: .anthropic) ?? defaults.anthropic
         gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
+        skipForCloudTranscripts = try container.decodeIfPresent(Bool.self, forKey: .skipForCloudTranscripts)
+            ?? defaults.skipForCloudTranscripts
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
         let budget = try container.decodeIfPresent(Int.self, forKey: .polishBudgetMs) ?? defaults.polishBudgetMs
         // 250 ms was the shipped default, not a choice: no cloud response

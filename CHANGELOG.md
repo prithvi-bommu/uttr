@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- "Skip for cloud transcripts" (AI Cleanup, on by default): cloud transcription already returns punctuated text, so AI Cleanup now runs only on on-device transcripts (including cloud fallbacks), saving about a second per cloud dictation
+
 - The transcribing indicator shows which engine is working: a pulsing blue cloud with the provider's name for cloud transcription, the spinner with "on device" for WhisperKit and System Speech
 
 - Checkout returns straight to Uttr: the RevenueCat success page redirects to `uttr://purchase-complete` with the redemption link attached, so Uttr Pro activates without opening the email (requires the dashboard redirect setting; the emailed link still works)

@@ -40,9 +40,17 @@ final class AppEnvironment {
                 guard config.enabled else { return nil }
                 return RuleBasedTextPolisher(options: .init(config: config))
             },
-            cloudPolisherProvider: { [configStore, gateway] in
+            cloudPolisherProvider: { [configStore, gateway, transcriptionCoordinator] in
                 guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
-                return TextPolisherFactory.make(config: configStore.settings.cloudPolish)
+                let config = configStore.settings.cloudPolish
+                // Asked after transcription, so this is the engine that
+                // produced the transcript about to be polished.
+                guard config.applies(toTranscriptFrom: transcriptionCoordinator.lastTranscriptionEngineID) else {
+                    Logger(subsystem: "com.uttr.app", category: "polish")
+                        .info("AI Cleanup skipped: transcript came from cloud transcription")
+                    return nil
+                }
+                return TextPolisherFactory.make(config: config)
             },
             aiProvider: { [configStore, gateway] in
                 guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
