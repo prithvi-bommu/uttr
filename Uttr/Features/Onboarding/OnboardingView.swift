@@ -208,7 +208,15 @@ struct OnboardingView: View {
                 watchForGrant { permissionService.inputMonitoringStatus() }
             },
             actionLabel: "Open Settings + Show App",
-            note: "If Uttr isn't listed in the pane, drag the Uttr icon from the Finder window into the list (or click + and pick it). macOS may offer to quit and reopen Uttr — accept it; this is the last step of setup.",
+            note: PasteAccessGuidance.usesProtectionOverride()
+                ? (inputStatus == .granted
+                    ? "Already granted: on this version of macOS, Allow Pasting (Override System "
+                        + "Protections) includes Input Monitoring. Nothing to add here."
+                    : "On this version of macOS, Allow Pasting (Override System Protections) includes "
+                        + "Input Monitoring. Finish that step first.")
+                : "If Uttr isn't listed in the pane, drag the Uttr icon from the Finder window into the list "
+                    + "(or click + and pick it). macOS may offer to quit and reopen Uttr — accept it; "
+                    + "this is the last step of setup.",
             repairLabel: "No prompt and Uttr isn't listed? Repair & re-request",
             repairAction: {
                 permissionService.repairInputMonitoring()

@@ -54,3 +54,30 @@ struct PasteAccessGuidanceTests {
         #expect(PasteAccessGuidance.protectionOverrideSteps.contains { $0.contains("Override System Protections") })
     }
 }
+
+@Suite("Hotkey listener starting late")
+@MainActor
+struct ListenerStartedTests {
+    @Test("a listener that starts late clears the Input Monitoring block")
+    func clearsBlock() {
+        let state = AppState()
+        state.handle(.permissionBlocked(.inputMonitoring))
+        #expect(state.dictationState == .blocked(.inputMonitoring))
+
+        state.handle(.permissionResolved)
+        #expect(state.dictationState == .idle)
+    }
+
+    @Test("the start notice is not treated as a key press")
+    func notAKeyPress() {
+        #expect(DictationTriggerPolicy.action(for: .listenerStarted, trigger: .holdToTalk, isRecording: false)
+            == .ignore)
+        #expect(DictationTriggerPolicy.action(for: .listenerStarted, trigger: .toggle, isRecording: true)
+            == .ignore)
+    }
+
+    @Test("retries are frequent enough to feel immediate after a grant")
+    func retryInterval() {
+        #expect(EventTapHotkeyService.retryInterval <= 2)
+    }
+}
