@@ -64,6 +64,7 @@ final class AppEnvironment {
         )
         wireTranscriptionCallbacks(gateway: gateway)
         configureTranscription()
+        Task { [recorder] in await recorder.prewarm() }
         startHotkeyService()
         reconcileLoginItem()
         appState.onStateChange = { [weak self] state in

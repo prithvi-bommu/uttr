@@ -158,6 +158,7 @@ struct OpenAICloudTranscriber: CloudSpeechTranscribing {
     var boundary = "uttr-\(UUID().uuidString)"
 
     var providerName: String { "OpenAI" }
+    var warmUpURL: URL? { URL(string: "https://api.openai.com/") }
 
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         let (data, status) = try await http.send(makeRequest(audio))
@@ -230,6 +231,7 @@ struct MetaMuseTranscriber: CloudSpeechTranscribing {
     var boundary = "uttr-\(UUID().uuidString)"
 
     var providerName: String { "Meta Muse" }
+    var warmUpURL: URL? { URL(string: "https://api.meta.ai/") }
 
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         let (data, status) = try await http.send(makeRequest(audio))
@@ -281,6 +283,7 @@ struct GeminiCloudTranscriber: CloudSpeechTranscribing {
     var http: HTTPRequesting = URLSessionHTTPRequester()
 
     var providerName: String { "Gemini" }
+    var warmUpURL: URL? { URL(string: "https://generativelanguage.googleapis.com/") }
 
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         let (data, status) = try await http.send(makeRequest(audio))
