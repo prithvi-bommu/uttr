@@ -175,7 +175,7 @@ final class EventTapHotkeyService: @unchecked Sendable, HotkeyServiceProtocol {
         CGEvent.tapEnable(tap: tap, enable: true)
 
         let (attempts, callback) = lock.withLock { (failedAttempts, self.callback) }
-        logger.info("Event tap installed\(attempts > 0 ? " after \(attempts) retries" : "")")
+        logger.info("Event tap installed after \(attempts, privacy: .public) retries")
         DebugFileLog.append("hotkey", "Event tap installed")
         if attempts > 0 {
             callback?(.listenerStarted)
