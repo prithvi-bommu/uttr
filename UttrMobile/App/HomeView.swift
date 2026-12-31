@@ -3,6 +3,7 @@ import SwiftUI
 /// Whether Uttr is ready, what to fix if not, and how to use it.
 struct HomeView: View {
     let model: SetupModel
+    let accounts: AccountModel
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -33,7 +34,8 @@ struct HomeView: View {
         HStack {
             UttrLogo(color: Theme.link, grille: Theme.background).frame(width: 80)
             Spacer()
-            NavigationLink("Settings") { SettingsView(model: model) }.buttonStyle(QuietButtonStyle())
+            NavigationLink("Settings") { SettingsView(model: model, accounts: accounts) }
+                .buttonStyle(QuietButtonStyle())
         }
         .padding(.top, 8)
     }

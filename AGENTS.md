@@ -250,6 +250,12 @@ The iPhone app and keyboard have their own project, `UttrMobile/UttrMobile.xcode
 so their build settings never touch the Mac app. API keys go only in the Keychain
 (`KeychainStore`), never in settings, files or logs.
 
+The iPhone app, but not its keyboard, compiles `AccountService.swift`,
+`SupabaseAccountService.swift` and `OnceContinuation.swift` straight from
+`Uttr/`, so both apps sign in to the same account. Keep those three free of
+AppKit. They are not in `Shared/` because the keyboard compiles all of that and
+must not link the sign-in library. Each app has its own `WebAuthenticator.swift`.
+
 ## Commits and pull requests
 
 Do not add "Generated with" attribution, co-author trailers, or tool branding to commits, pull requests, or code.

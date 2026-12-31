@@ -3,6 +3,7 @@ import SwiftUI
 /// Keys, how dictation works, AI Cleanup and privacy.
 struct SettingsView: View {
     let model: SetupModel
+    let accounts: AccountModel
 
     private var settings: DictationSettings { model.settings }
 
@@ -16,6 +17,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            account
             apiKeys
             dictation
             cleanup
@@ -35,6 +37,18 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .toolbarVisibility(.visible, for: .navigationBar)
         .onAppear(perform: refresh)
+    }
+
+    private var account: some View {
+        Section {
+            NavigationLink { AccountView(model: accounts) } label: {
+                Label {
+                    LabeledContent("Account", value: accounts.summary)
+                } icon: {
+                    IconTile(symbol: "person.fill", color: Theme.indigoTile)
+                }
+            }
+        }
     }
 
     private var apiKeys: some View {
@@ -59,7 +73,7 @@ struct SettingsView: View {
         } footer: {
             Text(
                 "Anthropic is for AI Cleanup only. Keys are saved in this iPhone\u{2019}s Keychain and sent only "
-                    + "to their own provider. Uttr has no server and never receives them. Use a key with a "
+                    + "to their own provider. Uttr never receives them. Use a key with a "
                     + "spending limit.")
         }
     }
@@ -143,12 +157,16 @@ struct PrivacyView: View {
                 "When you dictate, Uttr sends your recording to the provider you choose, OpenAI or Meta, "
                     + "using your own API key. That provider\u{2019}s terms and privacy policy apply. "
                     + "If you turn on AI Cleanup, the text is also sent to the provider you choose for that.\n\n"
-                    + "Uttr has no server. We never receive your recordings, your text or your API keys.\n\n"
+                    + "We never receive your recordings, your text or your API keys.\n\n"
                     + "Uttr does not record or send what you type, and does not send the text already in the "
                     + "field. A recording is deleted from your iPhone once its text is inserted. If sending "
                     + "fails, it stays on your iPhone for up to one day so you can try again.\n\n"
                     + "The keyboard notes on this iPhone when it last opened and last inserted a dictation, so the "
-                    + "app can tell that it works. It notes only the time."
+                    + "app can tell that it works. It notes only the time.\n\n"
+                    + "Signing in is optional. If you do, Supabase, the account service Uttr uses, stores your "
+                    + "account ID, email address, how you sign in, and any name or picture Apple or Google sends. "
+                    + "Your sign-in is kept in this iPhone\u{2019}s Keychain. You can delete your account in "
+                    + "Settings, Account."
             )
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)

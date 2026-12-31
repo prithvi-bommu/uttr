@@ -6,7 +6,7 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- Uttr has no server. Recordings and text go straight to the provider the
+	<!-- The keyboard knows nothing about accounts. Recordings go to the provider the
 	     user picked, with the user's own key. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
