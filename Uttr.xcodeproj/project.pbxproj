@@ -59,6 +59,7 @@
 		EK0001BUILDFILE0001 /* EntitlementKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = EK0001PRODREF0001 /* EntitlementKitCore */; };
 		EK0001BUILDFILE0002 /* EntitlementKitRevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = EK0001PRODREF0002 /* EntitlementKitRevenueCat */; };
 		EK0001BUILDFILE0003 /* EntitlementKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = EK0001PRODREF0003 /* EntitlementKitCore */; };
+		SB0001BUILDFILE0001 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = SB0001PRODREF0001 /* Auth */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -71,6 +72,7 @@
 				RC0001BUILDFILE0001 /* RevenueCat in Frameworks */,
 				EK0001BUILDFILE0001 /* EntitlementKitCore in Frameworks */,
 				EK0001BUILDFILE0002 /* EntitlementKitRevenueCat in Frameworks */,
+				SB0001BUILDFILE0001 /* Auth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -131,6 +133,7 @@
 				RC0001PRODREF0001 /* RevenueCat */,
 				EK0001PRODREF0001 /* EntitlementKitCore */,
 				EK0001PRODREF0002 /* EntitlementKitRevenueCat */,
+				SB0001PRODREF0001 /* Auth */,
 			);
 			productName = Uttr;
 			productReference = 6165CF083023BC4E0085D938 /* Uttr.app */;
@@ -220,6 +223,7 @@
 				D540DF137FECA3421A83E18F /* XCRemoteSwiftPackageReference "Sparkle" */,
 				RC0001PKGREF00001 /* XCRemoteSwiftPackageReference "purchases-ios" */,
 				EK0001PKGREF00001 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */,
+				SB0001PKGREF00001 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E0000002;
@@ -606,7 +610,15 @@
 			repositoryURL = "https://github.com/prithvi-bommu/entitlement-kit-swift.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.2.0;
+				version = 0.4.0;
+			};
+		};
+		SB0001PKGREF00001 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.56.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -641,6 +653,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = EK0001PKGREF00001 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */;
 			productName = EntitlementKitCore;
+		};
+		SB0001PRODREF0001 /* Auth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = SB0001PKGREF00001 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Auth;
 		};
 /* End XCSwiftPackageProductDependency section */
 

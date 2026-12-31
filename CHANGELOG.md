@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Uttr Pro now belongs to an account, so it works on your other Macs: buying or restoring asks you to sign in with Apple or Google in the browser. Dictation needs no account. Signing out returns that Mac to Free. Test purchases made before accounts are not carried over.
+- "Open Subscription Portal" is replaced by Restore Purchase in Settings → Subscription, and the Privacy screen says what is stored and where.
+
 - The app no longer turns off macOS library validation: it loads only libraries signed by Apple or by the same developer.
 - First-run setup explains itself: it shows "Step X of Y", has a screen to choose the shortcut and hold or tap-to-toggle, and a "Try it now" text box where you dictate and see the words arrive. The last screen says "You're All Set" only when all three permissions are granted; otherwise it lists what is missing with a Fix button for each. It resumes where it left off after macOS restarts Uttr. When a new Input Monitoring grant needs a restart, setup says so and offers Quit & Reopen Uttr.
 - If a finished setup loses a permission (for example after an update), Uttr asks you to re-allow only what is missing instead of showing Welcome again.

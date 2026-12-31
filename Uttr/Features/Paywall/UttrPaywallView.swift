@@ -4,10 +4,13 @@ struct UttrPaywallView: View {
     let paymentGateway: any PaymentGateway
     var onDismiss: (() -> Void)?
 
-    @State private var products: [SubscriptionProduct] = []
-    @State private var isLoading = true
-    @State private var checkoutStarted = false
-    @State private var errorMessage: String?
+    @State private var model: PaywallModel
+
+    init(paymentGateway: any PaymentGateway, onDismiss: (() -> Void)? = nil) {
+        self.paymentGateway = paymentGateway
+        self.onDismiss = onDismiss
+        _model = State(initialValue: PaywallModel(paymentGateway: paymentGateway))
+    }
 
     private var hasPremiumAccess: Bool {
         paymentGateway.subscriptionStatus.hasPremiumAccess
@@ -17,11 +20,15 @@ struct UttrPaywallView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 headline
-                planList
-                if checkoutStarted {
+                if let plan = model.planAwaitingSignIn {
+                    signInPrompt(for: plan)
+                } else {
+                    planList
+                }
+                if model.checkoutStarted {
                     waitingNotice
                 }
-                if let errorMessage {
+                if let errorMessage = model.errorMessage {
                     Text(errorMessage)
                         .font(.caption)
                         .foregroundStyle(.red)
@@ -31,7 +38,8 @@ struct UttrPaywallView: View {
             .padding(24)
         }
         .frame(minWidth: 440, minHeight: 540)
-        .task { await loadProducts() }
+        .task { await model.load() }
+        .onDisappear { model.abandonSignIn() }
         .onChange(of: hasPremiumAccess) { _, unlocked in
             if unlocked { onDismiss?() }
         }
@@ -53,16 +61,16 @@ struct UttrPaywallView: View {
 
     @ViewBuilder
     private var planList: some View {
-        if isLoading {
+        if model.isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 120)
-        } else if products.isEmpty {
+        } else if model.products.isEmpty {
             Text("Plans are unavailable right now. Please try again later.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } else {
             VStack(spacing: 10) {
-                ForEach(products) { product in
+                ForEach(model.products) { product in
                     planRow(product)
                 }
             }
@@ -71,7 +79,7 @@ struct UttrPaywallView: View {
 
     private func planRow(_ product: SubscriptionProduct) -> some View {
         Button {
-            startCheckout(for: product)
+            Task { await model.choose(product) }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -98,13 +106,28 @@ struct UttrPaywallView: View {
         .buttonStyle(.bordered)
     }
 
+    private func signInPrompt(for product: SubscriptionProduct) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sign in to continue with the \(product.plan.displayName) plan")
+                .font(.headline)
+            Text("Your subscription belongs to your account, so it works on your other Macs too.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            SignInButtons(state: model.account.state) { method in
+                Task { await model.signIn(with: method) }
+            }
+            Button("Back to plans") { model.abandonSignIn() }
+                .buttonStyle(.link)
+        }
+    }
+
     private var waitingNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Finish checkout in your browser", systemImage: "safari")
                 .font(.headline)
             Text("""
-                After paying, open the redemption link sent to your billing \
-                email. Uttr unlocks as soon as that link is redeemed on this Mac.
+                After paying, your browser brings you back to Uttr. If it \
+                doesn’t, choose Restore in Settings → Subscription.
                 """)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -118,22 +141,5 @@ struct UttrPaywallView: View {
         Text("Checkout happens in your browser. Uttr never sees your payment details.")
             .font(.caption2)
             .foregroundStyle(.secondary)
-    }
-
-    private func loadProducts() async {
-        products = await paymentGateway.availableProducts()
-        isLoading = false
-    }
-
-    private func startCheckout(for product: SubscriptionProduct) {
-        errorMessage = nil
-        Task {
-            do {
-                _ = try await paymentGateway.purchase(product)
-                checkoutStarted = true
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
     }
 }

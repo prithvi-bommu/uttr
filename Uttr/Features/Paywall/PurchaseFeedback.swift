@@ -34,11 +34,16 @@ enum PurchaseFeedback {
                     + "to your billing address. Links expire after 60 minutes; an expired link "
                     + "sends you a new one.",
                 isError: true)
-        case .returnedWithoutRedemptionLink:
+        case .subscriptionPending:
             return Message(
-                title: "Payment received",
-                body: "To finish, open the activation link in the email RevenueCat sent to "
-                    + "your billing address on this Mac.",
+                title: "No subscription yet",
+                body: "If you just paid, it can take a minute to show. Then choose Restore "
+                    + "in Settings \u{2192} Subscription.",
+                isError: false)
+        case .returnedWhileSignedOut:
+            return Message(
+                title: "Sign in to use Uttr Pro",
+                body: "Sign in with the account you bought it with, in Settings \u{2192} Subscription.",
                 isError: false)
         }
     }

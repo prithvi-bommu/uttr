@@ -5,6 +5,9 @@ import Foundation
 final class MockPaymentGateway: PaymentGateway {
     var subscriptionStatus: SubscriptionStatus = .free
     var subscriptionManagementURL: URL?
+    let account: any AccountService = FakeAccountService()
+    var restoreResult: RestoreResult = .restored
+    var syncCount = 0
     var productsToReturn: [SubscriptionProduct] = []
     var purchaseResult: PurchaseResult = .success
     var purchaseError: PaymentError?
@@ -27,11 +30,16 @@ final class MockPaymentGateway: PaymentGateway {
         return purchaseResult
     }
 
-    func restorePurchases() async throws {
+    func restorePurchases() async throws -> RestoreResult {
         restoreCalled = true
         if let error = restoreError {
             throw error
         }
+        return restoreResult
+    }
+
+    func syncAccount() async {
+        syncCount += 1
     }
 
     func availableProducts() async -> [SubscriptionProduct] {

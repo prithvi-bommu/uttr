@@ -51,10 +51,16 @@ struct PurchaseReturnLinkTests {
 
 @Suite("Purchase return routing")
 struct PurchaseReturnRoutingTests {
+    @MainActor
+    private func makeGateway() -> EntitlementKitPaymentGateway {
+        EntitlementKitPaymentGateway(
+            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService())
+    }
+
     @Test("a checkout return reaches redemption with the embedded link")
     @MainActor
     func returnReachesRedemption() async throws {
-        let gateway = EntitlementKitPaymentGateway(pricingConfig: PricingConfig(callbackScheme: "rc-test"))
+        let gateway = makeGateway()
         // Embedded link is on our scheme but not a redemption host, so
         // redemption returns before touching the RevenueCat SDK.
         let url = try #require(URL(string: "uttr://purchase-complete?redeem_url=rc-test://some-other-deep-link"))
@@ -62,13 +68,22 @@ struct PurchaseReturnRoutingTests {
         #expect(await gateway.handleCallbackURL(url) == .notRedemptionLink)
     }
 
-    @Test("a checkout return without a link says so")
+    @Test("a signed-out checkout return without a link asks for sign-in")
     @MainActor
     func returnWithoutLink() async throws {
-        let gateway = EntitlementKitPaymentGateway(pricingConfig: PricingConfig(callbackScheme: "rc-test"))
+        let gateway = makeGateway()
         let url = try #require(URL(string: "uttr://purchase-complete"))
 
-        #expect(await gateway.handleCallbackURL(url) == .returnedWithoutRedemptionLink)
+        #expect(await gateway.handleCallbackURL(url) == .returnedWhileSignedOut)
+    }
+
+    @Test("a sign-in callback that reaches the app delegate is left alone")
+    @MainActor
+    func signInCallbackIgnored() async throws {
+        let gateway = makeGateway()
+        let url = try #require(URL(string: "uttr://auth-callback?code=abc"))
+
+        #expect(await gateway.handleCallbackURL(url) == .notForThisApp)
     }
 }
 
@@ -91,6 +106,7 @@ struct PurchaseFeedbackTests {
         #expect(failed.body.contains("email"))
 
         #expect(try #require(PurchaseFeedback.message(for: .redeemedWithoutAccess)).isError)
-        #expect(try #require(PurchaseFeedback.message(for: .returnedWithoutRedemptionLink)).body.contains("email"))
+        #expect(try #require(PurchaseFeedback.message(for: .subscriptionPending)).body.contains("Restore"))
+        #expect(try #require(PurchaseFeedback.message(for: .returnedWhileSignedOut)).body.contains("Sign in"))
     }
 }

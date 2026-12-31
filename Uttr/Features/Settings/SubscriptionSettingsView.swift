@@ -3,7 +3,12 @@ import SwiftUI
 struct SubscriptionSettingsView: View {
     let paymentGateway: any PaymentGateway
     @State private var showPaywall = false
-    @State private var restoreMessage: String?
+    @State private var model: AccountSectionModel
+
+    init(paymentGateway: any PaymentGateway) {
+        self.paymentGateway = paymentGateway
+        _model = State(initialValue: AccountSectionModel(paymentGateway: paymentGateway))
+    }
 
     var body: some View {
         Form {
@@ -52,28 +57,9 @@ struct SubscriptionSettingsView: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
-
-                Section("Already Purchased?") {
-                    Text("""
-                        Uttr Pro is tied to your billing email, not an Apple ID. \
-                        Open the redemption link from your purchase email on this \
-                        Mac to unlock it here.
-                        """)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Button("Open Subscription Portal") {
-                        restore()
-                    }
-                    .disabled(paymentGateway.subscriptionManagementURL == nil)
-
-                    if let restoreMessage {
-                        Text(restoreMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             }
+
+            accountSection
         }
         .formStyle(.grouped)
         .padding()
@@ -135,13 +121,37 @@ struct SubscriptionSettingsView: View {
         return "Expires:"
     }
 
-    private func restore() {
-        restoreMessage = nil
-        Task {
-            do {
-                try await paymentGateway.restorePurchases()
-            } catch {
-                restoreMessage = error.localizedDescription
+    private var accountSection: some View {
+        Section("Account") {
+            if let account = model.account.state.account {
+                LabeledContent("Signed in with \(account.method.displayName)") {
+                    Text(account.email ?? "No email shared")
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                HStack {
+                    Button("Restore Purchase") {
+                        Task { await model.restore() }
+                    }
+                    .disabled(model.isRestoring)
+                    Spacer()
+                    Button("Sign Out") {
+                        Task { await model.signOut() }
+                    }
+                }
+            } else {
+                Text("Already subscribed? Sign in to restore it. Dictation needs no account.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                SignInButtons(state: model.account.state) { method in
+                    Task { await model.signIn(with: method) }
+                }
+            }
+
+            if let message = model.message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }

@@ -61,7 +61,7 @@ struct PaymentGatewayTests {
     @MainActor
     func restorePurchases() async throws {
         let gateway = MockPaymentGateway()
-        try await gateway.restorePurchases()
+        _ = try await gateway.restorePurchases()
         #expect(gateway.restoreCalled)
     }
 
@@ -72,7 +72,7 @@ struct PaymentGatewayTests {
         gateway.restoreError = .networkError
 
         await #expect(throws: PaymentError.self) {
-            try await gateway.restorePurchases()
+            _ = try await gateway.restorePurchases()
         }
     }
 

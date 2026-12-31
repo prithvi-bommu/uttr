@@ -20,7 +20,10 @@ final class AppEnvironment {
     private let logger = Logger(subsystem: "com.uttr.app", category: "app")
 
     private init() {
-        let gateway = EntitlementKitPaymentGateway(pricingConfig: PricingConfigLoader.load())
+        let gateway = EntitlementKitPaymentGateway(
+            pricingConfig: PricingConfigLoader.load(),
+            account: SupabaseAccountService()
+        )
         self.paymentGateway = gateway
         Task { await gateway.configure() }
 
