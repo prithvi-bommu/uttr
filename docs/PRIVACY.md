@@ -1,28 +1,34 @@
 # Privacy
 
+By default Uttr turns speech into text on your Mac, and neither the audio nor the text leaves it. Cloud features are off until you turn them on.
+
 ## What stays on your Mac
 
-- All microphone audio: captured, processed, and discarded locally
-- Transcription processing: runs entirely on-device using Apple Speech or WhisperKit
-- Configuration and settings: stored locally in `~/Library/Application Support/Uttr/`
-- Operational logs: local only, contain no transcript content or audio
+- Audio, when you use an on-device engine (WhisperKit or System Speech). Uttr never writes audio to disk and does not keep it after transcribing.
+- Settings and your provider API keys, in `~/Library/Application Support/Uttr/`. A key is sent only to its own provider, or to the custom endpoint you enter it for.
+- Operational logs. They contain no audio or transcript text.
 
-## What can leave your Mac (opt-in only)
+## What leaves your Mac if you turn it on
 
-When text polish is enabled by the user:
+These use your own API key. The provider's own privacy terms decide how long it keeps what it receives.
 
-- **Final transcript text only** is sent to the selected provider (OpenAI or Anthropic)
-- The request contains the transcript string and the configured model identifier
-- No audio, device identifiers, clipboard contents, focused-app names, file paths, or metadata are included
+| Feature | What is sent | To |
+| --- | --- | --- |
+| Cloud transcription | **The audio of your dictation.** With "Transcribe while you speak" on (OpenAI), it is sent while you are speaking | The provider you choose: OpenAI, Google (Gemini) or Meta |
+| AI Cleanup | The transcript text, never audio | The provider you choose: OpenAI, Anthropic or Google (Gemini) |
+| AI Content | The text of your spoken request, never audio | The provider, custom endpoint or local command you choose |
 
-## What is never collected
+Uttr adds no clipboard contents, file paths, names of other apps or device identifiers to these requests. Like any internet request, they show the provider your IP address.
 
-- Analytics or telemetry
-- Device identifiers
-- Usage statistics
-- Crash reports
-- Transcript history
-- Audio recordings
+## Other connections
+
+- Uttr checks GitHub for app updates.
+- WhisperKit downloads its speech model the first time it is needed.
+- Uttr contacts RevenueCat to check for a subscription, and Supabase if you sign in.
+
+## What Uttr does not collect
+
+Uttr has no analytics, usage statistics or crash reporting, and keeps no history of your dictation.
 
 ## Accounts and subscriptions
 
