@@ -50,6 +50,13 @@ final class SupabaseAccountService: AccountService {
         )
     }
 
+    /// Shares nothing with the customer's real sign-in.
+    static func isolated() -> SupabaseAccountService {
+        SupabaseAccountService(
+            storage: KeychainLocalStorage(service: "com.uttr.app.auth.tests"),
+            defaults: UserDefaults(suiteName: "com.uttr.app.tests") ?? .standard)
+    }
+
     deinit {
         events?.cancel()
     }
