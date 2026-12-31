@@ -6,7 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/prithvi-bommu/entitlement-kit-swift.git",
       "state" : {
-        "revision" : "cc91c0b1f8f484c06500b182281bd27cc2a38dca"
+        "revision" : "98685e6e581b5f1955f3d15e93ae6205628abd48",
+        "version" : "0.4.0"
       }
     },
     {

@@ -66,8 +66,7 @@ and the account ID is their RevenueCat App User ID (ADR-014).
 
 Entitlement plumbing lives in the shared
 [entitlement-kit-swift](https://github.com/prithvi-bommu/entitlement-kit-swift)
-package (pinned to a commit on its `feature/account-login` branch; move to a tagged
-version before this ships). Business logic depends on the `PaymentGateway`
+package (pinned to `0.4.0`). Business logic depends on the `PaymentGateway`
 protocol, not on RevenueCat or EntitlementKit directly.
 
 ### Free vs premium features

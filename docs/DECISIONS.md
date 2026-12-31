@@ -225,7 +225,7 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
 ## ADR-014: Uttr Pro belongs to an account (Supabase, browser sign-in)
 
 - Date: 2026-12-31
-- Status: Accepted (issue #61). Not to be released until Apple and Google sign-in are enabled in Supabase and tested.
+- Status: Accepted (issue #61). Apple and Google are enabled in Supabase, and the owner tested sign-in and a sandbox purchase on one Mac.
 - Context: RevenueCat knew a customer only by a random ID on one Mac, so Pro could not follow a person to a second Mac, and we could not tell who had paid. Apple does not support native Sign in with Apple in Developer ID apps.
 - Decision:
   - Customers sign in with Apple or Google through `ASWebAuthenticationSession`, using Supabase Auth with PKCE and the redirect `uttr://auth-callback`. The session is kept in the Keychain.

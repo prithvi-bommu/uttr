@@ -609,8 +609,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/prithvi-bommu/entitlement-kit-swift.git";
 			requirement = {
-				kind = revision;
-				revision = cc91c0b1f8f484c06500b182281bd27cc2a38dca;
+				kind = exactVersion;
+				version = 0.4.0;
 			};
 		};
 		SB0001PKGREF00001 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
