@@ -370,6 +370,7 @@
 				CODE_SIGN_ENTITLEMENTS = Keyboard.entitlements;
 				INFOPLIST_FILE = "Keyboard-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Uttr records while you dictate and sends the recording to the transcription provider you choose, using your own API key.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios.keyboard;
 				SKIP_INSTALL = YES;
@@ -383,6 +384,7 @@
 				CODE_SIGN_ENTITLEMENTS = Keyboard.entitlements;
 				INFOPLIST_FILE = "Keyboard-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Uttr;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Uttr records while you dictate and sends the recording to the transcription provider you choose, using your own API key.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios.keyboard;
 				SKIP_INSTALL = YES;

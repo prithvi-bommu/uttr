@@ -3,14 +3,16 @@ import UIKit
 
 /// The Uttr keyboard. Typing keys work without Full Access; dictation needs it.
 final class KeyboardViewController: UIInputViewController {
-    private let model = KeyboardModel()
+    private let mic = WebMicCapture()
+    private lazy var model = makeModel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        model.insert = { [weak self] in self?.textDocumentProxy.insertText($0) }
-        model.deleteBackward = { [weak self] in self?.textDocumentProxy.deleteBackward() }
-        model.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
+        // Tells iOS we have our own microphone, so it leaves its one out.
+        hasDictationKey = true
 
+        // The recorder only works while it is in the view hierarchy.
+        view.addSubview(mic.webView)
         let host = UIHostingController(rootView: KeyboardView(model: model))
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -31,7 +33,41 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         model.showsGlobe = needsInputModeSwitchKey
-        model.readiness = .evaluate(hasFullAccess: hasFullAccess, loadKeys: KeychainStore().allKeys)
-        model.showsHelp = false
+        model.refresh()
+        model.dictation.appeared()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        model.dictation.disappeared()
+    }
+
+    private func makeModel() -> KeyboardModel {
+        let settings = DictationSettings()
+        let loadSetup = { [weak self] in
+            DictationSetup.load(
+                hasFullAccess: self?.hasFullAccess ?? false, settings: settings, loadKeys: KeychainStore().allKeys)
+        }
+        let target = DictationTarget(
+            insert: { [weak self] in self?.textDocumentProxy.insertText($0) },
+            deleteBackward: { [weak self] in self?.textDocumentProxy.deleteBackward() },
+            textBeforeCursor: { [weak self] in self?.textDocumentProxy.documentContextBeforeInput },
+            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier })
+        let uploader = RecordingUploader()
+        let warmer = ConnectionWarmer()
+        let services = DictationServices(
+            loadSetup: loadSetup,
+            store: { RecordingStore() },
+            makeStream: { config in
+                // Also opens the upload connection early, in case the stream fails or is off.
+                if let url = CloudTranscriberFactory.make(config: config)?.warmUpURL { warmer.warm(url) }
+                return StreamingTranscriberFactory.make(config: config)
+            },
+            upload: { try await uploader.transcribe($0, config: $1) })
+        return KeyboardModel(
+            dictation: DictationController(mic: mic, services: services, target: target),
+            target: target, settings: settings,
+            loadReadiness: { loadSetup().readiness },
+            nextKeyboard: { [weak self] in self?.advanceToNextInputMode() })
     }
 }
