@@ -1,0 +1,46 @@
+name: Site
+
+# Publishes site/ (the Terms page) next to the Sparkle appcast on GitHub Pages.
+# A pull request only runs the check.
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+
+jobs:
+  site:
+    name: Check & Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push to gh-pages
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reject unfilled [[blanks]]
+        run: |
+          if grep -rn '\[\[' site; then
+            echo "::error::Fill in the [[...]] blanks before publishing."
+            exit 1
+          fi
+
+      - name: Deploy to gh-pages
+        if: github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ github.token }}
+          publish_dir: site
+          publish_branch: gh-pages
+          # Never remove appcast.xml: installed apps read their updates from it.
+          keep_files: true
