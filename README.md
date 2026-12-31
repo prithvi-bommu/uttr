@@ -7,11 +7,11 @@ A menu-bar-only, hold-to-talk, local-first dictation app for macOS.
 1. Build the DMG: `./Scripts/release-dmg.sh` → `build/Uttr-<version>.dmg` (SHA-256 checksum written alongside).
 2. Open the DMG and drag **Uttr** to **Applications**.
 3. Official releases are signed with Developer ID and notarized by Apple, so they open normally. On first launch macOS may ask you to confirm opening an app downloaded from the internet.
-4. On first launch, Uttr's setup walks you through the three required permissions (Microphone, Input Monitoring, Accessibility). Input Monitoring and Accessibility take effect only after you quit and reopen Uttr — the setup says so at the right steps.
+4. On first launch, Uttr's setup walks you through the three required permissions (Microphone, Accessibility, Input Monitoring), lets you choose your shortcut and try a dictation. Input Monitoring and Accessibility may take effect only after you quit and reopen Uttr — setup says so and resumes where you left off. If a permission is later lost, setup opens again and asks only for that one.
 
 ## Updates
 
-Uttr checks for updates automatically and can also be checked manually from the menu bar or Settings → General → Updates. Every release is signed with the same Developer ID, so updates keep your macOS permissions. Updating from build 41 or earlier, which used a different certificate, asks for the permissions once more.
+Uttr checks for updates automatically and can also be checked manually from the menu bar or Settings → General → Updates. Every release is signed with the same Developer ID, so updates keep your macOS permissions. Updating from build 43 or earlier, which used a different certificate, asks for the permissions once more.
 
 ## Requirements
 

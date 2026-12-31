@@ -214,7 +214,7 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
 - Context: Published builds were signed with the self-signed `Uttr Release Signing` certificate, while local release builds used the owner's Developer ID. macOS ties permission grants to the designated requirement, so switching between the two lost Microphone, Input Monitoring and paste access. Self-signed builds also triggered Gatekeeper warnings.
 - Decision: CI signs with the Developer ID Application certificate and notarizes and staples the app and the DMG. Sparkle's helpers (`Autoupdate`, `Updater.app` and the XPC services) ship ad-hoc signed and are signed explicitly, because notarization rejects the app otherwise.
 - Consequences:
-  - Users of build 41 or earlier re-grant permissions once. Later updates, and switching to a local Developer ID build, keep them.
+  - Users of build 43 or earlier re-grant permissions once. Later updates, and switching to a local Developer ID build, keep them.
   - The Sparkle EdDSA key is unchanged. It is what lets installed copies accept an update signed with a different certificate, so the certificate and that key must never change in the same release.
   - Publishing depends on Apple's notary service being available.
-- Validation required: update an installed build 41 through Sparkle, re-grant once, then confirm the next update keeps the permissions.
+- Validation required: update an installed build 43 through Sparkle, re-grant once, then confirm the next update keeps the permissions.

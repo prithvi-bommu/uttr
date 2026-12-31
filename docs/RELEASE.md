@@ -70,7 +70,7 @@ the Sparkle private key; rotating it breaks updates for installed versions.
 
 **⚠️ Critical:** If the private key is lost, every already-installed copy of Uttr becomes permanently un-updatable. They only trust the public key baked into their bundle (`SUPublicEDKey` in `Info.plist`), and the only recovery is manually reinstalling from a DMG. Back the key up somewhere safe outside the repo.
 
-**Migration note:** builds up to 41 were signed with the self-signed `Uttr
+**Migration note:** builds up to 43 were signed with the self-signed `Uttr
 Release Signing` certificate. Updating from one of those asks for the macOS
 permissions once more; later updates keep them.
 

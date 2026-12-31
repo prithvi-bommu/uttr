@@ -45,17 +45,22 @@ struct UttrApp: App {
         }
         .windowResizability(.contentSize)
 
-        Window("Welcome to Uttr", id: "onboarding") {
+        Window("Uttr Setup", id: "onboarding") {
             OnboardingView(
                 permissionService: env.permissionService,
-                hotkeyDisplay: Hotkey(
-                    keyCode: env.configStore.settings.hotkey.keyCode,
-                    modifiers: Set(env.configStore.settings.hotkey.modifiers)
-                ).displayString
-            ) {
-                try? env.configStore.update { $0.hasCompletedOnboarding = true }
-                NSApplication.shared.keyWindow?.close()
-            }
+                store: env.configStore,
+                appState: env.appState,
+                coordinator: env.transcriptionCoordinator,
+                onBeginCapture: { env.beginShortcutCapture() },
+                onCancelCapture: { env.cancelShortcutCapture() },
+                onComplete: {
+                    try? env.configStore.update {
+                        $0.hasCompletedOnboarding = true
+                        $0.onboardingStep = nil
+                    }
+                    NSApplication.shared.keyWindow?.close()
+                }
+            )
         }
         .windowResizability(.contentSize)
         .windowStyle(.titleBar)

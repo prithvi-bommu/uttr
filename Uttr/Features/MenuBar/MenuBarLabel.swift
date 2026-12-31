@@ -33,10 +33,8 @@ struct MenuBarLabel: View {
     private var needsSetup: Bool {
         if !configStore.settings.hasCompletedOnboarding { return true }
         guard let permissionService else { return false }
-        // .unknown (mic notDetermined) counts as missing: the user has never
-        // been prompted, so dictation cannot work yet.
-        return permissionService.microphoneStatus() != .granted
-            || permissionService.inputMonitoringStatus() != .granted
-            || permissionService.accessibilityStatus() != .granted
+        let missing = PermissionSnapshot(permissionService).missing
+        configStore.noteMissingPermissions(missing)
+        return !missing.isEmpty
     }
 }

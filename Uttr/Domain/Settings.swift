@@ -3,6 +3,12 @@ import Foundation
 struct UttrSettings: Codable, Equatable, Sendable {
     var schemaVersion: Int = 1
     var hasCompletedOnboarding: Bool = false
+    /// Screen an unfinished first-run setup was on, so it can resume after a
+    /// relaunch. Cleared when setup completes.
+    var onboardingStep: OnboardingStep?
+    /// Setup was left with permissions never allowed (skipped). Cleared once
+    /// they are all granted.
+    var setupIncomplete: Bool = false
     var hotkey: HotkeyConfig = HotkeyConfig()
     var dictationTrigger: DictationTrigger = .holdToTalk
     var transcriptionEngine: TranscriptionEngineSelection = .automatic
@@ -310,6 +316,9 @@ extension UttrSettings {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         self.hasCompletedOnboarding = try container.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
+        self.setupIncomplete = try container.decodeIfPresent(Bool.self, forKey: .setupIncomplete) ?? false
+        // An unknown step name (from a newer build) just restarts setup.
+        self.onboardingStep = (try? container.decodeIfPresent(OnboardingStep.self, forKey: .onboardingStep)) ?? nil
         self.hotkey = try container.decodeIfPresent(HotkeyConfig.self, forKey: .hotkey) ?? HotkeyConfig()
         self.dictationTrigger = try container.decodeIfPresent(
             DictationTrigger.self, forKey: .dictationTrigger) ?? .holdToTalk

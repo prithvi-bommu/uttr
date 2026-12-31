@@ -127,3 +127,11 @@ final class ConfigurationStore {
         }
     }
 }
+
+extension ConfigurationStore {
+    /// Forgets a skipped setup once everything has been allowed.
+    func noteMissingPermissions(_ missing: [SetupPermission]) {
+        guard missing.isEmpty, settings.setupIncomplete else { return }
+        try? update { $0.setupIncomplete = false }
+    }
+}
