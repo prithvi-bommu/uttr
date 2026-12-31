@@ -73,6 +73,14 @@ struct PricingConfigTests {
         #expect(mapper.plan(for: config.annualProductID) == .annual)
     }
 
+    /// Checkout ignores package object IDs (`pkg…`) and asks for the plan again.
+    @Test("bundled config opens each plan's own checkout")
+    func bundledPackageIdentifiers() {
+        #expect(PricingConfigLoader.load().packageIDsByPlanID == [
+            "weekly": "$rc_weekly", "monthly": "$rc_monthly", "annual": "$rc_annual"
+        ])
+    }
+
     @Test("missing JSON values retain safe defaults")
     func missingValuesUseDefaults() {
         let config = PricingConfigLoader.load(data: Data("{}".utf8))

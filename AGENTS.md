@@ -204,12 +204,11 @@ its products are attached to.
 The `uttr_pro` products (`weekly`, `monthly`, `annual`) are attached to **Uttr
 Pro (Stripe)**, so sandbox testing uses the `strp_sb_…` key with a Debug build.
 
-`packageIDsByPlanID` holds RevenueCat package **object IDs** (`pkg…`), not
-`$rc_…` lookup keys. The `package_id` query parameter on a Web Purchase Link
-only accepts the object ID; a lookup key is ignored and checkout silently fails
-to pre-select a plan. Read the IDs from
-`GET /v2/projects/{project_id}/offerings/{offering_id}/packages` or the package's
-"REST API Identifier" in the dashboard.
+`packageIDsByPlanID` holds RevenueCat package **identifiers** (`$rc_weekly`,
+`$rc_monthly`, `$rc_annual`), not object IDs (`pkg…`). With the identifier, a Web
+Purchase Link opens that plan's checkout. An object ID is ignored and the
+customer has to pick a plan again (checked in the sandbox on 2026-12-31). After
+changing plans, open each link and check that it skips the plan list.
 
 `Scripts/verify-release-pricing-key.sh` blocks a release DMG when the config
 holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
