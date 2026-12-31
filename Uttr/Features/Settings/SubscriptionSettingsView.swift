@@ -4,6 +4,7 @@ struct SubscriptionSettingsView: View {
     let paymentGateway: any PaymentGateway
     @State private var showPaywall = false
     @State private var model: AccountSectionModel
+    @State private var confirmingDeletion = false
 
     init(paymentGateway: any PaymentGateway) {
         self.paymentGateway = paymentGateway
@@ -43,12 +44,8 @@ struct SubscriptionSettingsView: View {
                     }
                 }
 
-                if let url = paymentGateway.subscriptionManagementURL {
-                    Section {
-                        Button("Manage Subscription") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
+                Section {
+                    manageSubscription
                 }
             } else {
                 Section {
@@ -60,9 +57,25 @@ struct SubscriptionSettingsView: View {
             }
 
             accountSection
+
+            // Last, and in its own section, so it is not mistaken for Sign Out.
+            if model.account.state.account != nil {
+                deletionSection
+            }
         }
         .formStyle(.grouped)
         .padding()
+        .task(id: paymentGateway.subscriptionStatus.displayName) {
+            await paymentGateway.refreshManagementURL()
+        }
+        .alert("Delete your Uttr account?", isPresented: $confirmingDeletion) {
+            Button("Delete Account", role: .destructive) {
+                Task { await model.deleteAccount() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(model.deletionWarning)
+        }
         .sheet(isPresented: $showPaywall) {
             UttrPaywallView(
                 paymentGateway: paymentGateway,
@@ -121,6 +134,28 @@ struct SubscriptionSettingsView: View {
         return "Expires:"
     }
 
+    @ViewBuilder
+    private var manageSubscription: some View {
+        if let url = paymentGateway.subscriptionManagementURL {
+            Button("Manage Subscription") {
+                NSWorkspace.shared.open(url)
+            }
+        } else if paymentGateway.subscriptionStatus != .lifetime {
+            Text("To cancel, use the manage link in your subscription email.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var deletionSection: some View {
+        Section {
+            Button("Delete Account\u{2026}", role: .destructive) {
+                confirmingDeletion = true
+            }
+            .disabled(model.isBusy)
+        }
+    }
+
     private var accountSection: some View {
         Section("Account") {
             if let account = model.account.state.account {
@@ -128,6 +163,17 @@ struct SubscriptionSettingsView: View {
                     Text(account.email ?? "No email shared")
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
+                }
+                LabeledContent("Connected") {
+                    Text(SignInMethod.allCases.filter(account.connected.contains)
+                        .map(\.displayName).joined(separator: ", "))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(SignInMethod.allCases.filter { !account.connected.contains($0) }, id: \.self) { method in
+                    Button("Connect \(method.displayName)\u{2026}") {
+                        Task { await model.connect(method) }
+                    }
+                    .disabled(model.isBusy)
                 }
                 HStack {
                     Button("Restore Purchase") {
@@ -138,6 +184,7 @@ struct SubscriptionSettingsView: View {
                     Button("Sign Out") {
                         Task { await model.signOut() }
                     }
+                    .disabled(model.isBusy)
                 }
             } else {
                 Text("Already subscribed? Sign in to restore it. Dictation needs no account.")
@@ -152,6 +199,10 @@ struct SubscriptionSettingsView: View {
                 Text(message)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            // A failed payment can block deletion while the plan shows as Free.
+            if model.mustCancelFirst, !paymentGateway.subscriptionStatus.hasPremiumAccess {
+                manageSubscription
             }
         }
     }

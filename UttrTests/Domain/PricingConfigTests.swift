@@ -13,9 +13,10 @@ struct PricingConfigTests {
         #expect(config.annualProductID == "annual")
     }
 
-    @Test("default trial duration is 3 days")
+    @Test("neither the defaults nor the bundled config offer a trial")
     func defaultTrialDuration() {
-        #expect(PricingConfig().trialDurationDays == 3)
+        #expect(PricingConfig().trialDurationDays == 0)
+        #expect(PricingConfigLoader.load().trialDurationDays == 0)
     }
 
     @Test("config decodes from JSON")
@@ -77,7 +78,7 @@ struct PricingConfigTests {
         let config = PricingConfigLoader.load(data: Data("{}".utf8))
         #expect(config.entitlementID == "uttr_pro")
         #expect(config.monthlyProductID == "monthly")
-        #expect(config.trialDurationDays == 3)
+        #expect(config.trialDurationDays == 0)
     }
 
     @Test("malformed JSON falls back without throwing")

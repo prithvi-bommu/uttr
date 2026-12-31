@@ -80,7 +80,9 @@ protocol, not on RevenueCat or EntitlementKit directly.
 ### Subscription plans
 
 Three plans configured in RevenueCat and `PricingConfig.json`, all
-auto-renewable with a 3-day free trial: **Weekly**, **Monthly** and **Annual**.
+auto-renewable: **Weekly**, **Monthly** and **Annual**. There is no free trial
+(`trialDurationDays` is 0): with the Stripe integration RevenueCat still offered
+one to an account that had already subscribed.
 
 `weeklyProductID` / `monthlyProductID` / `annualProductID` hold the **Stripe
 price IDs** (`price_…`), because that is the product identifier RevenueCat Web
@@ -133,6 +135,12 @@ dashboard exactly.
   `AppDelegate`, it is ignored.
 - Billing follows the account (`syncAccount()`): signing in logs RevenueCat in
   with the account ID, signing out logs it out.
+- "Connect another sign-in" links an identity to the signed-in user. It must
+  never change the account ID or merge two accounts.
+- Deletion goes through the `delete-account` Edge Function, which takes the user
+  from the access token only and refuses while a subscription will renew. See
+  `docs/ACCOUNT_DELETION.md`. After changing `supabase/functions/`, redeploy;
+  merging does not.
 
 ### Purchase flow
 
@@ -209,9 +217,11 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
 
 ### Known limitations
 
-- **One account per email.** Apple's Hide My Email gives a different address,
-  so it makes a second account until "Connect another sign-in" exists.
-- **No account deletion in the app yet.**
+- **Accounts are never merged.** Apple's Hide My Email gives a different
+  address, so it can make a second account. "Connect another sign-in" only works
+  before the other sign-in has an account of its own. There is no disconnect.
+- **Deletion keeps purchase records.** RevenueCat and Stripe keep theirs, and
+  Apple's sign-in grant is not revoked.
 - **Prices ship with the build.** Web Billing products do not expose StoreKit
   localized pricing, so `displayPrices` in `PricingConfig.json` is the source.
   A price change requires an app update.

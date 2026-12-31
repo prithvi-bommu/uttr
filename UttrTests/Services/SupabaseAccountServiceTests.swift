@@ -25,6 +25,27 @@ private final class FakeServer: @unchecked Sendable {
     }
     var requests: [String] { lock.withLock { paths } }
 
+    /// What the user has linked, as the server reports it.
+    var providers: [String] {
+        get { lock.withLock { linked } }
+        set { lock.withLock { linked = newValue } }
+    }
+    /// The delete function's answer; `nil` loses the response.
+    var deletion: (status: Int, body: String)? {
+        get { lock.withLock { deletionAnswer } }
+        set { lock.withLock { deletionAnswer = newValue } }
+    }
+    /// Refuses to start linking, as with manual linking off.
+    var linkingDisabled: Bool {
+        get { lock.withLock { disabled } }
+        set { lock.withLock { disabled = newValue } }
+    }
+    var deleteRequests: [URLRequest] { lock.withLock { deletes } }
+    private var linked = ["apple"]
+    private var deletionAnswer: (status: Int, body: String)? = (200, #"{"status":"deleted"}"#)
+    private var disabled = false
+    private var deletes: [URLRequest] = []
+
     /// Seconds the access token it issues is valid for.
     let lifetime: Int
 
@@ -37,20 +58,45 @@ private final class FakeServer: @unchecked Sendable {
         lock.withLock { paths.append(url.path + "?" + (url.query ?? "")) }
         let mode = mode
         if mode == .offline { throw URLError(.notConnectedToInternet) }
-        let status = mode == .rejecting ? 400 : 200
-        let body = mode == .rejecting
-            ? #"{"error_code":"refresh_token_not_found","msg":"gone"}"#
-            : """
-            {"access_token":"access","token_type":"bearer","expires_in":\(lifetime),
-             "expires_at":\(Int(Date().timeIntervalSince1970) + lifetime),"refresh_token":"refresh",
-             "user":{"id":"6F1C2A8E-4B7D-4E0A-9C3B-2D5E8F901234","aud":"authenticated",
-               "email":"person@example.com","app_metadata":{"provider":"apple"},"user_metadata":{},
-               "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}}
-            """
+        if mode == .rejecting {
+            return try answer(url, 400, #"{"error_code":"refresh_token_not_found","msg":"gone"}"#)
+        }
+        if url.path.hasSuffix("/functions/v1/delete-account") {
+            lock.withLock { deletes.append(request) }
+            guard let deletion else { throw URLError(.networkConnectionLost) }
+            return try answer(url, deletion.status, deletion.body)
+        }
+        if url.path.hasSuffix("/user/identities/authorize") {
+            if linkingDisabled {
+                return try answer(url, 404, #"{"error_code":"manual_linking_disabled","msg":"off"}"#)
+            }
+            return try answer(url, 200, #"{"url":"https://provider.example/authorize"}"#)
+        }
+        if url.path.hasSuffix("/logout") { return try answer(url, 204, "") }
+        return try answer(url, 200, session)
+    }
+
+    private func answer(_ url: URL, _ status: Int, _ body: String) throws -> (Data, URLResponse) {
         guard let response = HTTPURLResponse(
             url: url, statusCode: status, httpVersion: nil, headerFields: nil)
         else { throw URLError(.badServerResponse) }
         return (Data(body.utf8), response)
+    }
+
+    private var session: String {
+        let user = "6F1C2A8E-4B7D-4E0A-9C3B-2D5E8F901234"
+        let identities = providers.map {
+            """
+            {"id":"\($0)-subject","identity_id":"\(UUID().uuidString)","user_id":"\(user)","provider":"\($0)"}
+            """
+        }.joined(separator: ",")
+        return """
+            {"access_token":"access","token_type":"bearer","expires_in":\(lifetime),
+             "expires_at":\(Int(Date().timeIntervalSince1970) + lifetime),"refresh_token":"refresh",
+             "user":{"id":"\(user)","aud":"authenticated","identities":[\(identities)],
+               "email":"person@example.com","app_metadata":{"provider":"apple"},"user_metadata":{},
+               "created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}}
+            """
     }
 }
 
@@ -58,9 +104,12 @@ private final class FakeServer: @unchecked Sendable {
 private final class FakeBrowser: WebAuthenticating {
     var result: Result<String, AccountError> = .success("uttr://auth-callback?code=abc")
     private(set) var opened: [URL] = []
+    /// Runs while the browser is open.
+    var whileOpen: (@MainActor () async -> Void)?
 
     func authenticate(url: URL, callbackScheme: String) async throws -> URL {
         opened.append(url)
+        await whileOpen?()
         guard let callback = URL(string: try result.get()) else { throw AccountError.failed }
         return callback
     }
@@ -91,7 +140,8 @@ private struct Harness {
 }
 
 private let account = UttrAccount(
-    id: "6f1c2a8e-4b7d-4e0a-9c3b-2d5e8f901234", email: "person@example.com", method: .google)
+    id: "6f1c2a8e-4b7d-4e0a-9c3b-2d5e8f901234", email: "person@example.com", method: .google,
+    connected: [.apple, .google])
 
 @Suite("SupabaseAccountService", .timeLimit(.minutes(1)))
 @MainActor
@@ -105,8 +155,8 @@ struct SupabaseAccountServiceTests {
 
         try await service.signIn(with: method)
 
-        #expect(service.state == .signedIn(
-            UttrAccount(id: account.id, email: account.email, method: method)))
+        #expect(service.state == .signedIn(UttrAccount(
+            id: account.id, email: account.email, method: method, connected: [.apple, method])))
         let url = try #require(harness.browser.opened.first)
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let query = Dictionary(items.map { ($0.name, $0.value ?? "") }) { first, _ in first }
@@ -193,5 +243,169 @@ struct SupabaseAccountServiceTests {
 
         await relaunched.restore()
         await harness.until { relaunched.state == .signedOut }
+    }
+}
+
+@Suite("Connecting another sign-in", .timeLimit(.minutes(1)))
+@MainActor
+struct SupabaseLinkingTests {
+    private func signedIn(
+        _ harness: Harness, with method: SignInMethod
+    ) async throws -> SupabaseAccountService {
+        harness.server.providers = [method.rawValue]
+        let service = harness.service()
+        await service.restore()
+        try await service.signIn(with: method)
+        return service
+    }
+
+    @Test("adds the other method and keeps the account and how it signed in", arguments: SignInMethod.allCases)
+    func connect(method: SignInMethod) async throws {
+        let harness = Harness()
+        let first: SignInMethod = method == .apple ? .google : .apple
+        let service = try await signedIn(harness, with: first)
+        harness.server.providers = ["apple", "google"]
+
+        try await service.connect(method)
+
+        #expect(service.state == .signedIn(UttrAccount(
+            id: account.id, email: account.email, method: first, connected: [.apple, .google])))
+        #expect(harness.server.requests.contains {
+            $0.contains("user/identities/authorize") && $0.contains("code_challenge=")
+                && $0.contains("provider=\(method.rawValue)")
+        })
+    }
+
+    @Test("each way it can fail changes nothing", arguments: [
+        (Result<String, AccountError>.failure(.cancelled), AccountLinkError.cancelled),
+        (.success("uttr://auth-callback?error=access_denied"), .cancelled),
+        (.success("uttr://auth-callback?error=server_error&error_code=identity_already_exists"),
+         .alreadyUsed(.google)),
+        (.success("uttr://auth-callback?error=server_error"), .failed),
+        (.success("uttr://purchase-complete?code=abc"), .failed),
+    ])
+    func failures(result: Result<String, AccountError>, expected: AccountLinkError) async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness, with: .apple)
+        let before = service.state
+        harness.browser.result = result
+
+        await #expect(throws: expected) { try await service.connect(.google) }
+
+        #expect(service.state == before)
+    }
+
+    @Test("says so when manual linking is off")
+    func disabled() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness, with: .apple)
+        harness.server.linkingDisabled = true
+
+        await #expect(throws: AccountLinkError.disabled) { try await service.connect(.google) }
+    }
+
+    @Test("offline is reported and keeps the customer signed in")
+    func offline() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness, with: .apple)
+        harness.server.mode = .offline
+
+        await #expect(throws: AccountLinkError.offline) { try await service.connect(.google) }
+
+        #expect(service.state.account?.id == account.id)
+    }
+
+    @Test("a method already connected from another Mac counts as connected")
+    func alreadyMine() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness, with: .apple)
+        harness.server.providers = ["apple", "google"]
+        harness.browser.result = .success("uttr://auth-callback?error_code=identity_already_exists")
+
+        try await service.connect(.google)
+
+        #expect(service.state.account?.connected == [.apple, .google])
+    }
+
+    @Test("signing out while the browser is open stays signed out")
+    func signedOutWhileWaiting() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness, with: .apple)
+        harness.browser.whileOpen = { await service.signOut() }
+
+        await #expect(throws: AccountLinkError.accountChanged) { try await service.connect(.google) }
+
+        #expect(service.state == .signedOut)
+    }
+}
+
+@Suite("Deleting the account on the server", .timeLimit(.minutes(1)))
+@MainActor
+struct SupabaseDeletionTests {
+    private func signedIn(_ harness: Harness) async throws -> SupabaseAccountService {
+        let service = harness.service()
+        await service.restore()
+        try await service.signIn(with: .apple)
+        return service
+    }
+
+    @Test("sends only the token, then signs out")
+    func deletes() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness)
+
+        try await service.deleteAccount()
+
+        #expect(service.state == .signedOut)
+        let request = try #require(harness.server.deleteRequests.first)
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer access")
+        #expect(request.httpBody == nil)
+        #expect(request.url?.query == nil)
+    }
+
+    @Test("a refusal or a lost answer stays signed in", arguments: [
+        (409, #"{"error":"active_subscription"}"#, AccountDeletionError.activeSubscription),
+        (503, #"{"error":"check_failed"}"#, .checkFailed),
+        (401, #"{"error":"unauthorized"}"#, .sessionEnded),
+        (500, #"{"error":"delete_failed"}"#, .failed),
+        (404, "not found", .failed),
+        (200, "{}", .failed),
+        (0, "", .offline),
+    ])
+    func refused(status: Int, body: String, expected: AccountDeletionError) async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness)
+        harness.server.deletion = status == 0 ? nil : (status, body)
+
+        await #expect(throws: expected) { try await service.deleteAccount() }
+
+        #expect(service.state.account?.id == account.id)
+    }
+
+    @Test("retrying after a lost answer finishes")
+    func retry() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness)
+        harness.server.deletion = nil
+        await #expect(throws: AccountDeletionError.offline) { try await service.deleteAccount() }
+        harness.server.deletion = (200, #"{"status":"deleted"}"#)
+
+        try await service.deleteAccount()
+
+        #expect(service.state == .signedOut)
+    }
+
+    @Test("a session that ended with the account is signed out")
+    func expiredAfterDeletion() async throws {
+        let harness = Harness(lifetime: -60)
+        try await harness.service().signIn(with: .apple)
+        harness.server.mode = .rejecting
+        let service = harness.service()
+        await service.restore()
+
+        await #expect(throws: AccountDeletionError.sessionEnded) { try await service.deleteAccount() }
+
+        await harness.until { service.state == .signedOut }
     }
 }

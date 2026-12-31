@@ -343,3 +343,138 @@ struct CheckoutReturnTests {
         #expect(await harness.gateway.handleCallbackURL(url) == .granted)
     }
 }
+
+@Suite("Account management", .timeLimit(.minutes(1)))
+@MainActor
+struct AccountManagementTests {
+    private func subscribed(_ harness: Harness) async throws -> AccountSectionModel {
+        harness.billing.entitlements["account-1"] = FakeBillingClient.pro
+        try await harness.signedIn()
+        return AccountSectionModel(paymentGateway: harness.gateway)
+    }
+
+    @Test("connecting keeps the account ID and leaves billing alone", arguments: SignInMethod.allCases)
+    func connect(method: SignInMethod) async throws {
+        let harness = Harness()
+        let first: SignInMethod = method == .apple ? .google : .apple
+        harness.billing.entitlements["account-1"] = FakeBillingClient.pro
+        try await harness.signedIn(first)
+        let model = AccountSectionModel(paymentGateway: harness.gateway)
+
+        await model.connect(method)
+        await harness.gateway.syncAccount()
+
+        #expect(harness.account.state.account?.id == "account-1")
+        #expect(harness.account.state.account?.method == first)
+        #expect(harness.account.state.account?.connected == [.apple, .google])
+        #expect(harness.billing.adoptCount == 1)
+        #expect(harness.billing.logOutCount == 0)
+        #expect(harness.gateway.subscriptionStatus.hasPremiumAccess)
+    }
+
+    @Test("a failed connection says why, and a cancel says nothing", arguments: [
+        AccountLinkError.cancelled, .alreadyUsed(.google), .disabled, .offline,
+    ])
+    func connectFails(error: AccountLinkError) async throws {
+        let harness = Harness()
+        let model = try await subscribed(harness)
+        harness.account.connectError = error
+
+        await model.connect(.google)
+
+        #expect(model.message == (error == .cancelled ? nil : error.errorDescription))
+        #expect(harness.account.state.account?.connected == [.apple])
+    }
+
+    @Test("deleting signs out and returns the Mac to Free")
+    func delete() async throws {
+        let harness = Harness()
+        let model = try await subscribed(harness)
+
+        await model.deleteAccount()
+
+        #expect(harness.account.state == .signedOut)
+        #expect(harness.gateway.subscriptionStatus == .free)
+        #expect(model.message == "Your account was deleted.")
+    }
+
+    @Test("a deletion that did not happen keeps the account and Pro", arguments: [
+        AccountDeletionError.activeSubscription, .checkFailed, .offline,
+    ])
+    func deleteFails(error: AccountDeletionError) async throws {
+        let harness = Harness()
+        let model = try await subscribed(harness)
+        harness.billing.managementLink = URL(string: "https://billing.example/manage")
+        harness.account.deletionError = error
+
+        await model.deleteAccount()
+
+        #expect(harness.account.state.account?.id == "account-1")
+        #expect(harness.gateway.subscriptionStatus.hasPremiumAccess)
+        #expect(model.message == error.errorDescription)
+        #expect(model.mustCancelFirst == (error == .activeSubscription))
+        if error == .activeSubscription {
+            #expect(harness.gateway.subscriptionManagementURL == harness.billing.managementLink)
+        }
+    }
+
+    @Test("signing out while deleting leaves the Mac signed out and Free")
+    func signedOutWhileDeleting() async throws {
+        let harness = Harness()
+        let model = try await subscribed(harness)
+        harness.account.duringDeletion = { await harness.account.signOut() }
+
+        await model.deleteAccount()
+
+        #expect(harness.account.state == .signedOut)
+        #expect(harness.gateway.subscriptionStatus == .free)
+    }
+
+    @Test("the confirmation says when a cancelled plan's time is given up")
+    func warning() async throws {
+        let harness = Harness()
+        let model = try await subscribed(harness)
+        #expect(model.deletionWarning.contains("RevenueCat and Stripe keep records"))
+
+        harness.billing.entitlements["account-1"] = .subscribed(
+            planID: "annual", expiresAt: Date(timeIntervalSince1970: 4_000_000_000), willRenew: false)
+        _ = try await harness.gateway.restorePurchases()
+
+        #expect(model.deletionWarning.contains("although your plan runs until"))
+    }
+
+    @Test("the confirmation does not mention a plan to someone who has none")
+    func warningWithoutPlan() {
+        let harness = Harness()
+        let model = AccountSectionModel(paymentGateway: harness.gateway)
+        #expect(!harness.gateway.subscriptionStatus.hasPremiumAccess)
+        #expect(model.deletionWarning.contains("RevenueCat and Stripe keep records"))
+        #expect(!model.deletionWarning.contains("Uttr Pro ends now"))
+    }
+}
+
+@Suite("Manage Subscription link")
+@MainActor
+struct ManagementLinkTests {
+    private func gateway(portal: String, billing: FakeBillingClient) -> EntitlementKitPaymentGateway {
+        EntitlementKitPaymentGateway(
+            pricingConfig: PricingConfig(customerPortalLink: portal),
+            account: FakeAccountService(), billingClient: billing, defaults: MemoryDefaults())
+    }
+
+    @Test("the provider's link comes first, then the build's, then none")
+    func preference() async {
+        let billing = FakeBillingClient()
+        let configured = gateway(portal: "https://portal.example/login", billing: billing)
+        await configured.refreshManagementURL()
+        #expect(configured.subscriptionManagementURL?.host == "portal.example")
+
+        billing.managementLink = URL(string: "https://provider.example/manage")
+        await configured.refreshManagementURL()
+        #expect(configured.subscriptionManagementURL?.host == "provider.example")
+
+        let none = gateway(portal: "", billing: FakeBillingClient())
+        await none.refreshManagementURL()
+        #expect(none.subscriptionManagementURL == nil)
+    }
+}

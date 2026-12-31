@@ -13,6 +13,10 @@ final class FakeAccountService: AccountService {
     /// What `restore()` finds in storage.
     var storedAccount: UttrAccount?
     private(set) var signInMethods: [SignInMethod] = []
+    var connectError: AccountLinkError?
+    var deletionError: AccountDeletionError?
+    /// Runs while a deletion is waiting for the server.
+    var duringDeletion: (@MainActor () async -> Void)?
 
     init(state: AccountState = .signedOut) {
         self.state = state
@@ -30,13 +34,28 @@ final class FakeAccountService: AccountService {
             set(.signedOut)
             throw signInError
         }
-        storedAccount = UttrAccount(id: accountID, email: "person@example.com", method: method)
+        storedAccount = UttrAccount(
+            id: accountID, email: "person@example.com", method: method, connected: [method])
         await restore()
     }
 
     func signOut() async {
         storedAccount = nil
         set(.signedOut)
+    }
+
+    func connect(_ method: SignInMethod) async throws {
+        if let connectError { throw connectError }
+        storedAccount?.connected.insert(method)
+        await restore()
+    }
+
+    func deleteAccount() async throws {
+        let deleting = state.account?.id
+        await duringDeletion?()
+        if let deletionError { throw deletionError }
+        guard storedAccount?.id == deleting else { return }
+        await signOut()
     }
 
     /// The server rejected the stored session.

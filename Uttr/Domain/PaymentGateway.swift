@@ -7,9 +7,11 @@ protocol PaymentGateway: AnyObject {
     /// The account that purchases belong to.
     var account: any AccountService { get }
 
-    /// Where the customer manages an existing subscription. `nil` when the
-    /// build has no portal configured.
+    /// Where the customer manages or cancels a subscription. `nil` when
+    /// neither the provider nor the build has a link.
     var subscriptionManagementURL: URL? { get }
+    /// Asks the provider for that link.
+    func refreshManagementURL() async
 
     func configure() async
     /// Throws `PaymentError.signInRequired` when signed out.

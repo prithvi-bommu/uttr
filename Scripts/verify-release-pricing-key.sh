@@ -41,7 +41,7 @@ if $allow_sandbox; then
 fi
 
 # Sandbox credentials and sandbox checkout links are non-empty and look valid,
-# so nothing else would catch them. These two checks are the only thing between
+# so nothing else would catch them. These checks are the only thing between
 # a sandbox configuration and a signed DMG in a customer's hands.
 if /usr/bin/grep -Eq '"revenueCatAPIKey"[[:space:]]*:[[:space:]]*"[^"]*_sb_' "$config_file"; then
     echo "Release builds cannot use a RevenueCat sandbox API key (contains _sb_)." >&2
@@ -50,6 +50,11 @@ fi
 
 if /usr/bin/grep -Eq '"webPurchaseLink"[[:space:]]*:[[:space:]]*"[^"]*pay\.rev\.cat/sandbox/' "$config_file"; then
     echo "Release builds cannot use a sandbox Web Purchase Link (pay.rev.cat/sandbox/)." >&2
+    exit 1
+fi
+
+if /usr/bin/grep -Eq '"customerPortalLink"[[:space:]]*:[[:space:]]*"[^"]*billing\.stripe\.com/p/login/test_' "$config_file"; then
+    echo "Release builds cannot use a Stripe test customer portal link (/p/login/test_)." >&2
     exit 1
 fi
 

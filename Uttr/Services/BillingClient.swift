@@ -2,6 +2,7 @@ import Combine
 import EntitlementKitCore
 import EntitlementKitRevenueCat
 import Foundation
+import RevenueCat
 
 /// The billing provider calls the payment gateway makes, so it can be tested
 /// without configuring the RevenueCat SDK.
@@ -17,6 +18,9 @@ protocol BillingClient: AnyObject {
     func logOut() async
     @discardableResult func refresh() async -> Bool
     func redeem(url: URL) async -> RedemptionResult
+    /// Where RevenueCat says this customer manages their subscription. It has
+    /// none for some Stripe subscriptions.
+    func managementURL() async -> URL?
 }
 
 extension RevenueCatEntitlementGateway: BillingClient {
@@ -26,5 +30,10 @@ extension RevenueCatEntitlementGateway: BillingClient {
 
     func adopt(appUserID: String) async -> Bool {
         if case .loggedIn = await logIn(appUserID: appUserID) { true } else { false }
+    }
+
+    func managementURL() async -> URL? {
+        guard Purchases.isConfigured else { return nil }
+        return try? await Purchases.shared.customerInfo().managementURL
     }
 }

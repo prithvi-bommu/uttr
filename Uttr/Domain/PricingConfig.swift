@@ -5,7 +5,8 @@ struct PricingConfig: Codable, Sendable {
     var weeklyProductID: String = "weekly"
     var monthlyProductID: String = "monthly"
     var annualProductID: String = "annual"
-    var trialDurationDays: Int = 3
+    /// 0 means no trial is offered. Must match what checkout gives.
+    var trialDurationDays: Int = 0
     var entitlementID: String = "uttr_pro"
 
     // MARK: - Web Billing
@@ -34,7 +35,7 @@ struct PricingConfig: Codable, Sendable {
         weeklyProductID: String = "weekly",
         monthlyProductID: String = "monthly",
         annualProductID: String = "annual",
-        trialDurationDays: Int = 3,
+        trialDurationDays: Int = 0,
         entitlementID: String = "uttr_pro",
         webPurchaseLink: String = "",
         callbackScheme: String = "uttr",
@@ -61,7 +62,7 @@ struct PricingConfig: Codable, Sendable {
         weeklyProductID = try container.decodeIfPresent(String.self, forKey: .weeklyProductID) ?? "weekly"
         monthlyProductID = try container.decodeIfPresent(String.self, forKey: .monthlyProductID) ?? "monthly"
         annualProductID = try container.decodeIfPresent(String.self, forKey: .annualProductID) ?? "annual"
-        trialDurationDays = try container.decodeIfPresent(Int.self, forKey: .trialDurationDays) ?? 3
+        trialDurationDays = try container.decodeIfPresent(Int.self, forKey: .trialDurationDays) ?? 0
         entitlementID = try container.decodeIfPresent(String.self, forKey: .entitlementID) ?? "uttr_pro"
         webPurchaseLink = try container.decodeIfPresent(String.self, forKey: .webPurchaseLink) ?? ""
         callbackScheme = try container.decodeIfPresent(String.self, forKey: .callbackScheme) ?? "uttr"

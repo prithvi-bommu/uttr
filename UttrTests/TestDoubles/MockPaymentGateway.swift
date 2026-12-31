@@ -8,6 +8,8 @@ final class MockPaymentGateway: PaymentGateway {
     let account: any AccountService = FakeAccountService()
     var restoreResult: RestoreResult = .restored
     var syncCount = 0
+
+    func refreshManagementURL() async {}
     var productsToReturn: [SubscriptionProduct] = []
     var purchaseResult: PurchaseResult = .success
     var purchaseError: PaymentError?

@@ -19,13 +19,23 @@ final class AppEnvironment {
     private(set) var dictationController: DictationController!
     private let logger = Logger(subsystem: "com.uttr.app", category: "app")
 
-    private init() {
+    /// Unit tests run inside the app. They must not touch the sign-in, saved
+    /// subscription or billing account of whoever runs them.
+    private static func makePaymentGateway() -> EntitlementKitPaymentGateway {
+        let isUnitTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         let gateway = EntitlementKitPaymentGateway(
             pricingConfig: PricingConfigLoader.load(),
-            account: SupabaseAccountService()
+            account: isUnitTesting ? SupabaseAccountService.isolated() : SupabaseAccountService()
         )
+        if !isUnitTesting {
+            Task { await gateway.configure() }
+        }
+        return gateway
+    }
+
+    private init() {
+        let gateway = Self.makePaymentGateway()
         self.paymentGateway = gateway
-        Task { await gateway.configure() }
 
         configStore.load()
         recordingIndicator = RecordingIndicatorController(recorder: recorder)
