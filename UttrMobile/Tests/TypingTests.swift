@@ -94,10 +94,11 @@ struct TypingTests {
         let field = Field("one two three")
         field.typing.down(.delete)
         #expect(field.text == "one two thre")
-        try await Task.sleep(for: .milliseconds(800))
+        // Waits for the letters, not a set time: a busy test machine is slow.
+        for _ in 0..<1000 where field.text.count > 9 { try await Task.sleep(for: .milliseconds(10)) }
         field.typing.up(.delete)
         let left = field.text
-        #expect(left.count < 11)
+        #expect(left.count <= 9)
         try await Task.sleep(for: .milliseconds(250))
         #expect(field.text == left)
         #expect(TypingModel.wordLength(atEndOf: "one two  ") == 5)
