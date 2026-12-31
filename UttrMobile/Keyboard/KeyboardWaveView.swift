@@ -3,6 +3,9 @@ import SwiftUI
 /// The red speaker and its wave while listening, splitting into three coloured
 /// waves while transcribing. Before audio arrives it is a faint, still line.
 struct KeyboardWaveView: View {
+    /// The Mac pill's size is too small for the space the keys leave.
+    static let scale = 1.6
+
     let phase: DictationController.Phase
     let level: Double
     let transcribingSince: Date
@@ -19,6 +22,7 @@ struct KeyboardWaveView: View {
             let progress = progress(at: timeline.date)
             let time = isMoving ? timeline.date.timeIntervalSince(origin) : 0
             Canvas { context, _ in
+                context.scaleBy(x: Self.scale, y: Self.scale)
                 if phase == .listening || isTranscribing {
                     drawSpeaker(progress: progress, into: &context)
                     drawWaves(progress: progress, time: time, into: &context)
@@ -27,7 +31,7 @@ struct KeyboardWaveView: View {
                 }
             }
         }
-        .frame(width: WaveMorph.width, height: WaveMorph.height)
+        .frame(width: WaveMorph.width * Self.scale, height: WaveMorph.height * Self.scale)
     }
 
     private func progress(at date: Date) -> Double {
