@@ -16,7 +16,8 @@ struct DictationTarget {
 struct DictationServices {
     var loadSetup: () -> DictationSetup
     var store: () -> RecordingStore?
-    var makeStream: (CloudTranscriptionConfig) -> StreamingTranscriptionSession?
+    /// The closure gets new words while the user speaks, from any thread.
+    var makeStream: (CloudTranscriptionConfig, @escaping @Sendable (String) -> Void) -> StreamingTranscriptionSession?
     var upload: (URL, CloudTranscriptionConfig) async throws -> String
     var cleanUp: (String, TextCleanup) async throws -> String = { try await $1.run($0) }
     /// Opens the connection cleanup will need while the user is speaking.
@@ -48,12 +49,17 @@ final class DictationController {
     static let ringDuration: TimeInterval = 1
     /// A press at least this long is "hold to talk" and finishes on release.
     static let holdDuration: TimeInterval = 0.5
+    /// More than fits on the keyboard's one line.
+    static let heardLength = 120
 
     private(set) var phase = Phase.idle
     private(set) var level = 0.0
     /// 0...1 while about to finish by itself. Talking sets it back to 0.
     private(set) var pauseProgress = 0.0
     private(set) var isCleaningUp = false
+    /// The last words heard, to show while listening. Never inserted: the final
+    /// transcript is.
+    private(set) var heard = ""
     private(set) var transcribingSince = Date.distantPast
     /// A short remark shown while idle, such as "Didn't catch anything".
     private(set) var notice: String?
@@ -208,7 +214,12 @@ final class DictationController {
         undoText = nil
         startedIn = target.documentID()
         phase = .starting
-        stream = services.makeStream(config)
+        stream = services.makeStream(config) { [weak self, recording] words in
+            // The main queue keeps the pieces in order.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.hear(words, in: recording) }
+            }
+        }
         if let cleanup { services.warmCleanup(cleanup) }
         mic.start()
         startTimer = Task { [weak self, services] in
@@ -216,6 +227,12 @@ final class DictationController {
             guard !Task.isCancelled else { return }
             self?.fail(.microphoneFailed("no sound arrived"))
         }
+    }
+
+    /// Words can arrive after their dictation ended; those are dropped.
+    private func hear(_ words: String, in recording: Recording?) {
+        guard phase == .listening, let recording, recording.url == self.recording?.url else { return }
+        heard = String((heard + words.replacing("\n", with: " ")).suffix(Self.heardLength))
     }
 
     private func handle(_ event: MicEvent) {
@@ -308,6 +325,7 @@ final class DictationController {
         config = nil
         cleanup = nil
         isCleaningUp = false
+        heard = ""
         level = 0
         pauseProgress = 0
         phase = .idle

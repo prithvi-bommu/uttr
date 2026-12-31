@@ -101,7 +101,8 @@ struct HomeView: View {
         } header: {
             Text("Transcription")
         } footer: {
-            Text("Sends audio to OpenAI while you speak, so text arrives sooner. Off, or if it fails, "
+            Text("Sends audio to OpenAI while you speak, so text arrives sooner and the keyboard shows "
+                + "the words it hears. Off, or if it fails, "
                 + "Uttr uploads the recording when you finish. Meta always uses upload.")
         }
     }
