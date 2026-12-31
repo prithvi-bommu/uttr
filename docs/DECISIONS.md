@@ -243,7 +243,7 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
 ## ADR-015: Connect another sign-in, and delete the account through a server function
 
 - Date: 2026-12-31
-- Status: Accepted (issue #61). Not yet tested against the real project.
+- Status: Accepted (issue #61). The owner tested linking, refusal while subscribed, cancelling and deletion against the real project, with a sandbox subscription.
 - Context: A customer could not use both Apple and Google on one account, or delete the account. Deleting a Supabase user needs a secret key, which the app must never hold.
 - Decision:
   - Linking uses Supabase manual identity linking with PKCE. The account ID does not change. A sign-in that already has an account is refused; accounts are never merged. No disconnect yet.
