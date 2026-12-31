@@ -57,7 +57,7 @@ enum DictationProblem: Equatable {
     var message: String {
         switch self {
         case .microphoneNotAllowed: "Open the Uttr app and tap Allow microphone, then come back."
-        case .microphoneFailed(let detail): "Another app may be using it. Tap the microphone to try again. (\(detail))"
+        case .microphoneFailed(let detail): "Another app may be using it. Tap the uttr button to try again. (\(detail))"
         case .storageFailed(let detail): detail
         case .unfinished: "It stopped before the text was inserted."
         case .offline: "Try again when you\u{2019}re back online."

@@ -91,7 +91,7 @@ struct TryItStep: View {
     private var message: String {
         if result != nil { return "Your keyboard, microphone and key are all working." }
         return model.keyboardIsUp
-            ? "Tap the round microphone above the keys and say: \u{201C}\(Self.sentence)\u{201D}"
+            ? "Tap the round uttr button above the keys and say: \u{201C}\(Self.sentence)\u{201D}"
             : "Hold the globe key, then choose Uttr. Not there? Go back and turn it on."
     }
 
