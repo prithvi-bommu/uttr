@@ -7,7 +7,9 @@ struct KeyboardView: View {
     let onHeight: (CGFloat) -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @GestureState private var isPressed = false
+    /// Goes back to false by itself when iOS takes the touch away.
+    @GestureState private var isTouching = false
+    @State private var isPressed = false
 
     private var dictation: DictationController { model.dictation }
 
@@ -31,9 +33,8 @@ struct KeyboardView: View {
         .padding(.vertical, 3)
         .frame(maxHeight: .infinity, alignment: .top)
         .onChange(of: barHeight + keysHeight + 6, initial: true) { onHeight($1) }
-        // Finger down starts at once; letting go after a hold finishes. Watched
-        // here because a message can take the button's place mid-press.
-        .onChange(of: isPressed) { if isPressed { model.press() } else { dictation.release() } }
+        // Watched here because a message can take the button's place mid-press.
+        .onChange(of: isTouching) { if !isTouching { endPress() } }
     }
 
     // MARK: - Bar
@@ -90,12 +91,32 @@ struct KeyboardView: View {
             }
             .opacity(dictation.phase == .transcribing ? 0 : dictation.phase == .starting ? 0.4 : 1)
             .contentShape(.circle)
-            .gesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, state, _ in state = true })
+            .gesture(holdOrTap)
             .accessibilityElement()
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(isListening ? "Finish dictation" : "Start dictation")
             .accessibilityAction { model.toggle() }
             .accessibilityHidden(dictation.phase == .transcribing)
+    }
+
+    /// Finger down starts at once; letting go after a hold finishes. A quick
+    /// tap can arrive as down and up together, so each acts on its own instead
+    /// of waiting for a change in state, which would never be seen.
+    private var holdOrTap: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($isTouching) { _, state, _ in state = true }
+            .onChanged { _ in
+                guard !isPressed else { return }
+                isPressed = true
+                model.press()
+            }
+            .onEnded { _ in endPress() }
+    }
+
+    private func endPress() {
+        guard isPressed else { return }
+        isPressed = false
+        dictation.release()
     }
 
     // MARK: - Listening
