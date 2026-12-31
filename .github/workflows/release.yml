@@ -308,3 +308,5 @@ jobs:
           github_token: ${{ github.token }}
           publish_dir: build/pages
           publish_branch: gh-pages
+          # Leave the pages published by site.yml (terms.html) in place.
+          keep_files: true
