@@ -5,7 +5,7 @@ import Testing
 @MainActor
 @Suite("Dictation options")
 struct DictationOptionsTests {
-    @Test("Finish when I pause: the ring fills after two quiet seconds, then it finishes")
+    @Test("Finish when I pause: the ring fills after four quiet seconds, then it finishes")
     func finishOnPause() async throws {
         let rig = Rig()
         rig.finishOnPause = true
@@ -14,14 +14,14 @@ struct DictationOptionsTests {
         rig.mic.send(seconds: 5, amplitude: 0)
         #expect(rig.controller.phase == .listening)
         rig.mic.send(seconds: 1)
-        rig.mic.send(seconds: 2, amplitude: 0)
+        rig.mic.send(seconds: 4, amplitude: 0)
         #expect(rig.controller.pauseProgress == 0)
         rig.mic.send(seconds: 0.5, amplitude: 0)
         #expect(abs(rig.controller.pauseProgress - 0.5) < 0.01)
         // Talking cancels it.
         rig.mic.send(seconds: 0.1)
         #expect(rig.controller.pauseProgress == 0)
-        rig.mic.send(seconds: 2.9, amplitude: 0)
+        rig.mic.send(seconds: 4.9, amplitude: 0)
         #expect(rig.controller.phase == .listening)
         rig.mic.send(seconds: 0.2, amplitude: 0)
         #expect(rig.controller.phase == .transcribing)

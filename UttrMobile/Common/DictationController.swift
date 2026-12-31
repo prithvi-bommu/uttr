@@ -44,7 +44,7 @@ final class DictationController {
     static let maximumDuration: TimeInterval = 300
     static let silenceLimit: TimeInterval = 30
     /// "Finish when I pause": this much quiet, then a ring that fills up.
-    static let pauseBeforeRing: TimeInterval = 2
+    static let pauseBeforeRing: TimeInterval = 4
     static let ringDuration: TimeInterval = 1
     /// A press at least this long is "hold to talk" and finishes on release.
     static let holdDuration: TimeInterval = 0.5

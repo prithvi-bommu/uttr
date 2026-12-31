@@ -133,7 +133,7 @@ struct HomeView: View {
         } header: {
             Text("Finishing")
         } footer: {
-            Text("After 2 seconds of quiet, a ring fills around the check mark for 1 second, then Uttr "
+            Text("After 4 seconds of quiet, a ring fills around the check mark for 1 second, then Uttr "
                 + "finishes. Keep talking to continue. Background noise can stop this from working, and "
                 + "very quiet speech can end it early. The check mark always works.")
         }
