@@ -1,55 +1,43 @@
 import Combine
 import SwiftUI
 
+/// The setup window: first-run walkthrough, or a short "re-allow" pass when a
+/// finished setup has lost a permission. Screen order lives in `SetupFlow`.
 struct OnboardingView: View {
-    @State private var step: OnboardingStep = .welcome
+    let permissionService: PermissionChecking
+    let store: ConfigurationStore
+    let appState: AppState
+    let coordinator: TranscriptionCoordinator
+    let onBeginCapture: () -> Void
+    let onCancelCapture: () -> Void
+    let onComplete: () -> Void
+
+    @State var flow: SetupFlow?
+    @State var step: OnboardingStep = .welcome
     @State private var showSkipConfirmation = false
-    @State private var micStatus: PermissionStatus = .unknown
-    @State private var inputStatus: PermissionStatus = .unknown
-    @State private var accessibilityStatus: PermissionStatus = .unknown
+    @State var permissions = PermissionSnapshot()
     /// Watches for a grant made in System Settings (see `watchForGrant`).
     @State private var grantWatch: Task<Void, Never>?
-    let permissionService: PermissionChecking
-    var hotkeyDisplay: String = "Control + Option + Space"
-    let onComplete: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
+            if let flow {
+                Text("Step \(flow.number(of: step)) of \(flow.count)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 12)
+            }
+
             stepContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(30)
+                .padding(.horizontal, 30)
+                .padding(.vertical, 16)
 
             Divider()
 
-            HStack {
-                if step != .welcome {
-                    Button("Back") {
-                        step = step.previous
-                    }
-                }
-
-                Spacer()
-
-                Button("Skip Setup") {
-                    showSkipConfirmation = true
-                }
-                .foregroundStyle(.secondary)
-
-                if step == .done {
-                    Button("Get Started") {
-                        onComplete()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                } else {
-                    Button("Next") {
-                        step = step.next
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding()
+            footer
         }
-        .frame(width: 520, height: 460)
+        .frame(width: 560, height: 620)
         .onAppear {
             // As a Dock-less accessory app, macOS gives focus back to the
             // previous app when a permission prompt closes, and the setup
@@ -58,11 +46,16 @@ struct OnboardingView: View {
             // the window is always findable. Back to menu-bar-only on close.
             NSApplication.shared.setActivationPolicy(.regular)
             bringSetupToFront()
-            refreshStatuses()
+            start()
         }
         .onChange(of: step) {
             stopWatchingForGrant()
             refreshStatuses()
+            saveProgress()
+        }
+        .onChange(of: permissions) {
+            clearStaleBlock()
+            store.noteMissingPermissions(permissions.missing)
         }
         .onDisappear {
             stopWatchingForGrant()
@@ -78,7 +71,7 @@ struct OnboardingView: View {
         }
         .alert("Skip Setup?", isPresented: $showSkipConfirmation) {
             Button("Skip") {
-                onComplete()
+                finish()
             }
             Button("Continue Setup", role: .cancel) {}
         } message: {
@@ -86,16 +79,94 @@ struct OnboardingView: View {
         }
     }
 
-    private func refreshStatuses() {
-        micStatus = permissionService.microphoneStatus()
-        inputStatus = permissionService.inputMonitoringStatus()
-        accessibilityStatus = permissionService.accessibilityStatus()
+    private var footer: some View {
+        HStack {
+            if let flow, flow.number(of: step) > 1 {
+                Button("Back") {
+                    step = flow.step(before: step)
+                }
+            }
+
+            Spacer()
+
+            if step == .done {
+                Button("Get Started") {
+                    finish()
+                }
+                .keyboardShortcut(.defaultAction)
+            } else {
+                Button("Skip Setup") {
+                    showSkipConfirmation = true
+                }
+                .foregroundStyle(.secondary)
+
+                if step == .tryIt {
+                    // No default-button shortcut: Return belongs to the text box.
+                    Button("Continue") { advance() }
+                } else {
+                    Button("Next") { advance() }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+        .padding()
+    }
+
+    private func start() {
+        refreshStatuses()
+        let settings = store.settings
+        let newFlow = SetupFlow(
+            hasCompletedOnboarding: settings.hasCompletedOnboarding, permissions: permissions)
+        flow = newFlow
+        step = newFlow.startStep(saved: settings.onboardingStep, permissions: permissions)
+    }
+
+    private func finish() {
+        // Only a first run can leave permissions that were never allowed.
+        if flow?.mode == .firstRun {
+            let incomplete = !PermissionSnapshot(permissionService).missing.isEmpty
+            try? store.update { $0.setupIncomplete = incomplete }
+        }
+        onComplete()
+    }
+
+    /// A shortcut press while a permission was missing leaves the app
+    /// "blocked"; clear that once it is allowed, where that is enough.
+    private func clearStaleBlock() {
+        if BlockResolution(state: appState.dictationState, permissions: permissions) == .clear {
+            appState.handle(.permissionResolved)
+        }
+    }
+
+    /// Allowed, but the shortcut stays dead until Uttr is reopened.
+    var needsRelaunch: Bool {
+        BlockResolution(state: appState.dictationState, permissions: permissions) == .needsRelaunch
+    }
+
+    private func advance() {
+        guard let flow else { return }
+        step = flow.step(after: step)
+    }
+
+    /// Jumps to the screen that grants `permission` (the Fix buttons).
+    func fix(_ permission: SetupPermission) {
+        flow?.include(permission.step)
+        step = permission.step
+    }
+
+    private func saveProgress() {
+        guard flow?.mode == .firstRun else { return }
+        try? store.update { $0.onboardingStep = step }
+    }
+
+    func refreshStatuses() {
+        permissions = PermissionSnapshot(permissionService)
     }
 
     /// Uttr has no Dock icon, so when a macOS permission prompt closes,
     /// macOS returns focus to the previously frontmost app and this window
     /// ends up behind everything. Bring it back.
-    private func bringSetupToFront() {
+    func bringSetupToFront() {
         WindowFocus.focusWindow(sceneID: "onboarding")
         // macOS can hand focus back to the previous app a moment after a
         // prompt closes, undoing the first attempt; try again shortly after.
@@ -111,7 +182,7 @@ struct OnboardingView: View {
     /// calls) and come back to the front as soon as the grant appears;
     /// never while the user is still in System Settings. Gives up after
     /// five minutes or when the step changes.
-    private func watchForGrant(_ status: @escaping @MainActor () -> PermissionStatus) {
+    func watchForGrant(_ status: @escaping @MainActor () -> PermissionStatus) {
         stopWatchingForGrant()
         let initial = status()
         grantWatch = Task { @MainActor in
@@ -137,206 +208,27 @@ struct OnboardingView: View {
         switch step {
         case .welcome:
             welcomeStep
+        case .reauthorize:
+            reauthorizeStep
         case .microphone:
             microphoneStep
-        case .inputMonitoring:
-            inputMonitoringStep
         case .accessibility:
             accessibilityStep
+        case .inputMonitoring:
+            inputMonitoringStep
+        case .shortcut:
+            ShortcutStepView(
+                store: store, appState: appState,
+                canCapture: permissions.inputMonitoring == .granted, needsRelaunch: needsRelaunch,
+                onBeginCapture: onBeginCapture, onCancelCapture: onCancelCapture,
+                onFix: { fix(.inputMonitoring) })
+        case .tryIt:
+            TryItStepView(
+                settings: store.settings, appState: appState, coordinator: coordinator,
+                missing: permissions.missing, onFix: { fix($0) })
         case .done:
             doneStep
         }
-    }
-
-    private var welcomeStep: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "mic.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.blue)
-
-            Text("Welcome to Uttr")
-                .font(.title)
-                .fontWeight(.bold)
-
-            Text("Uttr is a hold-to-talk dictation app. Press and hold your shortcut to record, then release to transcribe and paste — all processed locally on your Mac.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var microphoneStep: some View {
-        permissionStep(
-            icon: "mic.fill",
-            title: "Microphone Access",
-            description: "Uttr needs microphone access to capture your voice while you hold the dictation shortcut. Audio is processed entirely on your Mac and never leaves your device.",
-            status: micStatus,
-            requestLabel: "Allow Microphone Access",
-            requestAction: {
-                Task { @MainActor in
-                    micStatus = await permissionService.requestMicrophone()
-                    // The system prompt has closed by the time this returns.
-                    bringSetupToFront()
-                }
-            },
-            action: { permissionService.openMicrophoneSettings() },
-            actionLabel: "Open System Settings",
-            repairLabel: "No prompt appeared? Repair & re-request",
-            repairAction: {
-                Task { @MainActor in
-                    micStatus = await permissionService.repairMicrophone()
-                    bringSetupToFront()
-                }
-            }
-        )
-    }
-
-    private var inputMonitoringStep: some View {
-        permissionStep(
-            icon: "keyboard",
-            title: "Input Monitoring",
-            description: "Uttr needs Input Monitoring to detect your global dictation shortcut, even when other apps are focused.",
-            status: inputStatus,
-            requestLabel: "Request Access",
-            requestAction: {
-                permissionService.requestInputMonitoring()
-                refreshStatuses()
-                watchForGrant { permissionService.inputMonitoringStatus() }
-            },
-            action: {
-                permissionService.openInputMonitoringSettings()
-                permissionService.revealAppForManualAdd()
-                watchForGrant { permissionService.inputMonitoringStatus() }
-            },
-            actionLabel: "Open Settings + Show App",
-            note: PasteAccessGuidance.usesProtectionOverride()
-                ? (inputStatus == .granted
-                    ? "Already granted: on this version of macOS, Allow Pasting (Override System "
-                        + "Protections) includes Input Monitoring. Nothing to add here."
-                    : "On this version of macOS, Allow Pasting (Override System Protections) includes "
-                        + "Input Monitoring. Finish that step first.")
-                : "If Uttr isn't listed in the pane, drag the Uttr icon from the Finder window into the list "
-                    + "(or click + and pick it). macOS may offer to quit and reopen Uttr — accept it; "
-                    + "this is the last step of setup.",
-            repairLabel: "No prompt and Uttr isn't listed? Repair & re-request",
-            repairAction: {
-                permissionService.repairInputMonitoring()
-                refreshStatuses()
-            }
-        )
-    }
-
-    private var accessibilityStep: some View {
-        if PasteAccessGuidance.usesProtectionOverride() {
-            // macOS 27.3 moved apps that press keys in other apps (Uttr
-            // pastes with ⌘V) from Accessibility to System & App Protection
-            // Override. There is no prompt any more: the user adds the app
-            // with +. The request call still lists Uttr under "Recently
-            // Requested" in that sheet, so make it part of the button.
-            return AnyView(permissionStep(
-                icon: "hand.tap",
-                title: "Allow Pasting",
-                description: "Uttr types your text into other apps by pressing ⌘V for you. "
-                    + "On this version of macOS that needs System & App Protection Override.",
-                status: accessibilityStatus,
-                requestLabel: nil,
-                requestAction: {},
-                action: {
-                    permissionService.requestAccessibility()
-                    permissionService.openAccessibilitySettings()
-                    watchForGrant { permissionService.accessibilityStatus() }
-                },
-                actionLabel: "Open System Settings",
-                guide: PasteAccessGuidance.protectionOverrideSteps,
-                note: "If Uttr doesn\u{2019}t show Granted after a few seconds, quit and reopen Uttr."
-            ))
-        }
-        return AnyView(permissionStep(
-            icon: "universal.access",
-            title: "Accessibility",
-            description: "Uttr needs Accessibility access to paste transcribed text into other applications using a simulated keyboard shortcut.",
-            status: accessibilityStatus,
-            requestLabel: "Request Access",
-            requestAction: {
-                permissionService.requestAccessibility()
-                refreshStatuses()
-                watchForGrant { permissionService.accessibilityStatus() }
-            },
-            action: {
-                permissionService.openAccessibilitySettings()
-                watchForGrant { permissionService.accessibilityStatus() }
-            },
-            actionLabel: "Open System Settings",
-            note: "After granting, quit and reopen Uttr for the change to take effect."
-        ))
-    }
-
-    private var doneStep: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
-
-            Text("You're All Set")
-                .font(.title)
-                .fontWeight(.bold)
-
-            Text("Your dictation shortcut is:")
-                .foregroundStyle(.secondary)
-
-            Text(hotkeyDisplay)
-                .font(.title3)
-                .fontWeight(.medium)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(.quaternary)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            Text("You can change this shortcut anytime in Settings.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private func permissionStep(
-        icon: String,
-        title: String,
-        description: String,
-        status: PermissionStatus,
-        requestLabel: String?,
-        requestAction: @escaping () -> Void,
-        action: @escaping () -> Void,
-        actionLabel: String,
-        guide: [String] = [],
-        note: String? = nil,
-        repairLabel: String? = nil,
-        repairAction: (() -> Void)? = nil
-    ) -> some View {
-        PermissionStepView(
-            icon: icon, title: title, description: description, status: status,
-            requestLabel: requestLabel, requestAction: requestAction,
-            action: action, actionLabel: actionLabel, guide: guide, note: note,
-            repairLabel: repairLabel, repairAction: repairAction)
-    }
-}
-
-enum OnboardingStep: Int, CaseIterable {
-    // Input Monitoring is deliberately LAST: its system prompt offers
-    // "Quit & Reopen", which restarts the app. Placing it after Microphone
-    // and Accessibility means that restart happens once everything else is
-    // granted — so the event tap comes up successfully on the relaunch.
-    case welcome
-    case microphone
-    case accessibility
-    case inputMonitoring
-    case done
-
-    var next: OnboardingStep {
-        OnboardingStep(rawValue: rawValue + 1) ?? .done
-    }
-
-    var previous: OnboardingStep {
-        OnboardingStep(rawValue: rawValue - 1) ?? .welcome
     }
 }
 
@@ -363,4 +255,15 @@ enum PasteAccessGuidance {
         "Choose Uttr (under Recently Requested, or from Applications).",
         "Choose Override System Protections (not Choose Apps) and confirm.",
     ]
+
+    /// What setup and the "missing permission" lists call each permission.
+    static func title(
+        for permission: SetupPermission, protectionOverride: Bool = usesProtectionOverride()
+    ) -> String {
+        switch permission {
+        case .microphone: "Microphone Access"
+        case .accessibility: protectionOverride ? "Allow Pasting" : "Accessibility"
+        case .inputMonitoring: "Input Monitoring"
+        }
+    }
 }
