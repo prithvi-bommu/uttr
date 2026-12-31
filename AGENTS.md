@@ -80,7 +80,9 @@ protocol, not on RevenueCat or EntitlementKit directly.
 ### Subscription plans
 
 Three plans configured in RevenueCat and `PricingConfig.json`, all
-auto-renewable with a 3-day free trial: **Weekly**, **Monthly** and **Annual**.
+auto-renewable: **Weekly**, **Monthly** and **Annual**. There is no free trial
+(`trialDurationDays` is 0): with the Stripe integration RevenueCat still offered
+one to an account that had already subscribed.
 
 `weeklyProductID` / `monthlyProductID` / `annualProductID` hold the **Stripe
 price IDs** (`price_…`), because that is the product identifier RevenueCat Web
