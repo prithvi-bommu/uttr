@@ -49,7 +49,7 @@ struct HomeView: View {
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 180, alignment: .leading)
             Spacer(minLength: typeSize.isAccessibilitySize ? 24 : 110)
-            Text(isReady ? "Switch to Uttr in any app and tap the microphone." : needs)
+            Text(isReady ? "Switch to Uttr in any app and tap the uttr button." : needs)
                 .font(.callout)
                 .foregroundStyle(.white)
         }

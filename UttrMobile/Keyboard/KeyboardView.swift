@@ -79,27 +79,31 @@ struct KeyboardView: View {
     /// keeps working.
     private var mainButton: some View {
         let isListening = dictation.phase == .listening
-        return Image(systemName: isListening ? "checkmark" : "mic.fill")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(isListening ? .white : Color(.systemBackground))
-            .frame(width: 44, height: 44)
-            .background(isListening ? KeyboardColors.finish : .primary, in: .circle)
-            .overlay {
-                Circle()
-                    .trim(from: 0, to: dictation.pauseProgress)
-                    .stroke(KeyboardColors.finish, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(-4)
-                    .animation(.linear(duration: 0.05), value: dictation.pauseProgress)
+        return ZStack {
+            if isListening {
+                Image(systemName: "checkmark").font(.title3.weight(.semibold)).foregroundStyle(.white)
+            } else {
+                UttrLogo(color: Color(.systemBackground), grille: .primary).frame(width: 35)
             }
-            .opacity(dictation.phase == .transcribing ? 0 : dictation.phase == .starting ? 0.4 : 1)
-            .contentShape(.circle)
-            .gesture(holdOrTap)
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(isListening ? "Finish dictation" : "Start dictation")
-            .accessibilityAction { model.toggle() }
-            .accessibilityHidden(dictation.phase == .transcribing)
+        }
+        .frame(width: 44, height: 44)
+        .background(isListening ? KeyboardColors.finish : .primary, in: .circle)
+        .overlay {
+            Circle()
+                .trim(from: 0, to: dictation.pauseProgress)
+                .stroke(KeyboardColors.finish, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(-4)
+                .animation(.linear(duration: 0.05), value: dictation.pauseProgress)
+        }
+        .opacity(dictation.phase == .transcribing ? 0 : dictation.phase == .starting ? 0.4 : 1)
+        .contentShape(.circle)
+        .gesture(holdOrTap)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(isListening ? "Finish dictation" : "Start dictation")
+        .accessibilityAction { model.toggle() }
+        .accessibilityHidden(dictation.phase == .transcribing)
     }
 
     /// Finger down starts at once; letting go after a hold finishes. A quick
