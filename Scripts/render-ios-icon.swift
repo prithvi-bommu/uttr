@@ -23,21 +23,37 @@ func render(_ name: String, bg: [NSColor], _ draw: (NSColor) -> Void, fg: NSColo
     try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/\(name).png"))
 }
 func stroke(_ p: NSBezierPath, _ w: Double, _ c: NSColor) { p.lineWidth = w; p.lineCapStyle = .round; c.setStroke(); p.stroke() }
-/// Uttr's wave: one bright strand crossing a softer one.
-func wave(_ c: NSColor, _ back: NSColor) {
-    for (amp, color, w) in [(-150.0, back, 46.0), (215, c, 58)] {
-        let p = NSBezierPath()
-        for i in 0...600 {
-            let t = Double(i) / 600, x = 172 + 680 * t
-            let y = 512 + amp * pow(sin(.pi * t), 1.2) * cos((t - 0.5) * .pi * 3.4)
-            i == 0 ? p.move(to: NSPoint(x: x, y: y)) : p.line(to: NSPoint(x: x, y: y))
-        }
-        p.lineJoinStyle = .round; stroke(p, w, color)
+func pt(_ x: Double, _ y: Double) -> NSPoint { NSPoint(x: x, y: y) }
+func line(_ a: NSPoint, _ b: NSPoint, _ w: Double, _ c: NSColor) { let p = NSBezierPath(); p.move(to: a); p.line(to: b); stroke(p, w, c) }
+/// The word "uttr" with the two t's as microphones, the same shapes as the Mac
+/// icon (Scripts/render-mac-icon.swift). `grille` is the background showing through.
+func word(_ c: NSColor, grille: NSColor) {
+    let shift = NSAffineTransform()
+    shift.translateX(by: 0, yBy: -24) // centers the word vertically
+    shift.concat()
+    let u = NSBezierPath()
+    u.move(to: pt(130, 550)); u.line(to: pt(130, 405))
+    u.curve(to: pt(215, 315), controlPoint1: pt(130, 345), controlPoint2: pt(165, 315))
+    u.curve(to: pt(300, 405), controlPoint1: pt(265, 315), controlPoint2: pt(300, 345))
+    u.line(to: pt(300, 550))
+    stroke(u, 60, c)
+    for x in [432.0, 618.0] {
+        let stem = NSBezierPath()
+        stem.move(to: pt(x, 548)); stem.line(to: pt(x, 390))
+        stem.curve(to: pt(x + 58, 315), controlPoint1: pt(x, 338), controlPoint2: pt(x + 22, 315))
+        stroke(stem, 60, c)
+        c.setFill()
+        NSBezierPath(roundedRect: NSRect(x: x - 58, y: 568, width: 116, height: 196), xRadius: 58, yRadius: 58).fill()
+        for y in [644.0, 692.0] { line(pt(x - 27, y), pt(x + 27, y), 18, grille) }
+        line(pt(x - 68, 548), pt(x + 68, 548), 48, c)
     }
+    let r = NSBezierPath()
+    r.move(to: pt(790, 550)); r.line(to: pt(790, 315)); r.move(to: pt(790, 430))
+    r.curve(to: pt(895, 546), controlPoint1: pt(795, 510), controlPoint2: pt(835, 556))
+    stroke(r, 60, c)
 }
 let indigo = [rgb(0.49, 0.42, 0.93), rgb(0.29, 0.20, 0.59)], dark = [rgb(0.13, 0.11, 0.22), rgb(0.06, 0.05, 0.11)]
-let soft = rgb(0.68, 0.62, 1)
-render("icon", bg: indigo, { wave($0, rgb(0.64, 0.58, 0.96)) }, fg: .white)
-render("icon-dark", bg: dark, { wave($0, rgb(0.36, 0.31, 0.60)) }, fg: soft)
-render("icon-tinted", bg: [.black, .black], { wave($0, rgb(0.45, 0.45, 0.45)) }, fg: .white)
+render("icon", bg: indigo, { word($0, grille: rgb(0.41, 0.33, 0.80)) }, fg: .white)
+render("icon-dark", bg: dark, { word($0, grille: rgb(0.10, 0.09, 0.18)) }, fg: rgb(0.68, 0.62, 1))
+render("icon-tinted", bg: [.black, .black], { word($0, grille: .black) }, fg: .white)
 print("Wrote AppIcon to \(out)")

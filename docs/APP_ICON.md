@@ -74,7 +74,8 @@ above.
 
 ## iPhone
 
-The iPhone icon is Uttr's wave, in light, dark and tinted versions. To change
+The iPhone icon is the word "uttr" with its two t's as microphones, like the Mac
+icon, in light, dark and tinted versions. To change
 it, edit `Scripts/render-ios-icon.swift` and run it:
 
 ```bash
