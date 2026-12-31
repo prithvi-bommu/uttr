@@ -211,6 +211,11 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
 later. Keep it free of AppKit, UIKit, WhisperKit and
 anything a keyboard extension may not use. Mac-only code belongs in `Uttr/`.
 
+iPhone-only code goes in folders whose names start with `UttrMobile`. Merges
+that touch only those folders, `docs/ios/` or `Spike/ios-*/` do not publish a
+Mac beta (`paths-ignore` in `.github/workflows/release.yml`). Changes to
+`Shared/` or `Uttr.xcodeproj` do.
+
 ## Commits and pull requests
 
 Do not add "Generated with" attribution, co-author trailers, or tool branding to commits, pull requests, or code.
