@@ -204,3 +204,17 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
 - Decision: Implement `SpeechAnalyzerEngine` with `SpeechTranscriber`, in-memory `AnalyzerInput`, on-device asset installation, and locale reservation. Keep the application deployment target at macOS 15; runtime availability selects WhisperKit on older systems. CI and release builds move to macOS 26/Xcode 26.6 so the production System Speech path is compiled rather than conditionally omitted by an older compiler.
 - Consequences: macOS 26 users can use Apple System Speech without WhisperKit, while macOS 15–25 behavior is unchanged. Contributors need Xcode 26+ to compile the complete production feature set.
 - Validation required: run hold-to-talk dictation end to end on a physical macOS 26 Apple Silicon Mac, including first-time asset installation, repeated dictations, cancellation, and automatic fallback behavior when System Speech is unavailable.
+
+---
+
+## ADR-013: Published releases use Developer ID signing and notarization
+
+- Date: 2026-12-30
+- Status: Accepted (supersedes the signing certificate choice in ADR-011; its Sparkle key checks still apply)
+- Context: Published builds were signed with the self-signed `Uttr Release Signing` certificate, while local release builds used the owner's Developer ID. macOS ties permission grants to the designated requirement, so switching between the two lost Microphone, Input Monitoring and paste access. Self-signed builds also triggered Gatekeeper warnings.
+- Decision: CI signs with the Developer ID Application certificate and notarizes and staples the app and the DMG. Sparkle's helpers (`Autoupdate`, `Updater.app` and the XPC services) ship ad-hoc signed and are signed explicitly, because notarization rejects the app otherwise.
+- Consequences:
+  - Users of build 41 or earlier re-grant permissions once. Later updates, and switching to a local Developer ID build, keep them.
+  - The Sparkle EdDSA key is unchanged. It is what lets installed copies accept an update signed with a different certificate, so the certificate and that key must never change in the same release.
+  - Publishing depends on Apple's notary service being available.
+- Validation required: update an installed build 41 through Sparkle, re-grant once, then confirm the next update keeps the permissions.
