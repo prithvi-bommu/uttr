@@ -65,12 +65,7 @@ struct KeyboardView: View {
     private var statusLine: some View {
         HStack {
             if showsHeard {
-                // Cut at the front, so the newest words stay in view.
-                Text(dictation.heard.trimmingCharacters(in: .whitespaces))
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
+                HeardWordsView(heard: dictation.heard)
             } else {
                 Text(status)
                     .font(.subheadline)
@@ -89,7 +84,7 @@ struct KeyboardView: View {
 
     private var showsHeard: Bool {
         dictation.phase == .listening && dictation.pauseProgress == 0
-            && !dictation.heard.allSatisfy(\.isWhitespace)
+            && !dictation.heard.isBlank
     }
 
     private var status: String {
