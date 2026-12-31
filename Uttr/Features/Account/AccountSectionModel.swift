@@ -54,7 +54,7 @@ final class AccountSectionModel {
         if case .subscribed(_, let expires, false) = paymentGateway.subscriptionStatus {
             warning += "\n\nUttr Pro ends now, although your plan runs until "
                 + "\(expires.formatted(date: .abbreviated, time: .omitted))."
-        } else {
+        } else if paymentGateway.subscriptionStatus.hasPremiumAccess {
             warning += "\n\nAny time left on a cancelled plan is lost: Uttr Pro ends now."
         }
         return warning

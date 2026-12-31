@@ -442,6 +442,15 @@ struct AccountManagementTests {
 
         #expect(model.deletionWarning.contains("although your plan runs until"))
     }
+
+    @Test("the confirmation does not mention a plan to someone who has none")
+    func warningWithoutPlan() {
+        let harness = Harness()
+        let model = AccountSectionModel(paymentGateway: harness.gateway)
+        #expect(!harness.gateway.subscriptionStatus.hasPremiumAccess)
+        #expect(model.deletionWarning.contains("RevenueCat and Stripe keep records"))
+        #expect(!model.deletionWarning.contains("Uttr Pro ends now"))
+    }
 }
 
 @Suite("Manage Subscription link")
