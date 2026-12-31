@@ -194,10 +194,15 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
             throw PaymentError.purchaseFailed("Checkout is not configured in this build.")
         }
 
+        // Never send someone to pay without knowing what the account already
+        // owns: it may have been bought on another Mac a moment ago.
         await syncAccount()
-        if gateway.appUserID == signedIn.id, gateway.status.hasAccess {
-            return .success
-        }
+        try requireStillSignedIn(as: signedIn)
+        guard gateway.appUserID == signedIn.id else { throw PaymentError.networkError }
+        let refreshed = await gateway.refresh()
+        try requireStillSignedIn(as: signedIn)
+        if gateway.status.hasAccess { return .success }
+        guard refreshed else { throw PaymentError.networkError }
 
         let link = WebPurchaseLinkBuilder.buildURL(
             configuration: billing, planID: product.plan.rawValue, appUserID: signedIn.id)
@@ -209,6 +214,10 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
             logger.error("Could not build checkout link: \(String(describing: error), privacy: .public)")
             throw PaymentError.purchaseFailed("Could not open checkout. Please try again.")
         }
+    }
+
+    private func requireStillSignedIn(as expected: UttrAccount) throws {
+        guard account.state.account?.id == expected.id else { throw PaymentError.accountChanged }
     }
 
     func restorePurchases() async throws -> RestoreResult {

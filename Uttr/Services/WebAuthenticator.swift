@@ -18,30 +18,32 @@ final class SystemWebAuthenticator: NSObject, WebAuthenticating, ASWebAuthentica
         NSApp.activate(ignoringOtherApps: true)
         defer { session = nil }
         return try await withCheckedThrowingContinuation { continuation in
+            // A session that fails to start may also call its completion handler.
+            let once = OnceContinuation(continuation)
             let session = ASWebAuthenticationSession(
                 url: url,
                 callback: .customScheme(callbackScheme),
-                completionHandler: Self.completion(continuation))
+                completionHandler: Self.completion(once))
             session.presentationContextProvider = self
             self.session = session
             if !session.start() {
-                continuation.resume(throwing: AccountError.failed)
+                once.resume(with: .failure(AccountError.failed))
             }
         }
     }
 
     /// The system calls this off the main thread, so it must not be isolated to
     /// the main actor.
-    private nonisolated static func completion(
-        _ continuation: CheckedContinuation<URL, any Error>
+    nonisolated static func completion(
+        _ once: OnceContinuation<URL>
     ) -> @Sendable (URL?, (any Error)?) -> Void {
         { url, error in
             if let url {
-                continuation.resume(returning: url)
+                once.resume(with: .success(url))
             } else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                continuation.resume(throwing: AccountError.cancelled)
+                once.resume(with: .failure(AccountError.cancelled))
             } else {
-                continuation.resume(throwing: AccountError.failed)
+                once.resume(with: .failure(AccountError.failed))
             }
         }
     }

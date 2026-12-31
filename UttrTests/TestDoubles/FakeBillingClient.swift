@@ -16,6 +16,9 @@ final class FakeBillingClient: BillingClient {
     var isOffline = false
     /// Refreshes left before a new purchase shows up.
     var refreshesUntilPurchaseAppears: Int?
+    var refreshFails = false
+    /// Runs while a refresh is under way.
+    var duringRefresh: (@MainActor () async -> Void)?
     var redemption: RedemptionResult = .notRedemptionURL
     private(set) var logOutCount = 0
     private(set) var adoptCount = 0
@@ -63,7 +66,8 @@ final class FakeBillingClient: BillingClient {
     }
 
     func refresh() async -> Bool {
-        guard !isOffline else { return false }
+        await duringRefresh?()
+        guard !isOffline, !refreshFails else { return false }
         if let left = refreshesUntilPurchaseAppears {
             if left <= 1 { entitlements[appUserID] = Self.pro }
             refreshesUntilPurchaseAppears = left - 1

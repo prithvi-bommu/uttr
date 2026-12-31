@@ -146,6 +146,7 @@ enum RestoreResult: Equatable, Sendable {
 
 enum PaymentError: LocalizedError, Equatable, Sendable {
     case signInRequired
+    case accountChanged
     case productNotFound
     case purchaseFailed(String)
     case networkError
@@ -153,9 +154,10 @@ enum PaymentError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .signInRequired: "Sign in first."
+        case .accountChanged: "Your account changed. Choose a plan again."
         case .productNotFound: "The requested product could not be found."
         case .purchaseFailed(let reason): "Purchase failed: \(reason)"
-        case .networkError: "A network error occurred. Please try again."
+        case .networkError: "Couldn\u{2019}t check your subscription. Check your connection and try again."
         }
     }
 }

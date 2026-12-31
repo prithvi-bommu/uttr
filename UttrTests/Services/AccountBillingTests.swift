@@ -122,6 +122,61 @@ struct PaywallSignInTests {
     }
 }
 
+@Suite("Checkout checks before charging", .timeLimit(.minutes(1)))
+@MainActor
+struct CheckoutGuardTests {
+    @Test("a subscription just bought on another Mac is found, not bought again")
+    func boughtElsewhere() async throws {
+        let harness = Harness()
+        try await harness.signedIn()
+        harness.billing.entitlements["account-1"] = FakeBillingClient.pro
+
+        let result = try await harness.gateway.purchase(harness.monthly)
+
+        guard case .success = result else { return #expect(Bool(false), "opened checkout") }
+        #expect(harness.opened.isEmpty)
+        #expect(harness.gateway.subscriptionStatus.hasPremiumAccess)
+    }
+
+    @Test("a billing switch that failed stops checkout")
+    func switchFailed() async throws {
+        let harness = Harness()
+        harness.billing.isOffline = true
+        try await harness.account.signIn(with: .apple)
+
+        await #expect(throws: PaymentError.networkError) {
+            _ = try await harness.gateway.purchase(harness.monthly)
+        }
+        #expect(harness.opened.isEmpty)
+    }
+
+    @Test("a refresh that failed stops checkout")
+    func refreshFailed() async throws {
+        let harness = Harness()
+        try await harness.signedIn()
+        harness.billing.refreshFails = true
+        let model = PaywallModel(paymentGateway: harness.gateway)
+
+        await model.choose(harness.monthly)
+
+        #expect(model.errorMessage == PaymentError.networkError.errorDescription)
+        #expect(!model.checkoutStarted)
+        #expect(harness.opened.isEmpty)
+    }
+
+    @Test("signing out while the subscription is being checked stops checkout")
+    func signedOutWhileWaiting() async throws {
+        let harness = Harness()
+        try await harness.signedIn()
+        harness.billing.duringRefresh = { await harness.account.signOut() }
+
+        await #expect(throws: PaymentError.accountChanged) {
+            _ = try await harness.gateway.purchase(harness.monthly)
+        }
+        #expect(harness.opened.isEmpty)
+    }
+}
+
 @Suite("Billing follows the account", .timeLimit(.minutes(1)))
 @MainActor
 struct AccountBillingTests {

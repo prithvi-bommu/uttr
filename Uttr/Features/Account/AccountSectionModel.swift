@@ -47,8 +47,6 @@ final class AccountSectionModel {
                 message = "No subscription for \(account.email ?? "this account"), signed in with "
                     + "\(account.method.displayName). Did you sign in another way when you bought it?"
             }
-        } catch PaymentError.networkError {
-            message = "Couldn\u{2019}t check your subscription. Check your connection and try again."
         } catch {
             message = error.localizedDescription
         }
