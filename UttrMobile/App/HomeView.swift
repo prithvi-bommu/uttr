@@ -1,178 +1,191 @@
-import AVFoundation
 import SwiftUI
 
-/// Status, setup steps, a place to try the keyboard, and API keys.
+/// Whether Uttr is ready, what to fix if not, and how to use it.
 struct HomeView: View {
-    var store = KeychainStore()
-    var settings = DictationSettings()
+    let model: SetupModel
 
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
-    @State private var readiness = DictationReadiness.needsKey(hasAnthropicKey: false)
-    @State private var microphone = AVAudioApplication.shared.recordPermission
-    @State private var trial = ""
-    @State private var liveStreaming = true
-    @State private var provider = CloudTranscriptionProvider.openAI
-    @State private var canChooseProvider = false
-    @State private var finishOnPause = false
-    @State private var cleanupProvider = PolishProvider.none
-    @State private var cleanupChoices: [PolishProvider] = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var issues: [SetupIssue] { model.issues }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Text(readiness.title).font(.headline)
-                    if let message = readiness.message {
-                        Text(message).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    hero
+                    if issues.isEmpty { practice } else { fixes }
+                    Text("Two ways to talk").font(.title3.bold()).padding(.top, 4).accessibilityAddTraits(.isHeader)
+                    ways
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .foregroundStyle(Theme.ink)
+            .background(Theme.background)
+            .toolbarVisibility(.hidden, for: .navigationBar)
+        }
+        .tint(Theme.link)
+    }
+
+    private var header: some View {
+        HStack {
+            UttrLogo(color: Theme.link, grille: Theme.background).frame(width: 80)
+            Spacer()
+            NavigationLink("Settings") { SettingsView(model: model) }.buttonStyle(QuietButtonStyle())
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: - Hero
+
+    private var hero: some View {
+        let isReady = issues.isEmpty
+        let needs = "Uttr needs \(issues.count == 1 ? "this" : "these") before you can dictate."
+        return VStack(alignment: .leading) {
+            Text(isReady ? "Ready to dictate" : issues.count == 1 ? "One thing left" : "\(issues.count) things left")
+                .font(.title.bold())
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 180, alignment: .leading)
+            Spacer(minLength: typeSize.isAccessibilitySize ? 24 : 110)
+            Text(isReady ? "Switch to Uttr in any app and tap the microphone." : needs)
+                .font(.callout)
+                .foregroundStyle(.white)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: isReady ? 280 : 230, alignment: .leading)
+        .background {
+            ZStack {
+                Theme.sky
+                if !typeSize.isAccessibilitySize { DuetArt(isAwake: isReady) }
+                if typeSize.isAccessibilitySize {
+                    LinearGradient(
+                        stops: [.init(color: .clear, location: 0.45), .init(color: Theme.hills[2], location: 0.45)],
+                        startPoint: .top, endPoint: .bottom)
+                } else {
+                    Hills(rows: [
+                        Hill(fromBottom: 124, swell: 16), Hill(fromBottom: 90, swell: 14),
+                        Hill(fromBottom: 62, swell: 8),
+                    ])
+                }
+            }
+        }
+        .clipShape(.rect(cornerRadius: 28))
+    }
+
+    // MARK: - Ready
+
+    private var practice: some View {
+        Button { model.visit(.tryIt) } label: {
+            HStack(spacing: 14) {
+                IconTile(symbol: "waveform", color: Theme.coralTile)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Practice").font(.headline)
+                    Text("Try a sentence here first").font(.subheadline).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.secondary).accessibilityHidden(true)
+            }
+            .padding(16)
+            .background(Theme.card, in: .rect(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var ways: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            way("Tap", "Speak, then tap the check mark", isHold: false)
+            way("Hold", "Speak, then let go", isHold: true)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func way(_ title: String, _ detail: String, isHold: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PressArt(isHold: isHold)
+            Text(title).font(.headline)
+            Text(detail).font(.subheadline).foregroundStyle(Theme.secondary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.card, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: - Something missing
+
+    private var fixes: some View {
+        VStack(spacing: 0) {
+            ForEach(issues, id: \.self) { issue in
+                HStack(spacing: 12) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white, Theme.warning)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(issue.title)
+                        Text(issue.detail).font(.subheadline).foregroundStyle(Theme.secondary)
                     }
-                    if case .needsConsent(let provider) = readiness {
-                        Button("Allow") {
-                            settings.consentedProvider = provider
-                            refresh()
-                        }
+                    Spacer(minLength: 0)
+                    if let action = issue.action {
+                        Button(action) { fix(issue) }.buttonStyle(QuietButtonStyle()).fontWeight(.bold)
                     }
                 }
-                setup
-                Section("Try the keyboard") {
-                    TextField("Tap here, then hold the globe and pick Uttr", text: $trial, axis: .vertical)
-                        .lineLimit(3...)
-                }
-                ForEach(APIKeyProvider.mobile, id: \.self) { provider in
-                    APIKeySection(provider: provider, store: store, onChange: refresh)
-                }
-                transcription
-                cleanup
-                finishing
-                privacy
-                Section {
-                    Text(
-                        "Keys are saved in this iPhone\u{2019}s Keychain and sent only to their own provider. "
-                            + "Uttr has no server and never receives them. Use a key with a spending limit."
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .navigationTitle("Uttr")
-        }
-        .onAppear(perform: refresh)
-        .onChange(of: scenePhase) { refresh() }
-    }
-
-    @ViewBuilder private var setup: some View {
-        Section("Set up") {
-            switch microphone {
-            case .granted:
-                Label("Microphone allowed", systemImage: "checkmark.circle.fill")
-            case .denied:
-                Button("Microphone is off. Open Settings", systemImage: "mic.slash", action: openSettings)
-            default:
-                Button("Allow microphone", systemImage: "mic") {
-                    Task {
-                        _ = await AVAudioApplication.requestRecordPermission()
-                        refresh()
-                    }
-                }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Button("Open Settings to add the keyboard", systemImage: "keyboard", action: openSettings)
-                Text("Tap Keyboards, turn on Uttr, then turn on Allow Full Access.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                if issue != issues.last { Divider().overlay(Theme.line).padding(.leading, 14) }
             }
         }
+        .background(Theme.card, in: .rect(cornerRadius: 18))
     }
 
-    private var transcription: some View {
-        Section {
-            if canChooseProvider {
-                Picker("Transcribe with", selection: $provider) {
-                    Text(CloudTranscriptionProvider.openAI.displayName).tag(CloudTranscriptionProvider.openAI)
-                    Text(CloudTranscriptionProvider.meta.displayName).tag(CloudTranscriptionProvider.meta)
-                }
-                .onChange(of: provider) {
-                    settings.preferredProvider = provider
-                    refresh()
-                }
-            }
-            Toggle("Live streaming", isOn: $liveStreaming)
-                .onChange(of: liveStreaming) { settings.liveStreaming = liveStreaming }
-        } header: {
-            Text("Transcription")
-        } footer: {
-            Text("Sends audio to OpenAI while you speak, so text arrives sooner and the keyboard shows "
-                + "the words it hears. Off, or if it fails, "
-                + "Uttr uploads the recording when you finish. Meta always uses upload.")
+    private func fix(_ issue: SetupIssue) {
+        switch issue {
+        case .key: model.visit(.key)
+        case .consent(let provider):
+            model.choose(provider)
+            model.visit(.key)
+        case .keychain: break
+        case .microphone:
+            if model.microphone == .denied { openURL.settings() } else { model.visit(.microphone) }
+        case .keyboardNotSeen: model.visit(.keyboard)
+        case .notTried: model.visit(.tryIt)
+        }
+    }
+}
+
+private extension SetupIssue {
+    var title: String {
+        switch self {
+        case .key: "No API key"
+        case .consent(let provider): "Send recordings to \(provider.displayName)?"
+        case .keychain: "Can\u{2019}t read your API keys"
+        case .microphone: "Microphone is off"
+        case .keyboardNotSeen: "Keyboard not seen yet"
+        case .notTried: "Not tried yet"
         }
     }
 
-    private var cleanup: some View {
-        Section {
-            if cleanupChoices.isEmpty {
-                Text("Add an OpenAI or Anthropic key to use AI Cleanup.").foregroundStyle(.secondary)
-            } else {
-                Picker("Clean up with", selection: $cleanupProvider) {
-                    Text("Off").tag(PolishProvider.none)
-                    ForEach(cleanupChoices, id: \.self) { Text($0.displayName).tag($0) }
-                }
-                .onChange(of: cleanupProvider) { settings.cleanupProvider = cleanupProvider }
-            }
-        } header: {
-            Text("AI Cleanup")
-        } footer: {
-            Text("Removes filler words and fixes punctuation. The text, not the recording, is sent to the "
-                + "provider you pick, using your own API key. This adds a short wait to every dictation. "
-                + "If it fails or takes too long, your words are inserted as heard.")
+    var detail: String {
+        switch self {
+        case .key: "Add one from OpenAI or Meta"
+        case .consent: "Uttr asks before using a new provider"
+        case .keychain(let detail): detail
+        case .microphone: "Uttr needs it to hear you"
+        case .keyboardNotSeen: "Turn it on, then try it once"
+        case .notTried: "Dictate one sentence to check it works"
         }
     }
 
-    private var finishing: some View {
-        Section {
-            Toggle("Finish when I pause", isOn: $finishOnPause)
-                .onChange(of: finishOnPause) { settings.finishOnPause = finishOnPause }
-        } header: {
-            Text("Finishing")
-        } footer: {
-            Text("After 4 seconds of quiet, a ring fills around the check mark for 1 second, then Uttr "
-                + "finishes. Keep talking to continue. Background noise can stop this from working, and "
-                + "very quiet speech can end it early. The check mark always works.")
+    var action: String? {
+        switch self {
+        case .consent: "Review"
+        case .keychain: nil
+        case .notTried: "Try it"
+        default: "Fix"
         }
-    }
-
-    private var privacy: some View {
-        Section("Privacy") {
-            Text(
-                "When you dictate, Uttr sends your recording to the provider you choose, OpenAI or Meta, "
-                    + "using your own API key. That provider\u{2019}s terms and privacy policy apply. "
-                    + "If you turn on AI Cleanup, the text is also sent to the provider you choose for that.\n\n"
-                    + "Uttr has no server. We never receive your recordings, your text or your API keys.\n\n"
-                    + "Uttr does not record or send what you type, and does not send the text already in the "
-                    + "field. A recording is deleted from your iPhone once its text is inserted. If sending "
-                    + "fails, it stays on your iPhone for up to one day so you can try again."
-            )
-            .font(.footnote)
-        }
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-    }
-
-    private func refresh() {
-        microphone = AVAudioApplication.shared.recordPermission
-        liveStreaming = settings.liveStreaming
-        provider = settings.preferredProvider
-        let keys = try? store.allKeys()
-        canChooseProvider = keys.map { $0.hasKey(for: .openAI) && $0.hasKey(for: .meta) } ?? false
-        finishOnPause = settings.finishOnPause
-        cleanupProvider = settings.cleanupProvider
-        // Keep showing the current pick if its key is gone, so it can be changed.
-        cleanupChoices = PolishProvider.mobile.filter { choice in
-            choice == cleanupProvider || choice.keyProvider.map { keys?.hasKey(for: $0) ?? false } ?? false
-        }
-        readiness = DictationSetup.load(
-            hasFullAccess: true, settings: settings, loadKeys: store.allKeys
-        ).readiness
     }
 }
