@@ -68,7 +68,7 @@ enum ProError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .offline: "Couldn\u{2019}t check your subscription. Check your connection and try again."
-        case .plansUnavailable: "Couldn\u{2019}t load the plans. Check your connection and try again."
+        case .plansUnavailable: "The App Store isn\u{2019}t showing any plans right now. Try again later."
         case .purchaseFailed: "The App Store couldn\u{2019}t complete this. Try again in a moment."
         }
     }
@@ -79,7 +79,7 @@ enum ProError: LocalizedError {
 final class RevenueCatBilling: ProBilling {
     /// RevenueCat's public key for the iPhone app (`appl_…`). It is not a
     /// secret. While it is empty, Uttr Pro stays out of the app.
-    static let apiKey = ""
+    static let apiKey = "appl_MvIDuTTaLUqjanpJNKBFjivzHQb"
     private static let entitlementID = "uttr_pro"
 
     private let gateway: RevenueCatEntitlementGateway
