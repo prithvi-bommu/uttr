@@ -240,12 +240,14 @@ final class MockDictationClock: DictationClock, @unchecked Sendable {
     private(set) var requestedDurations: [TimeInterval] = []
 
     func sleep(for duration: TimeInterval) async throws {
-        lock.withLock {
-            sleepCount += 1
-            requestedDurations.append(duration)
-        }
+        // Counted together with the continuation, so a test that sees the sleep
+        // can always fire it.
         try await withCheckedThrowingContinuation { continuation in
-            lock.withLock { continuations.append(continuation) }
+            lock.withLock {
+                sleepCount += 1
+                requestedDurations.append(duration)
+                continuations.append(continuation)
+            }
         }
     }
 
