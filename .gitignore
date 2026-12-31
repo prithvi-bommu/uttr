@@ -31,6 +31,8 @@ Packages/
 
 # Signing and notarization
 *.p12
+*.p8
+*.pem
 *.cer
 *.mobileprovision
 *.provisionprofile
