@@ -8,9 +8,6 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Tells iOS we have our own microphone, so it leaves its one out.
-        hasDictationKey = true
-
         // The recorder only works while it is in the view hierarchy.
         view.addSubview(mic.webView)
         let height = view.heightAnchor.constraint(equalToConstant: 272)
@@ -32,6 +29,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // We have our own microphone, so iOS leaves its one out. It ignores this in viewDidLoad.
+        hasDictationKey = true
         model.typing.showsGlobe = needsInputModeSwitchKey
         model.typing.appeared(traits)
         model.refresh()
