@@ -51,6 +51,25 @@ struct DictationSetupTests {
         #expect(setup.config?.streaming == false)
     }
 
+    @Test("Cleanup and finishing on a pause are off until chosen")
+    func optionalFeatures() {
+        settings.consentedProvider = .openAI
+        let keys = APIKeys(openAI: "a", anthropic: "b")
+        let before = DictationSetup.load(hasFullAccess: true, settings: settings, loadKeys: { keys })
+        #expect(before.cleanup == nil)
+        #expect(!before.finishOnPause)
+        settings.cleanupProvider = .anthropic
+        settings.finishOnPause = true
+        let after = DictationSetup.load(hasFullAccess: true, settings: settings, loadKeys: { keys })
+        #expect(after.cleanup == TextCleanup(provider: .anthropic, keys: keys))
+        #expect(after.finishOnPause)
+        // Text never goes to a provider the user did not pick.
+        let missing = DictationSetup.load(
+            hasFullAccess: true, settings: settings, loadKeys: { APIKeys(openAI: "a") })
+        #expect(missing.cleanup?.provider == .anthropic)
+        #expect(missing.cleanup?.polisher() == nil)
+    }
+
     @Test("A Keychain failure is shown, not mistaken for a missing key")
     func keychainFailure() {
         let setup = DictationSetup.load(hasFullAccess: true, settings: settings) {

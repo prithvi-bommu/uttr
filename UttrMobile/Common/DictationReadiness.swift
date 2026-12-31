@@ -46,6 +46,9 @@ struct DictationSetup {
     let readiness: DictationReadiness
     /// Set only when ready.
     var config: CloudTranscriptionConfig?
+    /// Set only when AI Cleanup is on.
+    var cleanup: TextCleanup?
+    var finishOnPause = false
 
     static func load(
         hasFullAccess: Bool, settings: DictationSettings, loadKeys: () throws -> APIKeys
@@ -75,6 +78,9 @@ struct DictationSetup {
         config.streaming = settings.liveStreaming
         // Time without any data moving, so a long upload is not cut off.
         config.timeoutSeconds = 60
-        return DictationSetup(readiness: .ready(provider), config: config)
+        return DictationSetup(
+            readiness: .ready(provider), config: config,
+            cleanup: TextCleanup(provider: settings.cleanupProvider, keys: keys),
+            finishOnPause: settings.finishOnPause)
     }
 }

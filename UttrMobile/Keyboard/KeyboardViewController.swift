@@ -63,7 +63,12 @@ final class KeyboardViewController: UIInputViewController {
                 if let url = CloudTranscriberFactory.make(config: config)?.warmUpURL { warmer.warm(url) }
                 return StreamingTranscriberFactory.make(config: config)
             },
-            upload: { try await uploader.transcribe($0, config: $1) })
+            upload: { try await uploader.transcribe($0, config: $1) },
+            warmCleanup: { cleanup in
+                // OpenAI's connection is already opened above when it transcribes.
+                let host = cleanup.provider == .anthropic ? "api.anthropic.com" : "api.openai.com"
+                if let url = URL(string: "https://\(host)/") { warmer.warm(url) }
+            })
         return KeyboardModel(
             dictation: DictationController(mic: mic, services: services, target: target),
             target: target, settings: settings,

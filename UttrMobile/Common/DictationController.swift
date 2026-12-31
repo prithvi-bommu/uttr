@@ -18,6 +18,9 @@ struct DictationServices {
     var store: () -> RecordingStore?
     var makeStream: (CloudTranscriptionConfig) -> StreamingTranscriptionSession?
     var upload: (URL, CloudTranscriptionConfig) async throws -> String
+    var cleanUp: (String, TextCleanup) async throws -> String = { try await $1.run($0) }
+    /// Opens the connection cleanup will need while the user is speaking.
+    var warmCleanup: (TextCleanup) -> Void = { _ in }
     var startTimeout: Duration = .seconds(3)
     /// Audio still on its way when the user taps finish.
     var tail: Duration = .milliseconds(150)
@@ -40,11 +43,17 @@ final class DictationController {
 
     static let maximumDuration: TimeInterval = 300
     static let silenceLimit: TimeInterval = 30
+    /// "Finish when I pause": this much quiet, then a ring that fills up.
+    static let pauseBeforeRing: TimeInterval = 2
+    static let ringDuration: TimeInterval = 1
     /// A press at least this long is "hold to talk" and finishes on release.
     static let holdDuration: TimeInterval = 0.5
 
     private(set) var phase = Phase.idle
     private(set) var level = 0.0
+    /// 0...1 while about to finish by itself. Talking sets it back to 0.
+    private(set) var pauseProgress = 0.0
+    private(set) var isCleaningUp = false
     private(set) var transcribingSince = Date.distantPast
     /// A short remark shown while idle, such as "Didn't catch anything".
     private(set) var notice: String?
@@ -56,6 +65,8 @@ final class DictationController {
     @ObservationIgnored private let services: DictationServices
     @ObservationIgnored private let target: DictationTarget
     @ObservationIgnored private var config: CloudTranscriptionConfig?
+    @ObservationIgnored private var cleanup: TextCleanup?
+    @ObservationIgnored private var finishOnPause = false
     @ObservationIgnored private var recording: Recording?
     @ObservationIgnored private var file: FileHandle?
     @ObservationIgnored private var stream: StreamingTranscriptionSession?
@@ -117,9 +128,11 @@ final class DictationController {
     }
 
     func retry() {
+        let setup = services.loadSetup()
         guard case .problem(let problem) = phase, problem.hasRecording, recording != nil,
-              let config = services.loadSetup().config else { return }
+              let config = setup.config else { return }
         self.config = config
+        cleanup = setup.cleanup
         startedIn = target.documentID()
         beginTranscribing()
         // A recording found on disk was never measured, so do not second-guess it.
@@ -174,7 +187,8 @@ final class DictationController {
     // MARK: - Recording
 
     private func start() {
-        guard let config = services.loadSetup().config else { return }
+        let setup = services.loadSetup()
+        guard let config = setup.config else { return }
         do {
             guard let store = services.store() else { throw CocoaError(.fileNoSuchFile) }
             let recording = try store.create()
@@ -186,6 +200,8 @@ final class DictationController {
             return
         }
         self.config = config
+        cleanup = setup.cleanup
+        finishOnPause = setup.finishOnPause
         meter = SpeechMeter()
         level = 0
         notice = nil
@@ -193,6 +209,7 @@ final class DictationController {
         startedIn = target.documentID()
         phase = .starting
         stream = services.makeStream(config)
+        if let cleanup { services.warmCleanup(cleanup) }
         mic.start()
         startTimer = Task { [weak self, services] in
             try? await Task.sleep(for: services.startTimeout)
@@ -232,9 +249,17 @@ final class DictationController {
             startTimer?.cancel()
             phase = .listening
         }
-        if phase == .listening, meter.duration >= Self.maximumDuration || meter.silence >= Self.silenceLimit {
+        guard phase == .listening else { return }
+        pauseProgress = currentPauseProgress
+        if meter.duration >= Self.maximumDuration || meter.silence >= Self.silenceLimit || pauseProgress >= 1 {
             finish()
         }
+    }
+
+    /// Only after something was said, and never while the user holds to talk.
+    private var currentPauseProgress: Double {
+        guard finishOnPause, meter.heardSpeech, pressBegan == nil else { return 0 }
+        return min(1, max(0, (meter.silence - Self.pauseBeforeRing) / Self.ringDuration))
     }
 
     private func finish() {
@@ -254,6 +279,7 @@ final class DictationController {
 
     private func beginTranscribing() {
         phase = .transcribing
+        pauseProgress = 0
         transcribingSince = Date()
     }
 
@@ -280,7 +306,10 @@ final class DictationController {
         recording?.delete()
         recording = nil
         config = nil
+        cleanup = nil
+        isCleaningUp = false
         level = 0
+        pauseProgress = 0
         phase = .idle
     }
 
@@ -302,14 +331,29 @@ final class DictationController {
             // you", which is also something people really dictate.
             text = trustText
                 ? text.trimmingCharacters(in: .whitespacesAndNewlines) : HallucinationFilter.clean(text)
-            deliver(text)
+            var remark: String?
+            if !text.isEmpty { (text, remark) = await cleanedUp(text) }
+            guard !Task.isCancelled else { return }
+            deliver(text, remark: remark)
         } catch {
             guard !Task.isCancelled else { return }
             phase = .problem(.from(error, provider: config.provider))
         }
     }
 
-    private func deliver(_ text: String) {
+    /// Cleanup is a bonus: if it fails, the words go in as heard, with a remark.
+    private func cleanedUp(_ text: String) async -> (String, String?) {
+        guard let cleanup else { return (text, nil) }
+        isCleaningUp = true
+        defer { isCleaningUp = false }
+        do {
+            return (try await services.cleanUp(text, cleanup), nil)
+        } catch {
+            return (text, TextCleanup.remark(for: error, provider: cleanup.provider))
+        }
+    }
+
+    private func deliver(_ text: String, remark: String?) {
         if text.isEmpty {
             nothingHeard()
         } else if isVisible, target.documentID() == startedIn {
@@ -317,6 +361,7 @@ final class DictationController {
         } else {
             phase = .readyToInsert(text)
         }
+        if let remark { notice = remark }
     }
 
     private func insert(_ text: String) {
@@ -330,9 +375,11 @@ final class DictationController {
         discard()
         notice = "Didn\u{2019}t catch anything"
     }
+}
 
-    // MARK: - Pure helpers
+// MARK: - Pure helpers
 
+extension DictationController {
     static func samples(_ data: Data) -> [Float] {
         data.withUnsafeBytes { raw in
             (0..<raw.count / 2).map {

@@ -67,6 +67,8 @@ struct KeyboardView: View {
             Text(status)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Spacer(minLength: 0)
             if dictation.undoText != nil {
                 PanelButton("Undo") { dictation.undo() }
@@ -79,8 +81,9 @@ struct KeyboardView: View {
     private var status: String {
         switch dictation.phase {
         case .starting: "Starting\u{2026}"
-        case .listening: "Listening"
-        case .transcribing: "Transcribing\u{2026}"
+        case .listening:
+            dictation.pauseProgress > 0 ? "Finishing. Keep talking to continue." : "Listening"
+        case .transcribing: dictation.isCleaningUp ? "Cleaning up\u{2026}" : "Transcribing\u{2026}"
         default: dictation.notice ?? model.readiness.title
         }
     }
@@ -115,6 +118,14 @@ struct KeyboardView: View {
             .foregroundStyle(isListening ? .white : Color(.systemBackground))
             .frame(width: 44, height: 44)
             .background(isListening ? KeyboardColors.finish : .primary, in: .circle)
+            .overlay {
+                Circle()
+                    .trim(from: 0, to: dictation.pauseProgress)
+                    .stroke(KeyboardColors.finish, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(-4)
+                    .animation(.linear(duration: 0.05), value: dictation.pauseProgress)
+            }
             .opacity(dictation.phase == .transcribing ? 0 : dictation.phase == .starting ? 0.4 : 1)
             .contentShape(.circle)
             .gesture(holdOrTap)
