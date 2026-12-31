@@ -1,0 +1,3 @@
+# Only for the Supabase CLI. The dashboard has its own switch: docs/ACCOUNT_DELETION.md.
+[functions.delete-account]
+verify_jwt = false

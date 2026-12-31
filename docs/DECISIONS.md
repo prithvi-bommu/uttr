@@ -234,8 +234,21 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
   - RevenueCat stays the only record of subscriptions. Checkout opens the account's Web Purchase Link.
   - Existing anonymous sandbox purchases are not migrated; no real payments exist.
   - Sign-out is local to the Mac, so the customer's other Macs stay signed in.
-- One person, one account: Supabase Auth links identities that share a verified email address into one user, so Apple and Google with the same address reach the same account ([identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)). Apple's Hide My Email gives a relay address, which does not match, so that is a second account. This is from Supabase's documentation and has not been checked against our project. "Connect another sign-in" is a later change.
+- One person, one account: Supabase Auth links identities that share a verified email address into one user, so Apple and Google with the same address reach the same account ([identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)). Apple's Hide My Email gives a relay address, which does not match, so that is a second account. This is from Supabase's documentation and has not been checked against our project. "Connect another sign-in" was added later (ADR-015).
 - Consequences:
   - Supabase becomes a dependency for buying and restoring, not for dictation or for an already saved subscription. Free Supabase projects pause after a week idle; move to a paid plan before launch.
   - Apple's sign-in secret in Supabase expires every 6 months and must be renewed.
 - Open: RevenueCat's transfer behavior has not been set deliberately yet (dashboard setting).
+
+## ADR-015: Connect another sign-in, and delete the account through a server function
+
+- Date: 2026-12-31
+- Status: Accepted (issue #61). Not yet tested against the real project.
+- Context: A customer could not use both Apple and Google on one account, or delete the account. Deleting a Supabase user needs a secret key, which the app must never hold.
+- Decision:
+  - Linking uses Supabase manual identity linking with PKCE. The account ID does not change. A sign-in that already has an account is refused; accounts are never merged. No disconnect yet.
+  - Deletion is a Supabase Edge Function that trusts only the access token. It checks RevenueCat first and refuses while a subscription will renew, has a billing problem, or will resume, and whenever the check fails.
+  - A cancelled subscription in its paid period may be deleted, after a warning that Pro ends now.
+  - Purchase records at RevenueCat and Stripe are kept, and the app says so.
+- Consequences: The function is deployed by hand (`docs/ACCOUNT_DELETION.md`), so the repository and the deployed code can drift.
+

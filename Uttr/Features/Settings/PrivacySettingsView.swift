@@ -50,6 +50,10 @@ struct PrivacySettingsView: View {
                     + "or clipboard contents go to any of them. Your subscription status is "
                     + "saved on this Mac so Uttr Pro works offline."
                 )
+                Text(
+                    "You can delete your account in Settings, under Subscription. "
+                    + "RevenueCat and Stripe keep their records of your purchases."
+                )
             }
         }
         .formStyle(.grouped)

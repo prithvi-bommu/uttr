@@ -74,6 +74,10 @@ the Sparkle private key; rotating it breaks updates for installed versions.
 Release Signing` certificate. Updating from one of those asks for the macOS
 permissions once more; later updates keep them.
 
+## Server function
+
+Releases do not deploy `supabase/functions/`. See [ACCOUNT_DELETION.md](ACCOUNT_DELETION.md).
+
 ## Prerequisites (official external release)
 
 - GitHub release secrets listed above

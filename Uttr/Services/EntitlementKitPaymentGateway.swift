@@ -48,8 +48,18 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     /// left in place so a real migration remains possible.
     private static let cachedStatusKey = "com.uttr.cachedEntitlementStatus"
 
+    /// The provider's own link for the current customer.
+    private var providerManagementURL: URL?
+
     var subscriptionManagementURL: URL? {
-        config.customerPortalURL
+        providerManagementURL ?? config.customerPortalURL
+    }
+
+    func refreshManagementURL() async {
+        let customer = gateway.appUserID
+        let url = await gateway.managementURL()
+        guard gateway.appUserID == customer else { return }
+        providerManagementURL = url?.scheme?.lowercased() == "https" ? url : nil
     }
 
     convenience init(pricingConfig: PricingConfig, account: any AccountService) {
@@ -176,6 +186,7 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     private func logOutBilling(of accountID: String) async {
         // A switch in progress is about to be superseded.
         switching = nil
+        providerManagementURL = nil
         await gateway.logOut()
         if defaults.string(forKey: Self.billingAccountKey) == accountID {
             defaults.removeObject(forKey: Self.billingAccountKey)

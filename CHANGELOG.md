@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Subscription shows which sign-ins are connected and can connect the other one (Apple or Google) to the same account
+- Delete Account: removes your Uttr account after you cancel any renewing subscription. RevenueCat and Stripe keep their purchase records
+- Manage Subscription opens the billing provider's page when there is one, and otherwise says how to cancel
+
 ### Changed
 
 - Uttr Pro now belongs to an account, so it works on your other Macs: buying or restoring asks you to sign in with Apple or Google in the browser. Dictation needs no account. Signing out returns that Mac to Free. Test purchases made before accounts are not carried over.

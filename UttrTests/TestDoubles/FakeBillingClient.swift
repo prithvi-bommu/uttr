@@ -77,4 +77,7 @@ final class FakeBillingClient: BillingClient {
     }
 
     func redeem(url: URL) async -> RedemptionResult { redemption }
+
+    var managementLink: URL?
+    func managementURL() async -> URL? { managementLink }
 }

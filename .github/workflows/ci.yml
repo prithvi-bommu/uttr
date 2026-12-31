@@ -40,6 +40,9 @@ jobs:
           command -v swiftlint &>/dev/null || brew install swiftlint
           ./Scripts/lint.sh
 
+      - name: Test server functions
+        run: node --experimental-strip-types --test supabase/functions/delete-account/delete-account.test.ts
+
       - name: Build
         run: |
           xcodebuild build \
