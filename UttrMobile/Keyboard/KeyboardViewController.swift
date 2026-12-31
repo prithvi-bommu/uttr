@@ -58,10 +58,10 @@ final class KeyboardViewController: UIInputViewController {
         let services = DictationServices(
             loadSetup: loadSetup,
             store: { RecordingStore() },
-            makeStream: { config in
+            makeStream: { config, onWords in
                 // Also opens the upload connection early, in case the stream fails or is off.
                 if let url = CloudTranscriberFactory.make(config: config)?.warmUpURL { warmer.warm(url) }
-                return StreamingTranscriberFactory.make(config: config)
+                return StreamingTranscriberFactory.make(config: config, onWords: onWords)
             },
             upload: { try await uploader.transcribe($0, config: $1) },
             warmCleanup: { cleanup in

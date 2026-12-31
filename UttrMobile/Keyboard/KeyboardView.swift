@@ -64,11 +64,15 @@ struct KeyboardView: View {
 
     private var statusLine: some View {
         HStack {
-            Text(status)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+            if showsHeard {
+                HeardWordsView(heard: dictation.heard)
+            } else {
+                Text(status)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
             Spacer(minLength: 0)
             if dictation.undoText != nil {
                 PanelButton("Undo") { dictation.undo() }
@@ -76,6 +80,11 @@ struct KeyboardView: View {
         }
         .frame(height: 36)
         .padding(.horizontal, 6)
+    }
+
+    private var showsHeard: Bool {
+        dictation.phase == .listening && dictation.pauseProgress == 0
+            && !dictation.heard.isBlank
     }
 
     private var status: String {

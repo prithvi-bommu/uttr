@@ -21,11 +21,16 @@ enum StreamingTranscriptionError: LocalizedError, Equatable {
 /// streaming is off, the provider has no streaming support here yet, or no
 /// key is set. The caller (AppEnvironment) also checks Uttr Pro.
 enum StreamingTranscriberFactory {
-    static func make(config: CloudTranscriptionConfig) -> StreamingTranscriptionSession? {
+    ///
+    /// `onWords` gets each new piece of text while the user is still speaking,
+    /// in order, on a background queue. The final transcript may differ.
+    static func make(
+        config: CloudTranscriptionConfig, onWords: (@Sendable (String) -> Void)? = nil
+    ) -> StreamingTranscriptionSession? {
         guard config.streaming, config.provider == .openAI else { return nil }
         let key = config.openAI.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return nil }
-        return OpenAIRealtimeSession(apiKey: key)
+        return OpenAIRealtimeSession(apiKey: key, onWords: onWords)
     }
 }
 
@@ -121,6 +126,7 @@ final class OpenAIRealtimeSession: StreamingTranscriptionSession, @unchecked Sen
     private let task: URLSessionWebSocketTask?
     private let logger = Logger(subsystem: "com.uttr.app", category: "transcription")
     private let openedAt = Date()
+    private let onWords: (@Sendable (String) -> Void)?
 
     private var configured = false
     private var pending: [String] = []
@@ -128,7 +134,11 @@ final class OpenAIRealtimeSession: StreamingTranscriptionSession, @unchecked Sen
     private var result: Result<String, StreamingTranscriptionError>?
     private var continuation: CheckedContinuation<String, Error>?
 
-    init(apiKey: String, model: String = RealtimeTranscriptionProtocol.model, session: URLSession = .shared) {
+    init(
+        apiKey: String, model: String = RealtimeTranscriptionProtocol.model, session: URLSession = .shared,
+        onWords: (@Sendable (String) -> Void)? = nil
+    ) {
+        self.onWords = onWords
         guard let url = URL(string: RealtimeTranscriptionProtocol.endpoint) else {
             task = nil
             result = .failure(.connection("invalid endpoint"))
@@ -220,7 +230,9 @@ final class OpenAIRealtimeSession: StreamingTranscriptionSession, @unchecked Sen
             resolve(.success(transcript))
         case .failed(let message):
             resolve(.failure(.server(message)))
-        case .delta, .other:
+        case .delta(let words):
+            onWords?(words)
+        case .other:
             break
         }
     }

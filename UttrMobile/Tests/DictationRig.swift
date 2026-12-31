@@ -35,6 +35,8 @@ final class Rig {
     let mic = FakeMic()
     let store = RecordingStore(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
     var stream: FakeStream?
+    /// What the provider calls with new words.
+    var hear: @Sendable (String) -> Void = { _ in }
     var uploads = 0
     var upload: @MainActor () async throws -> String = { "uploaded" }
     var text = ""
@@ -52,7 +54,7 @@ final class Rig {
                     cleanup: cleanup, finishOnPause: finishOnPause)
             },
             store: { [unowned self] in store },
-            makeStream: { [unowned self] _ in stream },
+            makeStream: { [unowned self] _, onWords in hear = onWords; return stream },
             upload: { [unowned self] _, _ in uploads += 1; return try await upload() },
             cleanUp: { [unowned self] text, _ in try await cleanUp(text) },
             startTimeout: startTimeout, tail: .zero),
