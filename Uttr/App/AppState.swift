@@ -51,12 +51,44 @@ enum DictationEvent: Sendable {
     }
 }
 
+/// Why the last dictation produced no text, for screens that explain it.
+enum DictationFailure: Equatable, Sendable {
+    case recording
+    case noAudio
+    case transcription
+    case aiRequest
+    case paste
+
+    var message: String {
+        switch self {
+        case .recording: "Recording could not start. Check your microphone and try again."
+        case .noAudio: "Nothing was heard. Speak a little longer and try again."
+        case .transcription: "No words came out of that. Try again."
+        case .aiRequest: "The AI request failed. Try again."
+        case .paste: "The text could not be pasted. It is on your clipboard: press Command-V."
+        }
+    }
+
+    init?(_ event: DictationEvent) {
+        switch event {
+        case .recordingFailed: self = .recording
+        case .noUsableAudio: self = .noAudio
+        case .transcriptionFailed: self = .transcription
+        case .aiRequestFailed: self = .aiRequest
+        case .pasteFailed: self = .paste
+        default: return nil
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppState {
     private(set) var dictationState: DictationState = .idle
     private(set) var lastTranscript: String?
     private(set) var pasteFailedText: String?
+    /// Cleared when the next recording starts.
+    private(set) var lastFailure: DictationFailure?
 
     /// Invoked after every accepted transition with the new state.
     /// Drives UI that lives outside the SwiftUI tree (recording indicator).
@@ -77,6 +109,11 @@ final class AppState {
             return false
         }
         dictationState = next
+        if next.isRecording {
+            lastFailure = nil
+        } else if let failure = DictationFailure(event) {
+            lastFailure = failure
+        }
         logger.info("Transition: \(String(describing: from)) -> \(String(describing: next))")
         DebugFileLog.append("state", "Transition: \(String(describing: from)) -> \(String(describing: next)) (event: \(event.debugName))")
         onStateChange?(next)

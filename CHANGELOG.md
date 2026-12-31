@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- First-run setup explains itself: it shows "Step X of Y", has a screen to choose the shortcut and hold or tap-to-toggle, and a "Try it now" text box where you dictate and see the words arrive. The last screen says "You're All Set" only when all three permissions are granted; otherwise it lists what is missing with a Fix button for each. It resumes where it left off after macOS restarts Uttr.
+- If a finished setup loses a permission (for example after an update), Uttr asks you to re-allow only what is missing instead of showing Welcome again.
+- Setup and permission text no longer say audio stays on your Mac when cloud transcription is on; it names the provider the audio is sent to.
+
 ### Added
 
 - Live (streaming) transcription for OpenAI: audio streams over OpenAI's Realtime API (`gpt-live-transcribe`) while you hold the key, so the transcript is ready sooner after release. On by default with a "Transcribe while you speak" toggle in Transcription → Cloud; if streaming fails or is blocked, Uttr uploads the recording instead, then falls back to on-device WhisperKit
