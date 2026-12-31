@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     let model: SetupModel
     let accounts: AccountModel
+    let pro: ProModel
 
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -34,7 +35,7 @@ struct HomeView: View {
         HStack {
             UttrLogo(color: Theme.link, grille: Theme.background).frame(width: 80)
             Spacer()
-            NavigationLink("Settings") { SettingsView(model: model, accounts: accounts) }
+            NavigationLink("Settings") { SettingsView(model: model, accounts: accounts, pro: pro) }
                 .buttonStyle(QuietButtonStyle())
         }
         .padding(.top, 8)

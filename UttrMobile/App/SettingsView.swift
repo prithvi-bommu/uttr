@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     let model: SetupModel
     let accounts: AccountModel
+    let pro: ProModel
 
     private var settings: DictationSettings { model.settings }
 
@@ -46,6 +47,15 @@ struct SettingsView: View {
                     LabeledContent("Account", value: accounts.summary)
                 } icon: {
                     IconTile(symbol: "person.fill", color: Theme.indigoTile)
+                }
+            }
+            if pro.isAvailable {
+                NavigationLink { ProView(model: pro, accounts: accounts) } label: {
+                    Label {
+                        LabeledContent("Uttr Pro", value: pro.summary)
+                    } icon: {
+                        IconTile(symbol: "star.fill", color: Theme.coralTile)
+                    }
                 }
             }
         }
@@ -166,7 +176,10 @@ struct PrivacyView: View {
                     + "Signing in is optional. If you do, Supabase, the account service Uttr uses, stores your "
                     + "account ID, email address, how you sign in, and any name or picture Apple or Google sends. "
                     + "Your sign-in is kept in this iPhone\u{2019}s Keychain. You can delete your account in "
-                    + "Settings, Account."
+                    + "Settings, Account.\n\n"
+                    + "Uttr uses RevenueCat to check for Uttr Pro. It stores your subscription and purchase dates "
+                    + "under your account ID, or under a random ID if you are not signed in. Apple handles your "
+                    + "payment, and we never see your card."
             )
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)

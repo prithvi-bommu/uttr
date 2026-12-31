@@ -1,6 +1,24 @@
 {
-  "originHash" : "ccc727310637079b7355ccf59e7d153c26677020c1a43e177b78cc9df7963c0f",
+  "originHash" : "f36f48b1ded5ea205996fab445f5b1cf1b479b12ec58c02a64ff92112cfaddea",
   "pins" : [
+    {
+      "identity" : "entitlement-kit-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/prithvi-bommu/entitlement-kit-swift.git",
+      "state" : {
+        "revision" : "98685e6e581b5f1955f3d15e93ae6205628abd48",
+        "version" : "0.4.0"
+      }
+    },
+    {
+      "identity" : "purchases-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RevenueCat/purchases-ios.git",
+      "state" : {
+        "revision" : "5d24ed423830598cf28e3f69d9392464c4c023c5",
+        "version" : "5.83.2"
+      }
+    },
     {
       "identity" : "supabase-swift",
       "kind" : "remoteSourceControl",
