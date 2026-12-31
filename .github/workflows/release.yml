@@ -128,6 +128,11 @@ jobs:
           ./Scripts/sign-app.sh "build/release/Build/Products/Release/Uttr.app" \
             "${{ steps.signing.outputs.identity }}" "$APPLE_TEAM_ID"
 
+      # A valid signature can still abort at launch, and main publishes
+      # automatically, so run the signed app before anything ships.
+      - name: Check the signed app launches
+        run: ./Scripts/verify-app-launches.sh "build/release/Build/Products/Release/Uttr.app"
+
       - name: Notarize app and package DMG
         id: dmg
         env:
