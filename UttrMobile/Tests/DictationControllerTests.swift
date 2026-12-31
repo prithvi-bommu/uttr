@@ -155,7 +155,7 @@ struct DictationControllerTests {
             mic: FakeMic(),
             services: DictationServices(
                 loadSetup: { DictationSetup(readiness: .needsFullAccess) }, store: { rig.store },
-                makeStream: { _ in nil }, upload: { _, _ in "" }),
+                makeStream: { _, _ in nil }, upload: { _, _ in "" }),
             target: DictationTarget(
                 insert: { _ in }, deleteBackward: {}, textBeforeCursor: { nil }, documentID: { nil }))
         next.appeared()

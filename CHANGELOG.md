@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- New app icon: the word "uttr" with its two t's drawn as microphones. It replaces a symbol Apple does not allow in app icons.
 - Uttr Pro now belongs to an account, so it works on your other Macs: buying or restoring asks you to sign in with Apple or Google in the browser. Dictation needs no account. Signing out returns that Mac to Free. Test purchases made before accounts are not carried over.
 - "Open Subscription Portal" is replaced by Restore Purchase in Settings → Subscription, and the Privacy screen says what is stored and where.
 

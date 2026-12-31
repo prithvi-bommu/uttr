@@ -135,3 +135,9 @@ Releases do not deploy `supabase/functions/`. See [ACCOUNT_DELETION.md](ACCOUNT_
    - Drag to Applications
    - Launch and verify Gatekeeper does not block
    - Run basic dictation test
+
+## iPhone (TestFlight)
+
+`./Scripts/archive-ios.sh` builds the version that would go to TestFlight and
+checks its icon, privacy files, signatures and build number. It uploads nothing.
+Uploading is a manual step, and merging iPhone changes publishes nothing.

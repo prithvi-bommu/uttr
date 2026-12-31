@@ -55,6 +55,7 @@ struct APIKeySection: View {
             status = nil
             load()
             onChange()
+            if isSaved { check() }
         } catch {
             status = error.localizedDescription
         }

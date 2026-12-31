@@ -16,11 +16,14 @@ struct DictationTarget {
 struct DictationServices {
     var loadSetup: () -> DictationSetup
     var store: () -> RecordingStore?
-    var makeStream: (CloudTranscriptionConfig) -> StreamingTranscriptionSession?
+    /// The closure gets new words while the user speaks, from any thread.
+    var makeStream: (CloudTranscriptionConfig, @escaping @Sendable (String) -> Void) -> StreamingTranscriptionSession?
     var upload: (URL, CloudTranscriptionConfig) async throws -> String
     var cleanUp: (String, TextCleanup) async throws -> String = { try await $1.run($0) }
     /// Opens the connection cleanup will need while the user is speaking.
     var warmCleanup: (TextCleanup) -> Void = { _ in }
+    /// A dictation reached the text field.
+    var didInsert: () -> Void = {}
     var startTimeout: Duration = .seconds(3)
     /// Audio still on its way when the user taps finish.
     var tail: Duration = .milliseconds(150)
@@ -54,6 +57,9 @@ final class DictationController {
     /// 0...1 while about to finish by itself. Talking sets it back to 0.
     private(set) var pauseProgress = 0.0
     private(set) var isCleaningUp = false
+    /// The last words heard, to show while listening. Never inserted: the final
+    /// transcript is.
+    private(set) var heard = HeardText()
     private(set) var transcribingSince = Date.distantPast
     /// A short remark shown while idle, such as "Didn't catch anything".
     private(set) var notice: String?
@@ -156,34 +162,6 @@ final class DictationController {
         notice = nil
     }
 
-    // MARK: - Keyboard coming and going
-
-    func appeared() {
-        isVisible = true
-        if phase == .idle, let left = services.store()?.unfinished() {
-            recording = left
-            phase = .problem(.unfinished)
-        }
-    }
-
-    func disappeared() {
-        isVisible = false
-        pressBegan = nil
-        undoText = nil
-        notice = nil
-        switch phase {
-        case .starting:
-            discard()
-        case .listening:
-            stopRecording()
-            stream?.cancel()
-            stream = nil
-            if meter.isUsable { phase = .problem(.unfinished) } else { discard() }
-        default:
-            break
-        }
-    }
-
     // MARK: - Recording
 
     private func start() {
@@ -208,7 +186,12 @@ final class DictationController {
         undoText = nil
         startedIn = target.documentID()
         phase = .starting
-        stream = services.makeStream(config)
+        stream = services.makeStream(config) { [weak self, recording] words in
+            // The main queue keeps the pieces in order.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.hear(words, in: recording) }
+            }
+        }
         if let cleanup { services.warmCleanup(cleanup) }
         mic.start()
         startTimer = Task { [weak self, services] in
@@ -216,6 +199,12 @@ final class DictationController {
             guard !Task.isCancelled else { return }
             self?.fail(.microphoneFailed("no sound arrived"))
         }
+    }
+
+    /// Words can arrive after their dictation ended; those are dropped.
+    private func hear(_ words: String, in recording: Recording?) {
+        guard phase == .listening, let recording, recording.url == self.recording?.url else { return }
+        heard.add(words)
     }
 
     private func handle(_ event: MicEvent) {
@@ -293,6 +282,8 @@ final class DictationController {
     /// The microphone or storage gave up. Nothing useful was recorded.
     private func fail(_ problem: DictationProblem) {
         guard phase == .starting || phase == .listening else { return }
+        // A finger still down belongs to the recording that just failed.
+        pressBegan = nil
         discard()
         phase = .problem(problem)
     }
@@ -308,6 +299,7 @@ final class DictationController {
         config = nil
         cleanup = nil
         isCleaningUp = false
+        heard = HeardText()
         level = 0
         pauseProgress = 0
         phase = .idle
@@ -367,6 +359,7 @@ final class DictationController {
     private func insert(_ text: String) {
         let spaced = Self.needsSpace(after: target.textBeforeCursor()) ? " " + text : text
         target.insert(spaced)
+        services.didInsert()
         discard()
         undoText = spaced
     }
@@ -374,6 +367,36 @@ final class DictationController {
     private func nothingHeard() {
         discard()
         notice = "Didn\u{2019}t catch anything"
+    }
+}
+
+// MARK: - Keyboard coming and going
+
+extension DictationController {
+    func appeared() {
+        isVisible = true
+        if phase == .idle, let left = services.store()?.unfinished() {
+            recording = left
+            phase = .problem(.unfinished)
+        }
+    }
+
+    func disappeared() {
+        isVisible = false
+        pressBegan = nil
+        undoText = nil
+        notice = nil
+        switch phase {
+        case .starting:
+            discard()
+        case .listening:
+            stopRecording()
+            stream?.cancel()
+            stream = nil
+            if meter.isUsable { phase = .problem(.unfinished) } else { discard() }
+        default:
+            break
+        }
     }
 }
 

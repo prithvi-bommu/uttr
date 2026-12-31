@@ -6,15 +6,26 @@ How the Uttr app icon works and how to change it.
 
 | Path | What it is |
 |------|------------|
-| `Design/AppIcon/uttr-icon-source.png` | The single 1024x1024 source image. This is the only file you edit/replace. |
+| `Design/AppIcon/uttr-icon-source.png` | The single 1024x1024 source image that every icon size is made from. |
 | `Uttr/Resources/Assets.xcassets/AppIcon.appiconset/` | The 10 generated PNGs (16pt-512pt @1x/@2x) + `Contents.json` that Xcode bundles into the app. **Never edit these by hand** -- they are regenerated from the source image. |
 | `Scripts/make-appicon.sh` | Generator: source PNG -> all 10 appiconset sizes + `Contents.json`. |
-| `Scripts/render-placeholder-icon.swift` | Renders the current placeholder artwork (indigo gradient + white mic). Only needed if you want to re-render the placeholder. |
+| `Scripts/render-mac-icon.swift` | Draws the current artwork (the word "uttr" with its two t's as microphones, on an indigo gradient) into the source image. Edit this to adjust the design. |
 
 The icon shown on the DMG, in Finder, and in Cmd-Tab all come from the app
 bundle's `AppIcon` asset -- it is baked in at build time. macOS does not
 support switching the app icon at runtime, so changing it always means
 regenerate + rebuild.
+
+Do not use SF Symbols, or anything confusingly similar, in the app icon.
+[Apple's guidelines](https://developer.apple.com/design/human-interface-guidelines/sf-symbols)
+forbid it. Draw the shapes instead, as `render-mac-icon.swift` does.
+
+To redraw the current design after editing the script:
+
+```bash
+swift Scripts/render-mac-icon.swift
+./Scripts/make-appicon.sh
+```
 
 ## How to change the app icon
 
@@ -60,3 +71,16 @@ The last one you ran the script with is the one that ships in the next build.
 The menu bar icon is separate -- it's an SF Symbol chosen at runtime in
 `Uttr/Features/MenuBar/MenuBarLabel.swift` and is not affected by any of the
 above.
+
+## iPhone
+
+The iPhone icon is the word "uttr" with its two t's as microphones, like the Mac
+icon, in light, dark and tinted versions. To change
+it, edit `Scripts/render-ios-icon.swift` and run it:
+
+```bash
+swift Scripts/render-ios-icon.swift
+```
+
+It draws its own shapes. Apple forbids SF Symbols, and anything confusingly
+like them, in app icons.

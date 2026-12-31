@@ -48,6 +48,62 @@ struct DictationOptionsTests {
         rig.controller.cancel()
     }
 
+    /// Lets words already on their way reach the controller.
+    private func deliverWords() async {
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+    }
+
+    @Test("Shows the words heard so far, but inserts only the final text")
+    func liveWords() async throws {
+        let rig = Rig()
+        rig.stream = FakeStream(.success("Hello, there."))
+        rig.tap()
+        rig.mic.send(seconds: 1)
+        rig.hear("hello")
+        rig.hear(" their\n")
+        await deliverWords()
+        #expect(rig.controller.heard.text == "hello their ")
+        #expect(rig.text.isEmpty)
+        rig.hear(String(repeating: "word ", count: 100) + "end")
+        await deliverWords()
+        #expect(rig.controller.heard.text.count < 2 * HeardText.block)
+        #expect(rig.controller.heard.text.count + rig.controller.heard.start == 12 + 503)
+        #expect(rig.controller.heard.text.hasSuffix("word end"))
+        rig.tap()
+        try await rig.settle()
+        #expect(rig.text == "Hello, there.")
+        #expect(rig.controller.heard.isBlank)
+    }
+
+    @Test("Late words from a cancelled dictation do not show in the next one")
+    func lateWords() async {
+        let rig = Rig()
+        rig.tap()
+        rig.mic.send(seconds: 1)
+        let old = rig.hear
+        rig.controller.cancel()
+        rig.tap()
+        rig.mic.send(seconds: 1)
+        old("stale")
+        await deliverWords()
+        #expect(rig.controller.heard.isBlank)
+        rig.hear("new")
+        await deliverWords()
+        #expect(rig.controller.heard.text == "new")
+        rig.controller.cancel()
+    }
+
+    @Test("A failure while holding leaves the microphone usable")
+    func failureWhileHolding() {
+        let rig = Rig()
+        rig.controller.press()
+        rig.mic.onEvent(.failed(.other("test")))
+        rig.controller.dismiss()
+        rig.controller.press()
+        #expect(rig.controller.phase == .starting)
+        rig.controller.cancel()
+    }
+
     @Test("AI Cleanup inserts the tidied text")
     func cleanup() async throws {
         let rig = Rig()

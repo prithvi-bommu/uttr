@@ -23,7 +23,7 @@ enum DictationReadiness: Equatable {
         switch self {
         case .needsFullAccess:
             "In Settings, tap General > Keyboard > Keyboards > Uttr, then turn on Allow Full Access. "
-                + "The keys below work without it."
+                + "Typing works without it."
         case .needsKey(hasAnthropicKey: true):
             "Your Anthropic key can clean up text, but Anthropic can\u{2019}t turn speech into text. "
                 + "Add an OpenAI or Meta key in the Uttr app."
