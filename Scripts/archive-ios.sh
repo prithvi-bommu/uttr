@@ -11,7 +11,7 @@ xcodebuild archive -quiet \
     -destination 'generic/platform=iOS' -archivePath "$archive" \
     CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d.%H%M)" "$@"
 
-app="$archive/Products/Applications/UttrMobile.app"
+app="$archive/Products/Applications/Uttr.app"
 keyboard="$app/PlugIns/UttrMobileKeyboard.appex"
 value() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
 fail() { echo "error: $1" >&2; exit 1; }

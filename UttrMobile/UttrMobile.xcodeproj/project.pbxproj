@@ -8,6 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000016 /* UttrMobileKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* UttrMobileKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000091 /* AccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000081 /* AccountService.swift */; };
+		A10000000000000000000092 /* SupabaseAccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000082 /* SupabaseAccountService.swift */; };
+		A10000000000000000000093 /* OnceContinuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000083 /* OnceContinuation.swift */; };
+		A10000000000000000000094 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000086 /* Auth */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,9 +46,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		A10000000000000000000009 /* UttrMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UttrMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000009 /* Uttr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Uttr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000010 /* UttrMobileKeyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UttrMobileKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000011 /* UttrMobileTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UttrMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000081 /* AccountService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AccountService.swift; path = ../Uttr/Domain/AccountService.swift; sourceTree = "<group>"; };
+		A10000000000000000000082 /* SupabaseAccountService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SupabaseAccountService.swift; path = ../Uttr/Services/SupabaseAccountService.swift; sourceTree = "<group>"; };
+		A10000000000000000000083 /* OnceContinuation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnceContinuation.swift; path = ../Uttr/Services/OnceContinuation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -81,6 +88,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000094 /* Auth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,6 +116,7 @@
 				A10000000000000000000006 /* Keyboard */,
 				A10000000000000000000007 /* Common */,
 				A10000000000000000000004 /* Shared */,
+				A10000000000000000000080 /* Accounts (from Uttr) */,
 				A10000000000000000000008 /* Tests */,
 				A10000000000000000000003 /* Products */,
 			);
@@ -116,11 +125,21 @@
 		A10000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000009 /* UttrMobile.app */,
+				A10000000000000000000009 /* Uttr.app */,
 				A10000000000000000000010 /* UttrMobileKeyboard.appex */,
 				A10000000000000000000011 /* UttrMobileTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000080 /* Accounts (from Uttr) */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000081 /* AccountService.swift */,
+				A10000000000000000000082 /* SupabaseAccountService.swift */,
+				A10000000000000000000083 /* OnceContinuation.swift */,
+			);
+			name = "Accounts (from Uttr)";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -146,8 +165,11 @@
 				A10000000000000000000004 /* Shared */,
 			);
 			name = UttrMobile;
+			packageProductDependencies = (
+				A10000000000000000000086 /* Auth */,
+			);
 			productName = UttrMobile;
-			productReference = A10000000000000000000009 /* UttrMobile.app */;
+			productReference = A10000000000000000000009 /* Uttr.app */;
 			productType = "com.apple.product-type.application";
 		};
 		A10000000000000000000013 /* UttrMobileKeyboard */ = {
@@ -217,6 +239,9 @@
 			);
 			mainGroup = A10000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000085 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -258,6 +283,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000091 /* AccountService.swift in Sources */,
+				A10000000000000000000092 /* SupabaseAccountService.swift in Sources */,
+				A10000000000000000000093 /* OnceContinuation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -349,6 +377,8 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios;
+				PRODUCT_MODULE_NAME = UttrMobile;
+				PRODUCT_NAME = Uttr;
 			};
 			name = Debug;
 		};
@@ -364,6 +394,8 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios;
+				PRODUCT_MODULE_NAME = UttrMobile;
+				PRODUCT_NAME = Uttr;
 			};
 			name = Release;
 		};
@@ -400,7 +432,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios.tests;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UttrMobile.app/UttrMobile";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Uttr.app/Uttr";
 			};
 			name = Debug;
 		};
@@ -409,7 +441,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.uttr.app.ios.tests;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/UttrMobile.app/UttrMobile";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Uttr.app/Uttr";
 			};
 			name = Release;
 		};
@@ -453,6 +485,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000000000000000000085 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.56.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000086 /* Auth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000085 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Auth;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000000000000000000001 /* Project object */;
 }

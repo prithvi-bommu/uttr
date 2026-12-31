@@ -335,7 +335,7 @@ private struct KeyStep: View {
                 Text("Send recordings to \(provider.displayName)?").font(.headline).foregroundStyle(Theme.ink)
                 Text(
                     "When you dictate, your recording goes to \(provider.displayName) with your key. "
-                        + "Their terms and privacy policy apply. Uttr has no server and never receives it."
+                        + "Their terms and privacy policy apply. Uttr never receives it."
                 )
                 .font(.callout)
                 .foregroundStyle(Theme.secondary)
