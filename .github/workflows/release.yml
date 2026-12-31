@@ -1,16 +1,19 @@
 name: Release
 
-# Two publish paths:
-#   1. Every push (merge) to main  -> rebuild the DMG and update the rolling
-#      "latest" prerelease, so the newest build is always downloadable.
-#      iPhone-only pushes are skipped (see paths-ignore).
-#   2. Version tags (v1.2.3)       -> a permanent, versioned release.
+# Three publish paths:
+#   1. A push (merge) to main that changes the Mac app itself -> rebuild the DMG
+#      and update the rolling "latest" prerelease. Everything else is skipped,
+#      so Mac users are not asked to update for nothing (see paths).
+#   2. This workflow run by hand on main -> the same, for a change outside
+#      those paths that Mac users need now, such as a fix in Shared/.
+#   3. Version tags (v1.2.3)       -> a permanent, versioned release.
 #
 # Downloads are public once the repository is public; on a private repo,
 # releases are visible to collaborators only.
 #
-# Pushing to a `release-check/**` branch runs the same build, signing and
-# notarization but publishes nothing. Use it to test changes to this file.
+# Pushing Mac app changes to a `release-check/**` branch, or running this by hand
+# on any branch but main, does the same build, signing and notarization but
+# publishes nothing. Use it to test changes to this file.
 #
 # Every published app is signed with the Developer ID certificate and notarized
 # by Apple (ADR-013). Local release builds use the same certificate, so macOS
@@ -23,15 +26,15 @@ name: Release
 on:
   push:
     branches: [main, 'release-check/**']
-    # iPhone-only changes are not in the Mac app, so they publish no Mac beta.
-    # A push that also touches any other file (Shared/ included) still does.
+    # Only the Mac app's own files. Shared/ is left out on purpose: it changes
+    # for the iPhone too, and ships with the next Mac change or a run by hand.
     # GitHub ignores this list for tags.
-    paths-ignore:
-      - 'UttrMobile*/**'
-      - 'docs/ios/**'
-      - 'Spike/ios-*/**'
+    paths:
+      - 'Uttr/**'
+      - 'Uttr.xcodeproj/**'
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
 
 permissions:
   contents: write # create/update releases and upload assets
