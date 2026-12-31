@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Published builds are now signed with Developer ID and notarized by Apple: no more Gatekeeper workaround on a new Mac, and permissions stay granted when switching between published and local release builds. Updating from build 43 or earlier asks for the permissions one last time.
 - Settings reorganized so each tab has one job: **Transcription** (engine, cloud provider and model, offline model), **Cleanup** (on-device rules plus AI Cleanup, replacing "Local Cleanup"), **AI Content**, and a new **API Keys** tab where each provider's key is entered once and shared by every feature. Existing keys move there automatically. Timeouts and the cleanup wait sit in collapsed Advanced sections.
 - AI Content has a dedicated OpenAI option using the shared key; an existing "HTTP endpoint" pointed at api.openai.com migrates to it. Custom endpoints keep their own key.
 

@@ -134,10 +134,12 @@ struct TranscriptionCoordinatorTests {
     }
 }
 
-/// Polls a condition on the main actor until true or a short timeout elapses.
+/// Polls a condition on the main actor until true or the timeout elapses.
+/// The timeout only bounds a real hang: CI can keep the main actor busy for
+/// several seconds.
 @MainActor
 func waitUntil(
-    timeout: TimeInterval = 2,
+    timeout: TimeInterval = 30,
     _ condition: @MainActor () -> Bool
 ) async {
     let deadline = Date().addingTimeInterval(timeout)

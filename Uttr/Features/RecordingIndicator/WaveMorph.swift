@@ -24,7 +24,9 @@ enum WaveMorph {
     static let height = 30.0
     static let width = 125.0
     /// Where the listening wave starts: the speaker's mouth.
-    static let mouthX = SpeakerEmitter.mouthPoint(in: SpeakerEmitter.rect).x
+    /// `Double` like the rest of the wave maths: a `CGFloat` range never equals a
+    /// `Double` one inside `#expect` on Xcode 26.
+    static let mouthX: Double = SpeakerEmitter.mouthPoint(in: SpeakerEmitter.rect).x
     static let duration = 0.6
     static let sourceFadeDuration = 0.3
 
