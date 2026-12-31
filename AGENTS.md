@@ -207,14 +207,18 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
 
 ## Shared code
 
-`Shared/` is compiled into the Mac app now and into the iPhone app and keyboard
-later. Keep it free of AppKit, UIKit, WhisperKit and
-anything a keyboard extension may not use. Mac-only code belongs in `Uttr/`.
+`Shared/` is compiled into the Mac app, the iPhone app and its keyboard. Keep it
+free of AppKit, UIKit, WhisperKit and anything a keyboard extension may not use.
+Mac-only code belongs in `Uttr/`.
 
 iPhone-only code goes in folders whose names start with `UttrMobile`. Merges
 that touch only those folders, `docs/ios/` or `Spike/ios-*/` do not publish a
 Mac beta (`paths-ignore` in `.github/workflows/release.yml`). Changes to
 `Shared/` or `Uttr.xcodeproj` do.
+
+The iPhone app and keyboard have their own project, `UttrMobile/UttrMobile.xcodeproj`,
+so their build settings never touch the Mac app. API keys go only in the Keychain
+(`KeychainStore`), never in settings, files or logs.
 
 ## Commits and pull requests
 
