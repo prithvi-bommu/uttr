@@ -18,7 +18,7 @@ struct SpeakerEmitterTests {
     func mouthPoint() {
         let mouth = SpeakerEmitter.mouthPoint(in: rect)
         #expect(mouth == CGPoint(x: rect.midX, y: rect.midY))
-        #expect(mouth.x == WaveMorph.mouthX)
+        #expect(Double(mouth.x) == WaveMorph.mouthX)
     }
 
     @Test("the wedge is cut out on the right and solid on the left")
