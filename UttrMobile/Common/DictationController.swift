@@ -49,8 +49,6 @@ final class DictationController {
     static let ringDuration: TimeInterval = 1
     /// A press at least this long is "hold to talk" and finishes on release.
     static let holdDuration: TimeInterval = 0.5
-    /// More than fits in the keyboard's three lines.
-    static let heardLength = 200
 
     private(set) var phase = Phase.idle
     private(set) var level = 0.0
@@ -59,7 +57,7 @@ final class DictationController {
     private(set) var isCleaningUp = false
     /// The last words heard, to show while listening. Never inserted: the final
     /// transcript is.
-    private(set) var heard = ""
+    private(set) var heard = HeardText()
     private(set) var transcribingSince = Date.distantPast
     /// A short remark shown while idle, such as "Didn't catch anything".
     private(set) var notice: String?
@@ -204,7 +202,7 @@ final class DictationController {
     /// Words can arrive after their dictation ended; those are dropped.
     private func hear(_ words: String, in recording: Recording?) {
         guard phase == .listening, let recording, recording.url == self.recording?.url else { return }
-        heard = String((heard + words.replacing("\n", with: " ")).suffix(Self.heardLength))
+        heard.add(words)
     }
 
     private func handle(_ event: MicEvent) {
@@ -299,7 +297,7 @@ final class DictationController {
         config = nil
         cleanup = nil
         isCleaningUp = false
-        heard = ""
+        heard = HeardText()
         level = 0
         pauseProgress = 0
         phase = .idle

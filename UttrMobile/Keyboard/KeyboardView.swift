@@ -102,7 +102,11 @@ struct KeyboardView: View {
 
     private var listening: some View {
         VStack(spacing: 0) {
-            heardWords
+            // Old words fall about 40 points below the line, in front of the wave.
+            HeardWordsView(heard: dictation.heard)
+                .frame(height: 32)
+                .accessibilityHidden(dictation.heard.isBlank)
+                .zIndex(1)
             Spacer(minLength: 0)
             KeyboardWaveView(
                 phase: dictation.phase, level: dictation.level, transcribingSince: dictation.transcribingSince
@@ -118,19 +122,6 @@ struct KeyboardView: View {
                 .padding(.bottom, 12)
         }
         .padding(.horizontal, 16)
-    }
-
-    /// The newest lines, with older ones moving up out of view.
-    private var heardWords: some View {
-        Text(dictation.heard.trimmingCharacters(in: .whitespaces))
-            .font(.body)
-            // Exactly three lines fit, or one sideways.
-            .dynamicTypeSize(.large)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: isShort ? 22 : 66, alignment: .bottom)
-            .clipped()
-            .padding(.top, 4)
     }
 
     private var status: String {
