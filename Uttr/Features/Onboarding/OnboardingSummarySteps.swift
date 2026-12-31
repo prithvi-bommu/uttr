@@ -24,17 +24,18 @@ extension OnboardingView {
     }
 
     var reauthorizeStep: some View {
-        VStack(spacing: 16) {
+        let text = ReauthorizeText(setupIncomplete: store.settings.setupIncomplete)
+        return VStack(spacing: 16) {
             Image(systemName: "lock.rotation")
                 .font(.system(size: 56))
                 .foregroundStyle(.orange)
 
-            Text("macOS needs you to re-allow Uttr")
+            Text(text.title)
                 .font(.title2)
                 .fontWeight(.bold)
                 .multilineTextAlignment(.center)
 
-            Text("This can happen after an update. Only these need your attention:")
+            Text(text.detail)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
 
@@ -48,12 +49,13 @@ extension OnboardingView {
 
     var doneStep: some View {
         let missing = permissions.missing
+        let ready = missing.isEmpty && !needsRelaunch
         return VStack(spacing: 16) {
-            Image(systemName: missing.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 56))
-                .foregroundStyle(missing.isEmpty ? .green : .orange)
+                .foregroundStyle(ready ? .green : .orange)
 
-            Text(missing.isEmpty ? "You're All Set" : "Almost there")
+            Text(ready ? "You're All Set" : "Almost there")
                 .font(.title)
                 .fontWeight(.bold)
 
@@ -72,6 +74,10 @@ extension OnboardingView {
                 Text("Uttr can't dictate until these are allowed:")
                     .foregroundStyle(.secondary)
                 MissingPermissionList(missing: missing, onFix: { fix($0) })
+            }
+
+            if needsRelaunch {
+                RelaunchNotice(setupReturns: flow?.mode == .firstRun)
             }
 
             HStack(spacing: 8) {

@@ -53,6 +53,10 @@ struct OnboardingView: View {
             refreshStatuses()
             saveProgress()
         }
+        .onChange(of: permissions) {
+            clearStaleBlock()
+            store.noteMissingPermissions(permissions.missing)
+        }
         .onDisappear {
             stopWatchingForGrant()
             NSApplication.shared.setActivationPolicy(.accessory)
@@ -67,7 +71,7 @@ struct OnboardingView: View {
         }
         .alert("Skip Setup?", isPresented: $showSkipConfirmation) {
             Button("Skip") {
-                onComplete()
+                finish()
             }
             Button("Continue Setup", role: .cancel) {}
         } message: {
@@ -87,7 +91,7 @@ struct OnboardingView: View {
 
             if step == .done {
                 Button("Get Started") {
-                    onComplete()
+                    finish()
                 }
                 .keyboardShortcut(.defaultAction)
             } else {
@@ -115,6 +119,28 @@ struct OnboardingView: View {
             hasCompletedOnboarding: settings.hasCompletedOnboarding, permissions: permissions)
         flow = newFlow
         step = newFlow.startStep(saved: settings.onboardingStep, permissions: permissions)
+    }
+
+    private func finish() {
+        // Only a first run can leave permissions that were never allowed.
+        if flow?.mode == .firstRun {
+            let incomplete = !PermissionSnapshot(permissionService).missing.isEmpty
+            try? store.update { $0.setupIncomplete = incomplete }
+        }
+        onComplete()
+    }
+
+    /// A shortcut press while a permission was missing leaves the app
+    /// "blocked"; clear that once it is allowed, where that is enough.
+    private func clearStaleBlock() {
+        if BlockResolution(state: appState.dictationState, permissions: permissions) == .clear {
+            appState.handle(.permissionResolved)
+        }
+    }
+
+    /// Allowed, but the shortcut stays dead until Uttr is reopened.
+    var needsRelaunch: Bool {
+        BlockResolution(state: appState.dictationState, permissions: permissions) == .needsRelaunch
     }
 
     private func advance() {
@@ -193,7 +219,7 @@ struct OnboardingView: View {
         case .shortcut:
             ShortcutStepView(
                 store: store, appState: appState,
-                canCapture: permissions.inputMonitoring == .granted,
+                canCapture: permissions.inputMonitoring == .granted, needsRelaunch: needsRelaunch,
                 onBeginCapture: onBeginCapture, onCancelCapture: onCancelCapture,
                 onFix: { fix(.inputMonitoring) })
         case .tryIt:

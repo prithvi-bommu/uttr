@@ -161,3 +161,57 @@ struct TryItStatusTests {
         #expect(state.lastFailure == nil)
     }
 }
+
+@Suite("Setup notices")
+@MainActor
+struct SetupNoticeTests {
+    @Test(arguments: [
+        (PermissionBlocker.microphone, BlockResolution.clear),
+        (.accessibility, .clear),
+        (.inputMonitoring, .needsRelaunch),
+    ])
+    func grantedBlockers(blocker: PermissionBlocker, expected: BlockResolution) {
+        #expect(BlockResolution(blocker: blocker, permissions: allGranted) == expected)
+    }
+
+    @Test(arguments: [PermissionBlocker.microphone, .accessibility, .inputMonitoring])
+    func missingBlockersStay(blocker: PermissionBlocker) {
+        #expect(BlockResolution(blocker: blocker, permissions: noneGranted) == .keep)
+    }
+
+    @Test func tryItAsksForARelaunchWhileTheListenerIsDown() {
+        let status = TryItStatus.current(
+            text: "", transcript: nil, state: .blocked(.inputMonitoring), failure: nil, model: .ready)
+        #expect(status == .needsRelaunch)
+        #expect(status.message.contains("quit and reopen Uttr"))
+        #expect(BlockResolution(state: .idle, permissions: allGranted) == nil)
+    }
+
+    @Test func returningWordingDependsOnWhetherSetupWasSkipped() {
+        let finished = ReauthorizeText(setupIncomplete: false)
+        #expect(finished.title == "macOS needs you to re-allow Uttr")
+        #expect(finished.detail.contains("after an update"))
+
+        let skipped = ReauthorizeText(setupIncomplete: true)
+        #expect(skipped.title == "Uttr still needs your permission")
+        #expect(!skipped.detail.contains("update"))
+    }
+
+    @Test func skippedFlagDecodesTolerantlyAndClearsOnceAllGranted() throws {
+        let old = try JSONDecoder().decode(
+            UttrSettings.self, from: Data(#"{"hasCompletedOnboarding":true}"#.utf8))
+        #expect(!old.setupIncomplete)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathComponent("config.json")
+        let store = ConfigurationStore(configURL: url, fileSystem: RealFileSystem())
+        try store.update { $0.setupIncomplete = true }
+        store.noteMissingPermissions([.microphone])
+        #expect(store.settings.setupIncomplete)
+        let reloaded = ConfigurationStore(configURL: url, fileSystem: RealFileSystem())
+        reloaded.load()
+        #expect(reloaded.settings.setupIncomplete)
+        reloaded.noteMissingPermissions([])
+        #expect(!reloaded.settings.setupIncomplete)
+    }
+}

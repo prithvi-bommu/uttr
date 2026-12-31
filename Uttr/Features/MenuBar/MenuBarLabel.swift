@@ -33,6 +33,8 @@ struct MenuBarLabel: View {
     private var needsSetup: Bool {
         if !configStore.settings.hasCompletedOnboarding { return true }
         guard let permissionService else { return false }
-        return !PermissionSnapshot(permissionService).missing.isEmpty
+        let missing = PermissionSnapshot(permissionService).missing
+        configStore.noteMissingPermissions(missing)
+        return !missing.isEmpty
     }
 }

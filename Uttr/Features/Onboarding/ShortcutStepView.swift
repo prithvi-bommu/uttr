@@ -6,6 +6,7 @@ struct ShortcutStepView: View {
     let appState: AppState
     /// Recording a new shortcut needs Input Monitoring.
     let canCapture: Bool
+    let needsRelaunch: Bool
     let onBeginCapture: () -> Void
     let onCancelCapture: () -> Void
     let onFix: () -> Void
@@ -30,6 +31,10 @@ struct ShortcutStepView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .disabled(!canCapture)
+
+            if needsRelaunch {
+                RelaunchNotice(setupReturns: true)
+            }
 
             if !canCapture {
                 HStack {

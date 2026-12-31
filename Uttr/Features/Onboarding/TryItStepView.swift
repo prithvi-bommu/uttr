@@ -4,6 +4,7 @@ import SwiftUI
 enum TryItStatus: Equatable {
     case ready
     case preparingModel
+    case needsRelaunch
     case modelFailed(String)
     case busy(String)
     case failed(DictationFailure)
@@ -13,6 +14,8 @@ enum TryItStatus: Equatable {
         text: String, transcript: String?, state: DictationState,
         failure: DictationFailure?, model: ModelPreparationState
     ) -> TryItStatus {
+        // Only shown with everything allowed, so this block means "reopen".
+        if state == .blocked(.inputMonitoring) { return .needsRelaunch }
         if !state.isIdle { return .busy(state.statusText) }
         if let failure { return .failed(failure) }
         // Only text the pipeline produced counts, not anything typed by hand.
@@ -32,6 +35,7 @@ enum TryItStatus: Equatable {
         case .ready: "Waiting for your words…"
         case .preparingModel:
             "The speech model is still getting ready. The first time can take a few minutes."
+        case .needsRelaunch: BlockResolution.relaunchMessage(setupReturns: true)
         case .modelFailed(let reason): "The speech model could not be loaded: \(reason)"
         case .busy(let status): status
         case .failed(let failure): failure.message
@@ -70,8 +74,6 @@ struct TryItStepView: View {
                 MissingPermissionList(missing: missing, onFix: onFix)
             }
         }
-        .onAppear { clearStaleBlock() }
-        .onChange(of: missing) { clearStaleBlock() }
         .onChange(of: appState.dictationState.isRecording) { textFocused = true }
     }
 
@@ -93,9 +95,13 @@ struct TryItStepView: View {
                 DispatchQueue.main.async { textFocused = true }
             }
 
-        Text(status.message)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(status == .succeeded ? .green : .secondary)
+        if status == .needsRelaunch {
+            RelaunchNotice(setupReturns: true)
+        } else {
+            Text(status.message)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(status == .succeeded ? .green : .secondary)
+        }
 
         Text("Nothing happens when you press the shortcut? Quit and reopen Uttr; setup returns here. "
              + "You can also skip this with Continue.")
@@ -117,13 +123,5 @@ struct TryItStepView: View {
         .current(
             text: text, transcript: appState.lastTranscript, state: appState.dictationState,
             failure: appState.lastFailure, model: coordinator.preparationState)
-    }
-
-    /// A shortcut press while a permission was missing leaves the app
-    /// "blocked"; clear that once everything is granted.
-    private func clearStaleBlock() {
-        if missing.isEmpty, case .blocked = appState.dictationState {
-            appState.handle(.permissionResolved)
-        }
     }
 }
