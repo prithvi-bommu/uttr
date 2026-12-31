@@ -205,6 +205,12 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
   than reused: it stores a different JSON shape, and decoding it as an
   `EntitlementStatus` would silently downgrade an offline subscriber to `.free`.
 
+## Shared code
+
+`Shared/` is compiled into the Mac app now and into the iPhone app and keyboard
+later. Keep it free of AppKit, UIKit, WhisperKit and
+anything a keyboard extension may not use. Mac-only code belongs in `Uttr/`.
+
 ## Commits and pull requests
 
 Do not add "Generated with" attribution, co-author trailers, or tool branding to commits, pull requests, or code.

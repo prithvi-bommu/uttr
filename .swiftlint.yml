@@ -1,5 +1,6 @@
 included:
   - Uttr
+  - Shared
   - UttrTests
   - UttrUITests
 

@@ -35,6 +35,11 @@
 			path = Uttr;
 			sourceTree = "<group>";
 		};
+		E0000043 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		E0000041 /* UttrTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = UttrTests;
@@ -91,6 +96,7 @@
 			isa = PBXGroup;
 			children = (
 				E0000040 /* Uttr */,
+				E0000043 /* Shared */,
 				E0000041 /* UttrTests */,
 				E0000042 /* UttrUITests */,
 				6165CF083023BC4E0085D938 /* Uttr.app */,
@@ -116,6 +122,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				E0000040 /* Uttr */,
+				E0000043 /* Shared */,
 			);
 			name = Uttr;
 			packageProductDependencies = (
