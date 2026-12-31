@@ -12,6 +12,9 @@
 		A10000000000000000000092 /* SupabaseAccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000082 /* SupabaseAccountService.swift */; };
 		A10000000000000000000093 /* OnceContinuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000083 /* OnceContinuation.swift */; };
 		A10000000000000000000094 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000086 /* Auth */; };
+		A10000000000000000000111 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000121 /* RevenueCat */; };
+		A10000000000000000000112 /* EntitlementKitCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000122 /* EntitlementKitCore */; };
+		A10000000000000000000113 /* EntitlementKitRevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000123 /* EntitlementKitRevenueCat */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -89,6 +92,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000094 /* Auth in Frameworks */,
+				A10000000000000000000111 /* RevenueCat in Frameworks */,
+				A10000000000000000000112 /* EntitlementKitCore in Frameworks */,
+				A10000000000000000000113 /* EntitlementKitRevenueCat in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -167,6 +173,9 @@
 			name = UttrMobile;
 			packageProductDependencies = (
 				A10000000000000000000086 /* Auth */,
+				A10000000000000000000121 /* RevenueCat */,
+				A10000000000000000000122 /* EntitlementKitCore */,
+				A10000000000000000000123 /* EntitlementKitRevenueCat */,
 			);
 			productName = UttrMobile;
 			productReference = A10000000000000000000009 /* Uttr.app */;
@@ -241,6 +250,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000085 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				A10000000000000000000101 /* XCRemoteSwiftPackageReference "purchases-ios" */,
+				A10000000000000000000102 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000003 /* Products */;
@@ -495,6 +506,22 @@
 				version = 2.56.0;
 			};
 		};
+		A10000000000000000000101 /* XCRemoteSwiftPackageReference "purchases-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-ios.git";
+			requirement = {
+				kind = exactVersion;
+				version = 5.83.2;
+			};
+		};
+		A10000000000000000000102 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/prithvi-bommu/entitlement-kit-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.4.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -502,6 +529,21 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000085 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Auth;
+		};
+		A10000000000000000000121 /* RevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000101 /* XCRemoteSwiftPackageReference "purchases-ios" */;
+			productName = RevenueCat;
+		};
+		A10000000000000000000122 /* EntitlementKitCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000102 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */;
+			productName = EntitlementKitCore;
+		};
+		A10000000000000000000123 /* EntitlementKitRevenueCat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000102 /* XCRemoteSwiftPackageReference "entitlement-kit-swift" */;
+			productName = EntitlementKitRevenueCat;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

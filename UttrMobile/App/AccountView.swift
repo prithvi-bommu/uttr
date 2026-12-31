@@ -39,7 +39,7 @@ struct AccountView: View {
         } footer: {
             Text(
                 "Optional: dictation works without an account. If you use Uttr on a Mac, sign in the same way "
-                    + "here so both use one account.")
+                    + "here so both use one account and share Uttr Pro.")
                 .padding(.top, 8)
         }
     }
@@ -78,8 +78,8 @@ struct AccountView: View {
                 }
         } footer: {
             Text(
-                "Your API keys and settings stay on this iPhone. If you bought Uttr Pro, RevenueCat and Stripe "
-                    + "keep records of the purchase.")
+                "Your API keys and settings stay on this iPhone. If you bought Uttr Pro, RevenueCat and Apple or "
+                    + "Stripe keep records of the purchase.")
         }
     }
 }

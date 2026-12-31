@@ -32,13 +32,14 @@ Uttr has no analytics, usage statistics or crash reporting, and keeps no history
 
 ## Accounts and subscriptions
 
-Dictation needs no account. On the Mac, signing in is only for buying or restoring Uttr Pro. On iPhone it is optional and unlocks nothing yet.
+Dictation needs no account. On the Mac, signing in is only for buying or restoring Uttr Pro. On iPhone it is optional, and shares Uttr Pro with your Mac.
 
 | Service | Stores | When |
 | --- | --- | --- |
 | Supabase | Account ID, email address, sign-in method, and any name or picture Apple or Google sends | When you sign in |
-| RevenueCat | Subscription and purchase dates under the account ID, and the email entered at checkout | When you buy or restore |
-| Stripe | Payment details | At checkout, in your browser |
+| RevenueCat | Subscription and purchase dates under the account ID, or on iPhone under a random ID if you are not signed in. For Mac purchases, also the email entered at checkout | When the app checks for Uttr Pro, and when you buy or restore |
+| Stripe | Payment details | At checkout on the Mac, in your browser |
+| Apple | Payment details | When you buy on iPhone |
 
 The sign-in session is kept in the Keychain of your Mac or iPhone. The iPhone keyboard never reads it. Uttr does not log tokens, sign-in codes, email addresses or callback URLs.
 
@@ -46,4 +47,4 @@ The sign-in session is kept in the Keychain of your Mac or iPhone. The iPhone ke
 
 Settings → Subscription → Delete Account on the Mac, or Settings → Account → Delete account on iPhone, removes the Supabase account: the account ID, email address, sign-in methods, and any name or picture. It cannot be undone. A subscription that will renew has to be cancelled first; deleting during the rest of a cancelled plan ends Uttr Pro at once.
 
-RevenueCat and Stripe keep their records of your purchases; deleting your account does not remove them.
+RevenueCat, Stripe and Apple keep their records of your purchases; deleting your account does not remove them.

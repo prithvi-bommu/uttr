@@ -14,10 +14,11 @@ final class AccountModel {
         self.service = service
     }
 
-    /// Tests run inside the app, and must not touch the owner's real sign-in.
-    static func live() -> AccountModel {
-        let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        return AccountModel(service: isTesting ? SupabaseAccountService.isolated() : SupabaseAccountService())
+    /// Tests run inside the app, and must not touch the owner's real sign-in or purchases.
+    static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    static func liveService() -> any AccountService {
+        isTesting ? SupabaseAccountService.isolated() : SupabaseAccountService()
     }
 
     var state: AccountState { service.state }
@@ -72,9 +73,8 @@ final class AccountModel {
         } catch AccountError.cancelled, AccountLinkError.cancelled {
             return
         } catch AccountDeletionError.activeSubscription {
-            // Uttr Pro is only sold on the Mac.
-            message = "Uttr Pro is still active, so nothing was deleted. Cancel it in Uttr on your Mac, in "
-                + "Settings, Subscription. Then delete your account."
+            message = "Uttr Pro will still renew, so nothing was deleted. Cancel it first: in the App Store if you "
+                + "bought it on iPhone, or in Uttr on your Mac, in Settings, Subscription. Then delete your account."
         } catch {
             message = error.localizedDescription
         }

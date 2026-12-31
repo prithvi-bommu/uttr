@@ -232,6 +232,29 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
   than reused: it stores a different JSON shape, and decoding it as an
   `EntitlementStatus` would silently downgrade an offline subscriber to `.free`.
 
+### Uttr Pro on iPhone
+
+The iPhone app sells the same `uttr_pro` entitlement as an Apple in-app purchase.
+`UttrMobile/App/ProBilling.swift` is its only file that uses RevenueCat, and
+`ProModel.swift` holds the rules. The keyboard must not link either.
+
+- `RevenueCatBilling.apiKey` is RevenueCat's public `appl_…` key. While it is
+  empty, Uttr Pro does not appear in the app and RevenueCat is never contacted.
+  Never put a `test_…` key there: it closes Release builds.
+- Products are `uttr_pro_annual`, `uttr_pro_monthly` and `uttr_pro_weekly`, in the
+  current offering's `$rc_annual`, `$rc_monthly` and `$rc_weekly` packages. Prices
+  come from the App Store.
+- **Buying never needs an account**: Apple does not allow requiring one for this.
+  Signing in afterwards moves the purchase to the account (`claimPurchases()`).
+  That happens only when it was bought signed out, never from one account to another.
+- The purchase screen must not mention buying on the web or on the Mac. Apple
+  forbids that in most countries.
+- The RevenueCat project must keep the default restore behavior, "Transfer to new
+  App User ID". Restoring while signed out takes the subscription from the account
+  that had it, until someone signs in to that account on that iPhone again.
+- Nothing on iPhone is locked behind Uttr Pro yet. Do not release the app on the
+  App Store with the key set until it is.
+
 ## Shared code
 
 `Shared/` is compiled into the Mac app, the iPhone app and its keyboard. Keep it
