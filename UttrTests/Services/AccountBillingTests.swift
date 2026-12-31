@@ -19,7 +19,7 @@ private final class Harness {
         pricingConfig: PricingConfig(
             webPurchaseLink: "https://pay.rev.cat/sandbox/token/",
             callbackScheme: "rc-test",
-            packageIDsByPlanID: ["annual": "pkg_annual", "monthly": "pkg_monthly"],
+            packageIDsByPlanID: ["annual": "$rc_annual", "monthly": "$rc_monthly"],
             displayPrices: ["annual": "$39", "monthly": "$6"]),
         account: account,
         billingClient: billing,
@@ -43,7 +43,7 @@ private final class Harness {
     }
 }
 
-private let monthlyCheckout = "https://pay.rev.cat/sandbox/token/account-1?package_id=pkg_monthly"
+private let monthlyCheckout = "https://pay.rev.cat/sandbox/token/account-1?package_id=$rc_monthly"
 
 private func checkoutReturn() throws -> URL {
     try #require(URL(string: "uttr://purchase-complete"))

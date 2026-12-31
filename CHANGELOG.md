@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Choosing a plan opens that plan's checkout. Before, the browser asked you to choose the plan again.
+
 ### Added
 
 - Settings → Subscription shows which sign-ins are connected and can connect the other one (Apple or Google) to the same account
