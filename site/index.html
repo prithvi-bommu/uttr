@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uttr: dictation for Mac and iPhone</title>
+<meta name="description" content="Hold a key, talk, let go. Uttr types what you said into whatever Mac app you're using. Free beta for Apple silicon Macs, with iPhone on the way.">
+<meta property="og:title" content="Uttr: talk instead of typing">
+<meta property="og:description" content="Dictation for whatever app you're using. Free beta for Mac, with iPhone on the way.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#d9d0ff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1740">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>
+  // Chosen before the first paint. Add ?device=mac, iphone or other to preview one.
+  // An iPad says it is a Mac, but no Mac has a touchscreen.
+  {
+    const asked = new URLSearchParams(location.search).get('device');
+    const ua = navigator.userAgent;
+    const touch = navigator.maxTouchPoints > 1;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('move');
+    document.documentElement.dataset.device =
+      ['mac', 'iphone', 'other'].includes(asked) ? asked
+      : /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iphone'
+      : /Macintosh/.test(ua) ? 'mac' : 'other';
+  }
+</script>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#121016);--ink:light-dark(#17131f,#f6f4fb);--soft:light-dark(#5f596c,#b9b3c9);
+  --line:light-dark(#dedbe6,#393444);--sky:light-dark(#d9d0ff,#1f1740);--sky-soft:light-dark(#40385a,#cbc3e6);
+  --night:#130e26;--deep:light-dark(#43309a,#3a2a86);
+  --h1a:light-dark(#d3bdf6,#6d4585);--h1b:light-dark(#b9a3f0,#523579);--h2a:light-dark(#ab94f0,#4c3580);--h2b:light-dark(#8f78e2,#3f2d78);
+  --h3a:light-dark(#7f68dc,#3d2c84);--h3b:light-dark(#6650c4,#34267a);--h4a:light-dark(#5a45b8,#46359c);--h4b:var(--deep);
+  --out:cubic-bezier(.16,1,.3,1);--pop:cubic-bezier(.34,1.5,.5,1);
+  --figure:light-dark(#4c38a0,#c9beff);--act:light-dark(#17131f,#fff);--on-act:light-dark(#fff,#17131f);
+  --card:light-dark(#fff,#221f2b);--cap:light-dark(#fff,#3a3548);--key:light-dark(#fff,#5b5666);--key2:light-dark(#bfbfc7,#3b3745);--panel:light-dark(#dcdbe2,#2a2733)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;
+  font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif}
+h1,h2,h3,.round{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:clamp(44px,6.2vw,84px);line-height:1;letter-spacing:-.025em;font-weight:700}
+h2{font-size:clamp(33px,4.2vw,54px);line-height:1.05;letter-spacing:-.02em;font-weight:700}
+h3{font-size:24px;line-height:1.2;letter-spacing:-.012em;font-weight:650}
+p{margin:0;text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em}
+:focus-visible{outline:3px solid var(--act);outline-offset:4px;border-radius:8px}
+.wrap{max-width:1240px;margin:auto}
+.band{padding:clamp(72px,9vw,136px) max(5vw,20px)}
+.logo{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:60}
+
+/* What each visitor sees. Without JavaScript, the Mac version. */
+.iphone,.other{display:none}
+[data-device=iphone] .mac,[data-device=other] .mac{display:none}
+[data-device=iphone] .iphone,[data-device=other] .other{display:revert}
+
+.hero{position:relative;overflow:clip;background:linear-gradient(light-dark(#cbbfff,#150f2e),light-dark(#e3cff6,#2c1d58) 46%,light-dark(#ffd8cb,#7a4270) 78%,var(--deep) 97%);padding:0 max(5vw,20px) max(230px,20vw);isolation:isolate}
+.sun{position:absolute;z-index:-2;width:min(70vw,900px);aspect-ratio:1;border-radius:50%;right:-6vw;top:4%;
+  background:radial-gradient(circle,light-dark(#fff3e2,#ffb39a59) 0,light-dark(#ffe0cfd9,#e0798a33) 32%,transparent 68%)}
+.land{position:absolute;inset:auto 0 -1px;height:max(240px,22vw);z-index:-1}
+.deep{position:absolute;inset:0;will-change:transform}
+.hill{position:absolute;left:0;bottom:0;height:100%;width:max(200%,2400px);overflow:visible}
+.rim{fill:none;stroke:#fff;stroke-opacity:.28;stroke-width:1.5;vector-effect:non-scaling-stroke}
+nav{display:flex;align-items:center;gap:32px;padding:22px 0;font-weight:550;font-size:16px}
+nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}
+nav a:hover{text-decoration:underline}
+nav .home{margin-right:auto;color:var(--figure)}
+nav .logo{width:92px;--grille:var(--sky)}
+.stage{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center;padding-top:clamp(28px,4.5vw,72px)}
+.lead{font-size:clamp(19px,1.6vw,22px);line-height:1.42;color:var(--sky-soft);margin:24px 0 32px;max-width:30em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;min-height:58px;padding:10px 28px;border:0;border-radius:29px;
+  background:var(--act);color:var(--on-act);font:600 18px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:transform .18s}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.98)}
+.btn svg{width:20px;height:20px;flex:none}
+.note{font-size:15px;color:var(--sky-soft);margin-top:16px}
+.soon{font:650 21px/1.3 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;margin-bottom:18px}
+
+/* The Mac demo */
+.macart{position:relative}
+.win{position:relative;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #17131f14,0 34px 60px -22px #1c0f5a80;overflow:hidden}
+.bar{display:flex;gap:8px;padding:15px 16px;align-items:center}
+.bar i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.bar i+i{background:#febc2e}.bar i+i+i{background:#28c840}
+.mail{padding:2px clamp(20px,3vw,36px) 74px;font-size:clamp(16px,1.35vw,19px)}
+.mail dl{margin:0 0 20px;font-size:15px}
+.mail dl div{border-bottom:1px solid var(--line);padding:9px 0;display:flex;gap:10px}
+.mail dt{color:var(--soft)}.mail dd{margin:0}
+.typed{min-height:7.8em}
+.caret{display:inline-block;width:2px;height:1.15em;background:light-dark(#5a45bd,#ae9eff);vertical-align:-.2em;margin-left:1px}
+.new{animation:arrive .7s}
+@keyframes arrive{from{background:light-dark(#cfc4ff,#55439f)}}
+.pill{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:#17131fe8;box-shadow:0 0 0 1px #ffffff1f;border-radius:40px;padding:9px 24px;transition:opacity .25s,transform .25s}
+.pill.off{opacity:0;transform:translateX(-50%) translateY(8px) scale(.94)}
+canvas{display:block}
+.keys{display:flex;justify-content:center;gap:8px;margin:22px auto 0;position:relative;background:none;border:0;padding:6px;font:inherit;color:var(--ink);cursor:pointer;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:16px}
+.keys b{background:var(--cap);border-radius:11px;height:58px;display:flex;align-items:flex-end;padding:0 13px 9px;font-weight:500;font-size:14px;
+  box-shadow:0 5px 0 light-dark(#c3bbe2,#0f0b1f),0 12px 20px -6px #1c0f5a66;transition:transform .09s,box-shadow .09s}
+.keys b:last-child{width:clamp(110px,14vw,180px);justify-content:center}
+.down b{transform:translateY(4px);box-shadow:0 1px 0 light-dark(#c3bbe2,#0f0b1f)}
+.hint{text-align:center;color:var(--ink);font-size:15px;font-weight:550;margin-top:12px}
+
+/* The iPhone demo */
+.phone{width:min(312px,100%);margin:auto;background:#17131f;border-radius:52px;padding:11px;box-shadow:0 0 0 1.5px #6d6780,0 40px 60px -24px #1c0f5a99}
+.screen{background:var(--card);border-radius:42px;overflow:hidden;height:590px;display:flex;flex-direction:column}
+.isle{width:88px;height:25px;border-radius:14px;background:#17131f;margin:11px auto 12px;flex:none}
+.to{text-align:center;font-size:14px;padding-bottom:11px;border-bottom:1px solid var(--line)}
+.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.35}
+.them{background:light-dark(#e9e8ee,#3a3644);border-radius:19px;padding:9px 14px;align-self:flex-start;max-width:80%}
+.field{margin-top:auto;border:1px solid var(--line);border-radius:20px;padding:8px 14px;min-height:39px}
+.kb{background:var(--panel);height:272px;padding:7px 5px 14px;display:flex;flex-direction:column;flex:none}
+.kbar{display:flex;justify-content:space-between;padding:0 5px;height:46px;align-items:center;flex:none}
+.kbar span,.kbar button{width:42px;height:42px;border-radius:50%;border:0;padding:10px;display:block;background:var(--key);color:var(--ink)}
+.kbar button{background:var(--ink);color:var(--card);cursor:pointer;position:relative;touch-action:manipulation}
+.kbar button::after{content:"";position:absolute;inset:-4px}
+.kbar svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.on .kbar button{background:#1f8a3b;color:#fff}
+.on .rows,.phone:not(.on) .hear,.phone:not(.on) .x,.on .mi,.phone:not(.on) .ck{display:none!important}
+.phone:not(.on) .x{display:block!important;visibility:hidden}
+.rows{flex:1;display:grid;gap:9px;padding-top:7px}
+.rows div{display:flex;gap:5px;justify-content:center}
+.rows b{flex:0 1 9.4%;background:var(--key);border-radius:6px;font-weight:400;font-size:18px;display:grid;place-items:center;box-shadow:0 1px 0 #0003}
+.rows .f{background:var(--key2);flex:1;font-size:14px}.rows .sp{flex:4;font-size:14px}
+.hear{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 10px 6px;font-size:15px}
+.hear p{white-space:nowrap;overflow:hidden;width:100%;display:flex;justify-content:flex-end;height:1.6em;mask-image:linear-gradient(90deg,#0000,#000 24%)}
+.hear p span{flex:none}
+.hear small{color:var(--soft);font-size:14px}
+
+/* Where the voice goes */
+.voice{background:var(--night);color:#fff;padding-bottom:calc(clamp(72px,9vw,136px) + 48px)}
+.voice h2{max-width:17em}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,5vw,72px);margin-top:clamp(44px,5vw,72px)}
+.lanes canvas{width:100%;height:clamp(120px,15vw,200px);background:linear-gradient(#251b49,#1b1439);box-shadow:inset 0 1px 0 #ffffff24;border-radius:99px;margin-bottom:30px}
+.lanes p{margin-top:12px;max-width:34em;color:#ece7ff}
+
+.facts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(36px,6vw,96px)}
+.facts h2{position:sticky;top:48px;align-self:start}
+.facts dl{margin:0}
+.facts dl>div{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1fr);gap:8px 32px;padding:26px 0;border-top:1px solid var(--line)}
+.facts dl>div:first-child{border:0;padding-top:6px}
+.facts dt{font:650 22px/1.25 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.01em}
+.facts dd{margin:0;color:var(--soft)}
+.pro{display:inline-block;font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:0;padding:5px 9px;border-radius:12px;background:var(--sky);color:var(--figure);vertical-align:3px;margin-left:6px}
+
+.also{background:var(--sky);position:relative;isolation:isolate}
+.also .wrap{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,6vw,96px);align-items:center}
+.also .lead{margin-bottom:20px}
+
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:22px 0;display:flex;justify-content:space-between;gap:20px;font:650 20px/1.3 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:11px;height:11px;border:solid var(--figure);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);flex:none;margin:4px 6px 0;transition:transform .2s}
+[open] summary::after{transform:translateY(5px) rotate(225deg)}
+details p{padding:0 48px 26px 0;color:var(--soft);max-width:42em}
+
+footer{background:#2b1e66;color:#fff;padding:clamp(72px,9vw,128px) max(5vw,20px) 36px}
+footer .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:44px}
+footer .logo{width:min(100%,560px);--grille:#2b1e66}
+footer .btn{background:#fff;color:#17131f}
+footer .note,footer .end{color:#d9d0ff}
+footer .end{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:clamp(56px,7vw,96px);font-size:15px;align-items:center}
+footer .end a{min-height:44px;display:flex;align-items:center}
+footer .end span{margin-right:auto}
+footer :focus-visible,.voice :focus-visible{outline-color:#fff}
+
+@media(max-width:900px){
+  .facts h2{position:static}
+  .stage,.also .wrap,.facts,.lanes{grid-template-columns:minmax(0,1fr)}
+  nav{gap:22px;padding:12px 0}nav .opt{display:none}
+}
+@media(max-width:560px){
+  .facts dl>div{grid-template-columns:minmax(0,1fr)}
+  .btn{width:100%}
+  .mail{padding-bottom:84px}
+}
+
+/* Motion. Everything is already in place without it; .move is set only when motion is welcome. */
+@keyframes drift{to{transform:translate3d(-50%,0,0)}}
+.move .hill{animation:drift 90s linear infinite;will-change:transform}
+.move .h2{animation-duration:70s;animation-direction:reverse}.move .h3{animation-duration:52s}.move .h4{animation-duration:38s;animation-direction:reverse}
+@keyframes rise{from{transform:translate3d(0,110%,0) rotate(3deg)}}
+@keyframes lift{from{opacity:0;transform:translate3d(0,26px,0)}}
+@keyframes land{from{opacity:0;transform:perspective(1400px) translate3d(0,90px,0) rotateX(16deg) scale(.94)}}
+h1 span{display:inline-block;overflow:clip;overflow-clip-margin:.04em;padding:.04em .04em .16em 0;margin-bottom:-.16em;vertical-align:top}
+h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
+.move h1 i{animation:rise 1.1s var(--out) backwards;animation-delay:calc(var(--i)*85ms)}
+.move .stage>div:first-child>div{animation:lift 1s var(--out) .38s backwards}
+.move #first{animation:land 1.5s var(--out) .22s backwards}
+.move nav{animation:lift .9s var(--out) .1s backwards}
+.tilt{transform-style:preserve-3d;will-change:transform}
+.new{animation:arrive 1.1s var(--out)}
+.pill{transition:opacity .3s,transform .55s var(--pop)}
+.btn{transition:transform .35s var(--out),box-shadow .35s var(--out);box-shadow:0 14px 28px -14px #17131f99}
+.btn:hover{box-shadow:0 20px 34px -14px #17131fb3}
+.btn svg{transition:transform .35s var(--out)}.btn:hover svg{transform:translateY(3px)}
+.motion{position:absolute;right:max(5vw,20px);bottom:18px;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff26;color:#fff;cursor:pointer;display:none;place-items:center;z-index:2}
+.move .motion,.held .motion{display:grid}.motion svg{width:16px;height:16px;fill:currentColor}
+.motion .go{display:none}.held .motion .go{display:block}.held .motion .no{display:none}
+.held *,.held *::before,.held *::after{animation-play-state:paused!important}
+
+.dock{position:fixed;z-index:9;top:14px;right:max(2vw,14px);display:flex;align-items:center;gap:22px;padding:7px 7px 7px 24px;border-radius:32px;background:light-dark(#ffffffd9,#221f2bd9);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:0 0 0 1px #17131f12,0 18px 36px -16px #17131f66;transform:translate(0,-90px);visibility:hidden;transition:transform .6s var(--out),visibility 0s .6s}
+.dock.in{transform:none;visibility:visible;transition:transform .6s var(--out)}
+.dock .logo{width:66px;color:var(--figure);--grille:var(--bg)}
+.dock .btn{min-height:44px;padding:8px 20px;font-size:16px;box-shadow:none}
+
+/* Voice becomes words as you scroll */
+.scene{background:linear-gradient(var(--deep),var(--night) 42%);color:#fff;margin-top:-1px;position:relative}
+.scene .hold{padding:clamp(72px,9vw,120px) max(5vw,20px);display:flex;flex-direction:column;justify-content:center;gap:40px;position:relative;overflow:clip;padding-bottom:340px}
+.caps{display:grid;gap:14px;text-align:center}
+.caps h2{font-size:clamp(27px,3vw,42px)}
+.say{position:relative;font:650 clamp(29px,4.7vw,66px)/1.18 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em;max-width:17em;margin:auto;text-align:center;padding:clamp(24px,3.4vw,52px);text-wrap:balance}
+.say b{font-weight:inherit;position:relative}
+.sheet{position:absolute;inset:0;background:#fff;border-radius:clamp(20px,2.4vw,34px);box-shadow:0 60px 110px -40px #000c;opacity:0}
+.say .caret{opacity:0;position:relative;background:#5a45bd;width:max(2px,.06em);margin-left:.08em}
+.scene canvas{position:absolute;left:0;bottom:0;width:100%;height:320px}
+.move .scene canvas{height:46%}
+.move .scene{height:420vh;height:420svh}
+.move .scene .hold{position:sticky;top:0;height:100vh;height:100svh;padding-block:clamp(84px,12vh,130px) 0;justify-content:flex-start;gap:clamp(20px,5vh,56px)}
+.move .caps>*{grid-area:1/1;opacity:0;will-change:transform,opacity}
+.move .say{margin:0 auto}
+.move .say b{opacity:.16;display:inline-block;will-change:transform,opacity}
+
+/* Illustrated features */
+.sheeted{position:relative;z-index:1;background:var(--bg);border-radius:48px 48px 0 0;margin-top:-48px}
+.sheeted h2{max-width:14em;margin-bottom:clamp(36px,4.5vw,64px)}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(14px,1.5vw,22px)}
+.tile{grid-column:span 2;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:var(--tb);color:var(--ti);transition:transform .6s var(--out)}
+.tile:hover{transform:translateY(-5px)}
+.tile.w4{grid-column:span 4}.tile.w6{grid-column:span 6;flex-direction:row;align-items:center}
+.art{flex:1;min-height:232px;display:grid;place-items:center;padding:30px 30px 0}
+.words{padding:26px 30px 32px}.words p{margin-top:8px;opacity:.86;max-width:32em}
+.w6 .words{flex:0 0 38%}.w6 .art{padding:36px 36px 36px 0}
+.lav{--tb:light-dark(#e6dfff,#2b2152);--ti:var(--ink)}.ink{--tb:#1c1535;--ti:#fff}.cor{--tb:#ffd3c4;--ti:#3a130c}.ind{--tb:#5a45bd;--ti:#fff}.pea{--tb:light-dark(#fff0e4,#3a2430);--ti:var(--ink)}
+.tag{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:#ffffff2e;vertical-align:3px;margin-left:6px;letter-spacing:0}
+.clean{display:grid;gap:18px;width:100%;font-size:clamp(18px,1.9vw,26px);line-height:1.4}
+.clean p:first-child{color:#b9b0dc}.clean s{text-decoration:none;position:relative;color:#ff9583;white-space:nowrap}
+.clean s::after{content:"";position:absolute;inset:54% -.08em auto;height:.11em;border-radius:1em;background:#ff7d6b;transform-origin:0 50%}
+.clean p:last-child{background:#fff;color:#17131f;border-radius:22px;padding:18px 24px;justify-self:start;font-weight:550}
+.press{width:100%;max-width:290px;display:grid;gap:26px;font-weight:600;font-size:16px}
+.press div{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center}
+.press i{height:26px;border-radius:13px;background:#e04a37;transform-origin:0 50%;display:block}
+.press i+i{display:none}.press .tap i{height:4px;margin:0 13px;position:relative}
+.press .tap span:last-child{position:relative;display:block;padding:11px 0}
+.press .tap span:last-child::before,.press .tap span:last-child::after{content:"";position:absolute;top:0;width:26px;height:26px;border-radius:50%;background:#e04a37;left:0}
+.press .tap span:last-child::after{left:auto;right:0}
+.capset{display:grid;gap:12px;justify-items:center;width:100%}.capset div{display:flex;gap:8px}
+.capset b{height:58px;min-width:58px;padding:0 12px 9px;border-radius:13px;background:light-dark(#fff,#4a3f7c);box-shadow:0 5px 0 light-dark(#bdb0ea,#17102f);display:flex;align-items:flex-end;justify-content:center;font-weight:500;font-size:14px}
+.capset .fn{width:78px;justify-content:space-between}.capset svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.6;align-self:flex-end}
+.mbar{align-self:start;justify-self:stretch;margin:-30px -30px 0;height:100%;position:relative;overflow:hidden;background:linear-gradient(#8c78e8,#ffc4b3)}
+.mbar .strip{position:relative;background:#ffffffc7;color:#17131f;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:0 20px;font-size:15px;font-weight:550}
+.mbar .strip span{background:#5a45bd;color:#fff;border-radius:9px;padding:5px 9px;display:flex}.mbar .strip svg{width:22px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.mbar .hill{height:62%;width:max(200%,1300px)}
+.ten{width:100%;text-align:center}.ten strong{font:700 clamp(56px,6vw,84px)/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:center;gap:3px;height:70px;margin-top:16px}.bars i{flex:1;border-radius:3px;background:light-dark(#e04a37,#ff7d6b);height:calc(var(--h)*1%)}
+.write{width:100%;display:grid;gap:14px}
+.write p:first-child{justify-self:end;background:#ffffff2b;border-radius:24px 24px 6px 24px;padding:13px 20px;max-width:25em}
+.write p:last-child{background:#fff;color:#17131f;border-radius:24px 24px 24px 6px;padding:20px 26px;font-size:clamp(17px,1.5vw,20px);line-height:1.5;max-width:30em;box-shadow:0 26px 44px -24px #0009}
+/* Each tile waits for its turn, then plays once. */
+.move .tile{will-change:transform}
+.wait .tile:not(.play){opacity:0;transform:translate3d(0,56px,0) scale(.97)}
+.wait .tile.play{animation:tile 1.1s var(--out) backwards;animation-delay:calc(var(--d,0)*90ms)}
+@keyframes tile{from{opacity:0;transform:translate3d(0,56px,0) scale(.97)}}
+@keyframes grow{from{transform:scaleX(0)}}@keyframes tall{from{transform:scaleY(.08)}}@keyframes appear{from{opacity:0;transform:translate3d(0,14px,0)}}@keyframes key{0%{opacity:0;transform:translate3d(0,-22px,0)}70%{opacity:1}}
+.move .play .clean s::after{animation:grow .5s var(--out) backwards;animation-delay:calc(var(--n)*.22s + .6s)}
+.move .play .clean p:last-child{animation:appear .9s var(--out) 1.7s backwards}
+.move .play .press div:first-child i{animation:grow 1.5s cubic-bezier(.45,0,.2,1) .5s backwards}
+.move .play .press .tap i{animation:grow 1.1s cubic-bezier(.45,0,.2,1) 2s backwards}
+.move .play .press .tap span:last-child::before{animation:appear .4s var(--out) 1.8s backwards}.move .play .press .tap span:last-child::after{animation:appear .4s var(--out) 3s backwards}
+.move .play .capset b{animation:key .7s var(--pop) backwards;animation-delay:calc(var(--n)*110ms + .4s)}
+.move .play .bars i{animation:tall .8s var(--out) backwards;animation-delay:calc(var(--n)*22ms + .3s)}
+.move .play .write p:first-child{animation:appear .8s var(--out) .4s backwards}.move .play .write p:last-child{animation:appear .8s var(--out) 1.1s backwards}
+.move .play .write u{animation:appear .6s var(--out) backwards;animation-delay:calc(var(--n)*55ms + 1.4s)}.write u{text-decoration:none;display:inline-block}
+
+.also{overflow:clip;background:linear-gradient(light-dark(#d5caff,#1f1740),light-dark(#ffdccf,#4a2a55))}
+.also .wrap>div:first-child{position:relative;z-index:1}
+#second{position:relative;isolation:isolate}
+.rings{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}
+.rings i{position:absolute;width:var(--w);aspect-ratio:1;border-radius:50%;translate:-50% -50%;background:light-dark(#ffffff21,#ffffff0d)}
+@keyframes breathe{50%{transform:scale(1.07)}}
+.move .rings i{animation:breathe 7s ease-in-out infinite;animation-delay:calc(var(--n)*-.9s)}
+details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .5s var(--out),content-visibility .5s allow-discrete}details[open]::details-content{height:auto}
+footer{position:relative;isolation:isolate;background:linear-gradient(light-dark(#5a45bd,#3a2a86),#22185a 55%)}
+@media(max-width:900px){.tile,.tile.w4{grid-column:span 6}.tile.w6{flex-direction:column;align-items:stretch}.w6 .words{order:2;flex:none}.w6 .art{padding:30px 24px 0}.sheeted{border-radius:34px 34px 0 0}.dock{display:none!important}.sun{width:130vw;right:-50vw;top:30%}.art{min-height:210px}.move .scene canvas{height:40%}}
+@media(min-width:901px){.tile.w4 .art{min-height:270px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0.1" style="stop-color:var(--h1a)"/><stop offset="0.7" style="stop-color:var(--h1b)"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0.25" style="stop-color:var(--h2a)"/><stop offset="0.8" style="stop-color:var(--h2b)"/></linearGradient><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0.4" style="stop-color:var(--h3a)"/><stop offset="0.9" style="stop-color:var(--h3b)"/></linearGradient><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0.6" style="stop-color:var(--h4a)"/><stop offset="0.95" style="stop-color:var(--h4b)"/></linearGradient></defs>
+  <symbol id="logo" viewBox="96 10 836 490">
+    <path d="M130 230V375C130 435 165 465 215 465S300 435 300 375V230M790 230V465M790 350C795 270 835 224 895 234"/>
+    <g id="mic"><path d="M432 232V390C432 442 454 465 490 465"/><rect x="374" y="16" width="116" height="196" rx="58" fill="currentColor" stroke="none"/>
+      <path d="M405 88h54M405 136h54" style="stroke:var(--grille)" stroke-width="18"/><path d="M364 232h136" stroke-width="48"/></g>
+    <use href="#mic" x="186"/>
+  </symbol>
+  <symbol id="down" viewBox="0 0 20 20"><path d="M10 2v11M5 8.500l5 5 5-5M3 18h14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="hero">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="wrap">
+    <nav aria-label="Main">
+      <a class="home" href="#top" id="top" aria-label="Uttr home"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a>
+      <a class="opt" href="#voice">Where your voice goes</a>
+      <a class="opt" href="#details">Details</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <div class="stage">
+      <div>
+        <h1 aria-label="Talk instead of typing"><span aria-hidden="true"><i style="--i:0">Talk</i></span> <span aria-hidden="true"><i style="--i:1">instead</i></span> <span aria-hidden="true"><i style="--i:2">of</i></span> <span aria-hidden="true"><i style="--i:3">typing</i></span></h1>
+        <div class="mac">
+          <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is, in whatever Mac app you’re using.</p>
+          <a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
+          <p class="note" data-after>Free beta. Needs an Apple silicon Mac with macOS 15 or later.</p>
+        </div>
+        <div class="iphone">
+          <p class="lead">Uttr is a keyboard with a microphone. Tap it, say it, and your words appear in the app you’re using.</p>
+          <div data-store><p class="soon">Coming soon to the App Store</p></div>
+          <button class="btn" type="button" data-share>Send the Mac app to my Mac</button>
+          <p class="note" data-shared role="status">The Mac version is ready now, as a free beta.</p>
+        </div>
+        <div class="other">
+          <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is. It’s made for Mac, with iPhone on the way.</p>
+          <button class="btn" type="button" data-share>Send this page to my Mac</button>
+          <p class="note" data-shared role="status">There’s no Windows or Android version.</p>
+        </div>
+      </div>
+      <div id="first">
+        <div id="macart" class="macart tilt">
+          <div class="win">
+            <div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="mail">
+              <dl><div><dt>To</dt><dd>Maya</dd></div><div><dt>Subject</dt><dd>Re: Draft</dd></div></dl>
+              <div class="typed"><span data-text>Thanks for sending the draft over. The second section reads much better now.</span><span class="caret" aria-hidden="true"></span></div>
+            </div>
+            <div class="pill off" aria-hidden="true"><canvas width="175" height="42"></canvas></div>
+          </div>
+          <button type="button" class="keys" data-key aria-label="Hold to try a demo of dictation"><b>control</b><b>option</b><b>space</b></button>
+          <p class="hint">Hold the keys to try it. It’s a demo, so nothing is recorded.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="land" aria-hidden="true"><div class="deep" data-deep="0.34"><svg class="hill h1" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g1)" d="M0 400L0 57.5L20 51.8L40 47.1L60 43.7L80 41.5L100 40.7L120 41.1L140 42.7L160 45.1L180 48.3L200 52.0L220 56.0L240 60.0L260 63.8L280 67.3L300 70.3L320 72.8L340 74.8L360 76.4L380 77.4L400 78.2L420 78.7L440 79.1L460 79.5L480 80.0L500 80.7L520 81.6L540 82.7L560 83.9L580 85.1L600 86.2L620 87.0L640 87.5L660 87.3L680 86.5L700 84.9L720 82.5L740 79.2L760 75.1L780 70.3L800 65.0L820 59.4L840 53.8L860 48.5L880 43.7L900 39.7L920 36.8L940 35.2L960 35.0L980 36.4L1000 39.3L1020 43.7L1040 49.4L1060 56.1L1080 63.6L1100 71.6L1120 79.6L1140 87.3L1160 94.3L1180 100.3L1200 105.0L1220 108.1L1240 109.6L1260 109.3L1280 107.3L1300 103.8L1320 98.9L1340 92.8L1360 86.0L1380 78.7L1400 71.3L1420 64.1L1440 57.5L1460 51.8L1480 47.1L1500 43.7L1520 41.5L1540 40.7L1560 41.1L1580 42.7L1600 45.1L1620 48.3L1640 52.0L1660 56.0L1680 60.0L1700 63.8L1720 67.3L1740 70.3L1760 72.8L1780 74.8L1800 76.4L1820 77.4L1840 78.2L1860 78.7L1880 79.1L1900 79.5L1920 80.0L1940 80.7L1960 81.6L1980 82.7L2000 83.9L2020 85.1L2040 86.2L2060 87.0L2080 87.5L2100 87.3L2120 86.5L2140 84.9L2160 82.5L2180 79.2L2200 75.1L2220 70.3L2240 65.0L2260 59.4L2280 53.8L2300 48.5L2320 43.7L2340 39.7L2360 36.8L2380 35.2L2400 35.0L2420 36.4L2440 39.3L2460 43.7L2480 49.4L2500 56.1L2520 63.6L2540 71.6L2560 79.6L2580 87.3L2600 94.3L2620 100.3L2640 105.0L2660 108.1L2680 109.6L2700 109.3L2720 107.3L2740 103.8L2760 98.9L2780 92.8L2800 86.0L2820 78.7L2840 71.3L2860 64.1L2880 57.5L2880 400Z"/><path class="rim" d="M0 57.5L20 51.8L40 47.1L60 43.7L80 41.5L100 40.7L120 41.1L140 42.7L160 45.1L180 48.3L200 52.0L220 56.0L240 60.0L260 63.8L280 67.3L300 70.3L320 72.8L340 74.8L360 76.4L380 77.4L400 78.2L420 78.7L440 79.1L460 79.5L480 80.0L500 80.7L520 81.6L540 82.7L560 83.9L580 85.1L600 86.2L620 87.0L640 87.5L660 87.3L680 86.5L700 84.9L720 82.5L740 79.2L760 75.1L780 70.3L800 65.0L820 59.4L840 53.8L860 48.5L880 43.7L900 39.7L920 36.8L940 35.2L960 35.0L980 36.4L1000 39.3L1020 43.7L1040 49.4L1060 56.1L1080 63.6L1100 71.6L1120 79.6L1140 87.3L1160 94.3L1180 100.3L1200 105.0L1220 108.1L1240 109.6L1260 109.3L1280 107.3L1300 103.8L1320 98.9L1340 92.8L1360 86.0L1380 78.7L1400 71.3L1420 64.1L1440 57.5L1460 51.8L1480 47.1L1500 43.7L1520 41.5L1540 40.7L1560 41.1L1580 42.7L1600 45.1L1620 48.3L1640 52.0L1660 56.0L1680 60.0L1700 63.8L1720 67.3L1740 70.3L1760 72.8L1780 74.8L1800 76.4L1820 77.4L1840 78.2L1860 78.7L1880 79.1L1900 79.5L1920 80.0L1940 80.7L1960 81.6L1980 82.7L2000 83.9L2020 85.1L2040 86.2L2060 87.0L2080 87.5L2100 87.3L2120 86.5L2140 84.9L2160 82.5L2180 79.2L2200 75.1L2220 70.3L2240 65.0L2260 59.4L2280 53.8L2300 48.5L2320 43.7L2340 39.7L2360 36.8L2380 35.2L2400 35.0L2420 36.4L2440 39.3L2460 43.7L2480 49.4L2500 56.1L2520 63.6L2540 71.6L2560 79.6L2580 87.3L2600 94.3L2620 100.3L2640 105.0L2660 108.1L2680 109.6L2700 109.3L2720 107.3L2740 103.8L2760 98.9L2780 92.8L2800 86.0L2820 78.7L2840 71.3L2860 64.1L2880 57.5"/></svg></div><div class="deep" data-deep="0.24"><svg class="hill h2" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g2)" d="M0 400L0 104.7L20 103.6L40 104.3L60 107.2L80 112.1L100 118.8L120 126.6L140 134.7L160 142.2L180 148.3L200 152.6L220 154.8L240 155.0L260 153.6L280 151.1L300 148.4L320 145.9L340 144.2L360 143.5L380 143.7L400 144.4L420 145.1L440 145.2L460 144.0L480 141.2L500 136.6L520 130.5L540 123.4L560 115.9L580 108.9L600 103.3L620 99.5L640 98.1L660 99.0L680 102.0L700 106.4L720 111.7L740 116.9L760 121.5L780 125.0L800 127.3L820 128.4L840 128.8L860 129.2L880 129.9L900 131.6L920 134.6L940 138.9L960 144.1L980 149.8L1000 155.1L1020 159.4L1040 161.9L1060 162.2L1080 160.1L1100 155.8L1120 149.7L1140 142.7L1160 135.4L1180 128.8L1200 123.3L1220 119.5L1240 117.4L1260 116.6L1280 116.8L1300 117.4L1320 117.6L1340 117.1L1360 115.6L1380 113.2L1400 110.2L1420 107.1L1440 104.7L1460 103.6L1480 104.3L1500 107.2L1520 112.1L1540 118.8L1560 126.6L1580 134.7L1600 142.2L1620 148.3L1640 152.6L1660 154.8L1680 155.0L1700 153.6L1720 151.1L1740 148.4L1760 145.9L1780 144.2L1800 143.5L1820 143.7L1840 144.4L1860 145.1L1880 145.2L1900 144.0L1920 141.2L1940 136.6L1960 130.5L1980 123.4L2000 115.9L2020 108.9L2040 103.3L2060 99.5L2080 98.1L2100 99.0L2120 102.0L2140 106.4L2160 111.7L2180 116.9L2200 121.5L2220 125.0L2240 127.3L2260 128.4L2280 128.8L2300 129.2L2320 129.9L2340 131.6L2360 134.6L2380 138.9L2400 144.1L2420 149.8L2440 155.1L2460 159.4L2480 161.9L2500 162.2L2520 160.1L2540 155.8L2560 149.7L2580 142.7L2600 135.4L2620 128.8L2640 123.3L2660 119.5L2680 117.4L2700 116.6L2720 116.8L2740 117.4L2760 117.6L2780 117.1L2800 115.6L2820 113.2L2840 110.2L2860 107.1L2880 104.7L2880 400Z"/><path class="rim" d="M0 104.7L20 103.6L40 104.3L60 107.2L80 112.1L100 118.8L120 126.6L140 134.7L160 142.2L180 148.3L200 152.6L220 154.8L240 155.0L260 153.6L280 151.1L300 148.4L320 145.9L340 144.2L360 143.5L380 143.7L400 144.4L420 145.1L440 145.2L460 144.0L480 141.2L500 136.6L520 130.5L540 123.4L560 115.9L580 108.9L600 103.3L620 99.5L640 98.1L660 99.0L680 102.0L700 106.4L720 111.7L740 116.9L760 121.5L780 125.0L800 127.3L820 128.4L840 128.8L860 129.2L880 129.9L900 131.6L920 134.6L940 138.9L960 144.1L980 149.8L1000 155.1L1020 159.4L1040 161.9L1060 162.2L1080 160.1L1100 155.8L1120 149.7L1140 142.7L1160 135.4L1180 128.8L1200 123.3L1220 119.5L1240 117.4L1260 116.6L1280 116.8L1300 117.4L1320 117.6L1340 117.1L1360 115.6L1380 113.2L1400 110.2L1420 107.1L1440 104.7L1460 103.6L1480 104.3L1500 107.2L1520 112.1L1540 118.8L1560 126.6L1580 134.7L1600 142.2L1620 148.3L1640 152.6L1660 154.8L1680 155.0L1700 153.6L1720 151.1L1740 148.4L1760 145.9L1780 144.2L1800 143.5L1820 143.7L1840 144.4L1860 145.1L1880 145.2L1900 144.0L1920 141.2L1940 136.6L1960 130.5L1980 123.4L2000 115.9L2020 108.9L2040 103.3L2060 99.5L2080 98.1L2100 99.0L2120 102.0L2140 106.4L2160 111.7L2180 116.9L2200 121.5L2220 125.0L2240 127.3L2260 128.4L2280 128.8L2300 129.2L2320 129.9L2340 131.6L2360 134.6L2380 138.9L2400 144.1L2420 149.8L2440 155.1L2460 159.4L2480 161.9L2500 162.2L2520 160.1L2540 155.8L2560 149.7L2580 142.7L2600 135.4L2620 128.8L2640 123.3L2660 119.5L2680 117.4L2700 116.6L2720 116.8L2740 117.4L2760 117.6L2780 117.1L2800 115.6L2820 113.2L2840 110.2L2860 107.1L2880 104.7"/></svg></div><div class="deep" data-deep="0.13"><svg class="hill h3" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g3)" d="M0 400L0 173.0L20 170.2L40 169.4L60 170.4L80 173.0L100 177.0L120 181.8L140 187.1L160 192.4L180 197.5L200 202.0L220 205.8L240 208.7L260 210.8L280 212.0L300 212.3L320 211.9L340 210.9L360 209.2L380 206.9L400 204.1L420 200.7L440 197.0L460 192.9L480 188.5L500 184.2L520 180.2L540 176.7L560 174.1L580 172.6L600 172.6L620 174.1L640 177.3L660 182.0L680 188.0L700 195.0L720 202.4L740 209.7L760 216.3L780 221.5L800 224.9L820 226.0L840 224.7L860 220.9L880 214.9L900 207.1L920 198.0L940 188.5L960 179.4L980 171.3L1000 165.1L1020 161.2L1040 160.1L1060 161.8L1080 166.3L1100 173.0L1120 181.6L1140 191.2L1160 200.9L1180 210.1L1200 217.9L1220 223.7L1240 227.1L1260 227.8L1280 226.0L1300 221.7L1320 215.5L1340 208.0L1360 199.8L1380 191.6L1400 184.0L1420 177.7L1440 173.0L1460 170.2L1480 169.4L1500 170.4L1520 173.0L1540 177.0L1560 181.8L1580 187.1L1600 192.4L1620 197.5L1640 202.0L1660 205.8L1680 208.7L1700 210.8L1720 212.0L1740 212.3L1760 211.9L1780 210.9L1800 209.2L1820 206.9L1840 204.1L1860 200.7L1880 197.0L1900 192.9L1920 188.5L1940 184.2L1960 180.2L1980 176.7L2000 174.1L2020 172.6L2040 172.6L2060 174.1L2080 177.3L2100 182.0L2120 188.0L2140 195.0L2160 202.4L2180 209.7L2200 216.3L2220 221.5L2240 224.9L2260 226.0L2280 224.7L2300 220.9L2320 214.9L2340 207.1L2360 198.0L2380 188.5L2400 179.4L2420 171.3L2440 165.1L2460 161.2L2480 160.1L2500 161.8L2520 166.3L2540 173.0L2560 181.6L2580 191.2L2600 200.9L2620 210.1L2640 217.9L2660 223.7L2680 227.1L2700 227.8L2720 226.0L2740 221.7L2760 215.5L2780 208.0L2800 199.8L2820 191.6L2840 184.0L2860 177.7L2880 173.0L2880 400Z"/><path class="rim" d="M0 173.0L20 170.2L40 169.4L60 170.4L80 173.0L100 177.0L120 181.8L140 187.1L160 192.4L180 197.5L200 202.0L220 205.8L240 208.7L260 210.8L280 212.0L300 212.3L320 211.9L340 210.9L360 209.2L380 206.9L400 204.1L420 200.7L440 197.0L460 192.9L480 188.5L500 184.2L520 180.2L540 176.7L560 174.1L580 172.6L600 172.6L620 174.1L640 177.3L660 182.0L680 188.0L700 195.0L720 202.4L740 209.7L760 216.3L780 221.5L800 224.9L820 226.0L840 224.7L860 220.9L880 214.9L900 207.1L920 198.0L940 188.5L960 179.4L980 171.3L1000 165.1L1020 161.2L1040 160.1L1060 161.8L1080 166.3L1100 173.0L1120 181.6L1140 191.2L1160 200.9L1180 210.1L1200 217.9L1220 223.7L1240 227.1L1260 227.8L1280 226.0L1300 221.7L1320 215.5L1340 208.0L1360 199.8L1380 191.6L1400 184.0L1420 177.7L1440 173.0L1460 170.2L1480 169.4L1500 170.4L1520 173.0L1540 177.0L1560 181.8L1580 187.1L1600 192.4L1620 197.5L1640 202.0L1660 205.8L1680 208.7L1700 210.8L1720 212.0L1740 212.3L1760 211.9L1780 210.9L1800 209.2L1820 206.9L1840 204.1L1860 200.7L1880 197.0L1900 192.9L1920 188.5L1940 184.2L1960 180.2L1980 176.7L2000 174.1L2020 172.6L2040 172.6L2060 174.1L2080 177.3L2100 182.0L2120 188.0L2140 195.0L2160 202.4L2180 209.7L2200 216.3L2220 221.5L2240 224.9L2260 226.0L2280 224.7L2300 220.9L2320 214.9L2340 207.1L2360 198.0L2380 188.5L2400 179.4L2420 171.3L2440 165.1L2460 161.2L2480 160.1L2500 161.8L2520 166.3L2540 173.0L2560 181.6L2580 191.2L2600 200.9L2620 210.1L2640 217.9L2660 223.7L2680 227.1L2700 227.8L2720 226.0L2740 221.7L2760 215.5L2780 208.0L2800 199.8L2820 191.6L2840 184.0L2860 177.7L2880 173.0"/></svg></div><div class="deep" data-deep="0"><svg class="hill h4" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g4)" d="M0 400L0 271.4L20 273.6L40 276.1L60 278.9L80 281.9L100 285.2L120 288.6L140 292.0L160 295.3L180 298.3L200 300.9L220 302.9L240 304.0L260 304.1L280 303.2L300 301.1L320 297.8L340 293.4L360 288.0L380 281.8L400 274.9L420 267.7L440 260.5L460 253.6L480 247.3L500 241.9L520 237.8L540 235.0L560 233.9L580 234.4L600 236.7L620 240.5L640 245.8L660 252.3L680 259.8L700 267.8L720 276.1L740 284.3L760 292.0L780 298.9L800 304.7L820 309.1L840 312.1L860 313.5L880 313.3L900 311.6L920 308.6L940 304.3L960 299.2L980 293.4L1000 287.3L1020 281.1L1040 275.0L1060 269.5L1080 264.5L1100 260.3L1120 256.9L1140 254.5L1160 252.9L1180 252.1L1200 252.0L1220 252.6L1240 253.6L1260 255.0L1280 256.6L1300 258.4L1320 260.2L1340 262.0L1360 263.8L1380 265.6L1400 267.4L1420 269.3L1440 271.4L1460 273.6L1480 276.1L1500 278.9L1520 281.9L1540 285.2L1560 288.6L1580 292.0L1600 295.3L1620 298.3L1640 300.9L1660 302.9L1680 304.0L1700 304.1L1720 303.2L1740 301.1L1760 297.8L1780 293.4L1800 288.0L1820 281.8L1840 274.9L1860 267.7L1880 260.5L1900 253.6L1920 247.3L1940 241.9L1960 237.8L1980 235.0L2000 233.9L2020 234.4L2040 236.7L2060 240.5L2080 245.8L2100 252.3L2120 259.8L2140 267.8L2160 276.1L2180 284.3L2200 292.0L2220 298.9L2240 304.7L2260 309.1L2280 312.1L2300 313.5L2320 313.3L2340 311.6L2360 308.6L2380 304.3L2400 299.2L2420 293.4L2440 287.3L2460 281.1L2480 275.0L2500 269.5L2520 264.5L2540 260.3L2560 256.9L2580 254.5L2600 252.9L2620 252.1L2640 252.0L2660 252.6L2680 253.6L2700 255.0L2720 256.6L2740 258.4L2760 260.2L2780 262.0L2800 263.8L2820 265.6L2840 267.4L2860 269.3L2880 271.4L2880 400Z"/><path class="rim" d="M0 271.4L20 273.6L40 276.1L60 278.9L80 281.9L100 285.2L120 288.6L140 292.0L160 295.3L180 298.3L200 300.9L220 302.9L240 304.0L260 304.1L280 303.2L300 301.1L320 297.8L340 293.4L360 288.0L380 281.8L400 274.9L420 267.7L440 260.5L460 253.6L480 247.3L500 241.9L520 237.8L540 235.0L560 233.9L580 234.4L600 236.7L620 240.5L640 245.8L660 252.3L680 259.8L700 267.8L720 276.1L740 284.3L760 292.0L780 298.9L800 304.7L820 309.1L840 312.1L860 313.5L880 313.3L900 311.6L920 308.6L940 304.3L960 299.2L980 293.4L1000 287.3L1020 281.1L1040 275.0L1060 269.5L1080 264.5L1100 260.3L1120 256.9L1140 254.5L1160 252.9L1180 252.1L1200 252.0L1220 252.6L1240 253.6L1260 255.0L1280 256.6L1300 258.4L1320 260.2L1340 262.0L1360 263.8L1380 265.6L1400 267.4L1420 269.3L1440 271.4L1460 273.6L1480 276.1L1500 278.9L1520 281.9L1540 285.2L1560 288.6L1580 292.0L1600 295.3L1620 298.3L1640 300.9L1660 302.9L1680 304.0L1700 304.1L1720 303.2L1740 301.1L1760 297.8L1780 293.4L1800 288.0L1820 281.8L1840 274.9L1860 267.7L1880 260.5L1900 253.6L1920 247.3L1940 241.9L1960 237.8L1980 235.0L2000 233.9L2020 234.4L2040 236.7L2060 240.5L2080 245.8L2100 252.3L2120 259.8L2140 267.8L2160 276.1L2180 284.3L2200 292.0L2220 298.9L2240 304.7L2260 309.1L2280 312.1L2300 313.5L2320 313.3L2340 311.6L2360 308.6L2380 304.3L2400 299.2L2420 293.4L2440 287.3L2460 281.1L2480 275.0L2500 269.5L2520 264.5L2540 260.3L2560 256.9L2580 254.5L2600 252.9L2620 252.1L2640 252.0L2660 252.6L2680 253.6L2700 255.0L2720 256.6L2740 258.4L2760 260.2L2780 262.0L2800 263.8L2820 265.6L2840 267.4L2860 269.3L2880 271.4"/></svg></div></div>
+  <button class="motion" type="button" aria-label="Pause motion" aria-pressed="false"><svg class="no" viewBox="0 0 16 16"><path d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z"/></svg><svg class="go" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
+</header>
+<div class="dock mac"><a href="#top" aria-label="Back to top"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Download for Mac</a></div>
+
+<main>
+<section class="scene" aria-label="How dictation works">
+  <div class="hold">
+    <div class="caps"><h2>You talk</h2><h2>Uttr works out the words</h2><h2>They land where you were typing</h2></div>
+    <p class="say"><span class="sheet"></span><b>I’ll</b> <b>be</b> <b>ten</b> <b>minutes</b> <b>late,</b> <b>so</b> <b>please</b> <b>start</b> <b>without</b> <b>me</b> <b>and</b> <b>I’ll</b> <b>catch</b> <b>up</b> <b>from</b> <b>the</b> <b>notes.</b><span class="caret" aria-hidden="true"></span></p>
+    <canvas data-silk="scene" aria-hidden="true"></canvas>
+  </div>
+</section>
+
+<section class="band voice" id="voice">
+  <div class="wrap">
+    <h2>On your Mac, your voice stays put unless you choose otherwise</h2>
+    <div class="lanes">
+      <div><canvas data-silk="device" role="img" aria-label="Orange, pink and yellow sound waves"></canvas>
+        <h3>On your Mac, by default</h3>
+        <p>Your Mac turns speech into text itself, so your audio never leaves it. This part is free, needs no account, and works offline once the speech model has downloaded.</p></div>
+      <div><canvas data-silk="cloud" role="img" aria-label="Blue, violet and teal sound waves"></canvas>
+        <h3>In the cloud, if you turn it on</h3>
+        <p>Use your own OpenAI, Gemini or Meta key and your audio goes to that provider instead. If it can’t be reached, your Mac takes over. Uttr’s waves turn blue, so you can tell which one is working.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sheeted" id="details">
+  <div class="wrap">
+    <h2>Small enough to forget, until you need it</h2>
+    <div class="tiles">
+      <article class="tile w4 ink"><div class="art"><div class="clean"><p>“so <s style="--n:0">um</s> can you send me the <s style="--n:1">the</s> invoice by <s style="--n:2">uh</s> friday”</p><p>Can you send me the invoice by Friday?</p></div></div>
+        <div class="words"><h3>AI Cleanup <span class="tag">Pro</span></h3><p>Tidies up what you said with OpenAI, Anthropic or Gemini. Only the text is sent, never the audio.</p></div></article>
+      <article class="tile cor"><div class="art"><div class="press" aria-hidden="true"><div><span>Hold</span><span><i></i></span></div><div class="tap"><span>Tap</span><span><i></i></span></div></div></div>
+        <div class="words"><h3>Hold or tap</h3><p>Hold while you talk, or tap to start and tap to stop. Escape cancels.</p></div></article>
+      <article class="tile lav"><div class="art"><div class="capset" aria-hidden="true"><div><b style="--n:0">control</b><b style="--n:1">option</b><b style="--n:2">space</b></div><div><b class="fn" style="--n:4"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M2 10h16M10 2c-5 5-5 11 0 16M10 2c5 5 5 11 0 16"/></svg>fn</b></div></div></div>
+        <div class="words"><h3>Any shortcut you like</h3><p>It starts as Control-Option-Space. Change it, or use the Globe key on its own.</p></div></article>
+      <article class="tile lav"><div class="art"><div class="mbar" aria-hidden="true"><svg class="hill h3" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g4)" d="M0 400L0 116.1L20 111.8L40 110.6L60 112.2L80 116.3L100 122.3L120 129.8L140 137.9L160 146.2L180 153.9L200 160.9L220 166.6L240 171.1L260 174.2L280 176.0L300 176.5L320 175.9L340 174.3L360 171.7L380 168.2L400 163.9L420 158.8L440 153.1L460 146.8L480 140.2L500 133.6L520 127.4L540 122.0L560 117.9L580 115.6L600 115.5L620 117.8L640 122.6L660 129.8L680 139.1L700 149.8L720 161.3L740 172.5L760 182.7L780 190.8L800 196.0L820 197.8L840 195.8L860 190.0L880 180.8L900 168.7L920 154.8L940 140.1L960 125.9L980 113.5L1000 103.9L1020 97.9L1040 96.1L1060 98.8L1080 105.7L1100 116.1L1120 129.3L1140 144.1L1160 159.2L1180 173.4L1200 185.4L1220 194.3L1240 199.5L1260 200.6L1280 197.7L1300 191.1L1320 181.5L1340 169.9L1360 157.2L1380 144.6L1400 133.0L1420 123.3L1440 116.1L1460 111.8L1480 110.6L1500 112.2L1520 116.3L1540 122.3L1560 129.8L1580 137.9L1600 146.2L1620 153.9L1640 160.9L1660 166.6L1680 171.1L1700 174.2L1720 176.0L1740 176.5L1760 175.9L1780 174.3L1800 171.7L1820 168.2L1840 163.9L1860 158.8L1880 153.1L1900 146.8L1920 140.2L1940 133.6L1960 127.4L1980 122.0L2000 117.9L2020 115.6L2040 115.5L2060 117.8L2080 122.6L2100 129.8L2120 139.1L2140 149.8L2160 161.3L2180 172.5L2200 182.7L2220 190.8L2240 196.0L2260 197.8L2280 195.8L2300 190.0L2320 180.8L2340 168.7L2360 154.8L2380 140.1L2400 125.9L2420 113.5L2440 103.9L2460 97.9L2480 96.1L2500 98.8L2520 105.7L2540 116.1L2560 129.3L2580 144.1L2600 159.2L2620 173.4L2640 185.4L2660 194.3L2680 199.5L2700 200.6L2720 197.7L2740 191.1L2760 181.5L2780 169.9L2800 157.2L2820 144.6L2840 133.0L2860 123.3L2880 116.1L2880 400Z"/><path class="rim" d="M0 116.1L20 111.8L40 110.6L60 112.2L80 116.3L100 122.3L120 129.8L140 137.9L160 146.2L180 153.9L200 160.9L220 166.6L240 171.1L260 174.2L280 176.0L300 176.5L320 175.9L340 174.3L360 171.7L380 168.2L400 163.9L420 158.8L440 153.1L460 146.8L480 140.2L500 133.6L520 127.4L540 122.0L560 117.9L580 115.6L600 115.5L620 117.8L640 122.6L660 129.8L680 139.1L700 149.8L720 161.3L740 172.5L760 182.7L780 190.8L800 196.0L820 197.8L840 195.8L860 190.0L880 180.8L900 168.7L920 154.8L940 140.1L960 125.9L980 113.5L1000 103.9L1020 97.9L1040 96.1L1060 98.8L1080 105.7L1100 116.1L1120 129.3L1140 144.1L1160 159.2L1180 173.4L1200 185.4L1220 194.3L1240 199.5L1260 200.6L1280 197.7L1300 191.1L1320 181.5L1340 169.9L1360 157.2L1380 144.6L1400 133.0L1420 123.3L1440 116.1L1460 111.8L1480 110.6L1500 112.2L1520 116.3L1540 122.3L1560 129.8L1580 137.9L1600 146.2L1620 153.9L1640 160.9L1660 166.6L1680 171.1L1700 174.2L1720 176.0L1740 176.5L1760 175.9L1780 174.3L1800 171.7L1820 168.2L1840 163.9L1860 158.8L1880 153.1L1900 146.8L1920 140.2L1940 133.6L1960 127.4L1980 122.0L2000 117.9L2020 115.6L2040 115.5L2060 117.8L2080 122.6L2100 129.8L2120 139.1L2140 149.8L2160 161.3L2180 172.5L2200 182.7L2220 190.8L2240 196.0L2260 197.8L2280 195.8L2300 190.0L2320 180.8L2340 168.7L2360 154.8L2380 140.1L2400 125.9L2420 113.5L2440 103.9L2460 97.9L2480 96.1L2500 98.8L2520 105.7L2540 116.1L2560 129.3L2580 144.1L2600 159.2L2620 173.4L2640 185.4L2660 194.3L2680 199.5L2700 200.6L2720 197.7L2740 191.1L2760 181.5L2780 169.9L2800 157.2L2820 144.6L2840 133.0L2860 123.3L2880 116.1"/></svg><div class="strip"><span><svg viewBox="0 0 22 18"><path d="M2 9h1M6 6v6M10 2v14M14 5v8M18 8v2"/></svg></span>Thu 9:41</div></div></div>
+        <div class="words"><h3>Lives in the menu bar</h3><p>No Dock icon and no window to manage. Text you had copied goes back on the clipboard afterwards.</p></div></article>
+      <article class="tile pea"><div class="art"><div class="ten" aria-hidden="true"><strong>10:00</strong><div class="bars"><i style="--n:0;--h:53"></i><i style="--n:1;--h:83"></i><i style="--n:2;--h:97"></i><i style="--n:3;--h:90"></i><i style="--n:4;--h:64"></i><i style="--n:5;--h:56"></i><i style="--n:6;--h:65"></i><i style="--n:7;--h:60"></i><i style="--n:8;--h:58"></i><i style="--n:9;--h:45"></i><i style="--n:10;--h:78"></i><i style="--n:11;--h:95"></i><i style="--n:12;--h:92"></i><i style="--n:13;--h:70"></i><i style="--n:14;--h:66"></i><i style="--n:15;--h:77"></i><i style="--n:16;--h:71"></i><i style="--n:17;--h:45"></i><i style="--n:18;--h:34"></i><i style="--n:19;--h:69"></i><i style="--n:20;--h:89"></i><i style="--n:21;--h:89"></i><i style="--n:22;--h:71"></i><i style="--n:23;--h:73"></i><i style="--n:24;--h:87"></i><i style="--n:25;--h:82"></i><i style="--n:26;--h:58"></i><i style="--n:27;--h:25"></i><i style="--n:28;--h:57"></i><i style="--n:29;--h:80"></i><i style="--n:30;--h:82"></i><i style="--n:31;--h:68"></i><i style="--n:32;--h:74"></i><i style="--n:33;--h:92"></i><i style="--n:34;--h:91"></i><i style="--n:35;--h:69"></i><i style="--n:36;--h:39"></i><i style="--n:37;--h:52"></i><i style="--n:38;--h:67"></i><i style="--n:39;--h:72"></i><i style="--n:40;--h:60"></i><i style="--n:41;--h:72"></i><i style="--n:42;--h:94"></i><i style="--n:43;--h:96"></i></div></div></div>
+        <div class="words"><h3>Ten minutes at a time</h3><p>Enough for a long email or a page of notes in one go.</p></div></article>
+      <article class="tile w6 ind"><div class="words"><h3>AI Content <span class="tag">Pro</span></h3><p>Say what you need written, and Uttr writes it for you.</p></div>
+        <div class="art"><div class="write"><p>“Tell Priya I can’t make Tuesday, but Wednesday works.”</p><p><u style="--n:0">Hi</u> <u style="--n:1">Priya,</u> <u style="--n:2">I’m</u> <u style="--n:3">sorry,</u> <u style="--n:4">but</u> <u style="--n:5">I</u> <u style="--n:6">can’t</u> <u style="--n:7">make</u> <u style="--n:8">Tuesday.</u> <u style="--n:9">Would</u> <u style="--n:10">Wednesday</u> <u style="--n:11">work</u> <u style="--n:12">for</u> <u style="--n:13">you</u> <u style="--n:14">instead?</u></p></div></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="band also" id="also">
+  <div class="wrap">
+    <div>
+      <div class="mac"><h2>The same idea, as an iPhone keyboard</h2>
+        <p class="lead">Tap the microphone and talk. You see your words as you say them, and the letter keys are there when you want them.</p>
+        <div data-store><p class="soon">Coming soon to the App Store</p></div></div>
+      <div class="other"><h2>The same idea, as an iPhone keyboard</h2>
+        <p class="lead">Tap the microphone and talk. You see your words as you say them, and the letter keys are there when you want them.</p>
+        <div data-store><p class="soon">Coming soon to the App Store</p></div></div>
+      <div class="iphone"><h2>On your Mac, in whatever app you’re using</h2>
+        <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is.</p>
+        <p class="soon">Ready now, as a free beta</p></div>
+      <p class="note mac">For iPhones with iOS 26 or later. It uses your own OpenAI or Meta key, and your audio goes to that provider.</p>
+      <p class="note other">For iPhones with iOS 26 or later. It uses your own OpenAI or Meta key, and your audio goes to that provider.</p>
+      <p class="note iphone">Needs an Apple silicon Mac with macOS 15 or later.</p>
+    </div>
+    <div id="second">
+      <div class="rings" aria-hidden="true"><i style="--w:1150px;--n:0"></i><i style="--w:840px;--n:1"></i><i style="--w:560px;--n:2"></i></div>
+      <div id="phoneart" class="tilt">
+        <div class="phone">
+          <div class="screen">
+            <div class="isle"></div>
+            <div class="to">Sam</div>
+            <div class="chat"><div class="them">We’re here! Where are you?</div><div class="field"><span data-text></span><span class="caret" aria-hidden="true"></span></div></div>
+            <div class="kb">
+              <div class="kbar"><span class="x" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+                <button type="button" data-key aria-label="Try a demo of dictation"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.500" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg><svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19.500 7"/></svg></button></div>
+              <div class="rows" aria-hidden="true"></div>
+              <div class="hear" aria-hidden="true"><p><span data-heard></span></p><canvas width="200" height="48"></canvas><small data-status>Listening</small></div>
+            </div>
+          </div>
+        </div>
+        <p class="hint">Tap the microphone to try it. It’s a demo, so nothing is recorded.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
+  <div class="wrap facts">
+    <h2>Before you download</h2>
+    <div>
+      <details open><summary>What does it cost?</summary><p>Dictation on your Mac is free. Cloud transcription, AI Cleanup and AI Content are part of Uttr Pro, a subscription that isn’t on sale yet. Those features also use your own API key, which the provider charges you for separately.</p></details>
+      <details><summary>Will it run on my Mac?</summary><p>You need a Mac with Apple silicon (M1 or newer) and macOS 15 or later. Intel Macs aren’t supported.</p></details>
+      <details><summary>Why does it ask for three permissions?</summary><p>Microphone lets it hear you. Input Monitoring lets it notice your shortcut. Accessibility lets it paste the text into other apps. Setup takes you through each one, including the newer names in recent versions of macOS.</p></details>
+      <details><summary>Is the iPhone version different?</summary><p>Yes. It needs iOS 26 or later and your own OpenAI or Meta key. Your audio goes to that provider, because the iPhone version doesn’t transcribe on the phone itself.</p></details>
+      <details><summary>Does Uttr collect my dictation?</summary><p>No. Uttr has no analytics and keeps no history of what you say. The <a href="https://github.com/prithvi-bommu/uttr/blob/main/docs/PRIVACY.md">privacy page</a> lists everything that leaves your Mac and when.</p></details>
+      <details><summary>Can I see the code?</summary><p>Yes. It’s open source under the MIT License, <a href="https://github.com/prithvi-bommu/uttr">on GitHub</a>.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="top"><svg class="logo" viewBox="96 10 836 490" role="img" aria-label="Uttr"><use href="#logo" x="96" y="10" width="836" height="490"/></svg>
+    <div class="mac"><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a><p class="note" data-after>Free beta for Apple silicon Macs</p></div>
+    <div class="iphone"><button class="btn" type="button" data-share>Send the Mac app to my Mac</button><p class="note" data-shared role="status">iPhone is coming soon to the App Store.</p></div>
+    <div class="other"><button class="btn" type="button" data-share>Send this page to my Mac</button><p class="note" data-shared role="status">Made for Mac, with iPhone on the way</p></div></div>
+    <div class="end"><span>© 2026 Vide94</span><a data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Mac download</a><a href="terms.html">Terms</a><a href="https://github.com/prithvi-bommu/uttr/blob/main/docs/PRIVACY.md">Privacy</a><a href="https://github.com/prithvi-bommu/uttr">GitHub</a></div>
+  </div>
+</footer>
+
+<script>
+{
+// Paste the App Store link here on launch day. Every "Coming soon" turns into a button.
+const APP_STORE = '';
+
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const root = document.documentElement, moving = root.classList.contains('move'), held = () => root.classList.contains('held');
+
+// An iPhone visitor sees the iPhone demo first and the Mac one further down.
+if (document.documentElement.dataset.device === 'iphone') {
+  $('#first').append($('#phoneart'));
+  $('#second').append($('#macart'));
+}
+
+if (APP_STORE) for (const box of $$('[data-store]')) {
+  const a = document.createElement('a');
+  a.className = 'btn'; a.href = APP_STORE; a.textContent = 'Get it on the App Store';
+  box.replaceChildren(a);
+}
+
+// The update feed next to this page always names the newest download.
+fetch('appcast.xml').then(r => r.ok ? r.text() : '').then(xml => {
+  const url = xml && new DOMParser().parseFromString(xml, 'text/xml').querySelector('enclosure')?.getAttribute('url');
+  if (url?.startsWith('https://github.com/prithvi-bommu/uttr/releases/download/')) for (const a of $$('[data-download]')) a.href = url;
+}).catch(() => {});
+
+for (const a of $$('[data-download]')) a.addEventListener('click', () => {
+  for (const p of $$('[data-after]')) p.textContent = 'Downloading. Open the file, drag Uttr into Applications, then open it to start setup.';
+});
+
+for (const b of $$('[data-share]')) b.addEventListener('click', async () => {
+  const url = location.origin + location.pathname, say = t => { $('[data-shared]', b.parentElement).textContent = t; };
+  try {
+    if (navigator.share) return await navigator.share({ title: 'Uttr for Mac', url });
+    await navigator.clipboard.writeText(url);
+    say('Link copied. Open it on your Mac to download Uttr.');
+  } catch (e) { if (e.name !== 'AbortError') say('Open this page on your Mac: ' + url); }
+});
+
+$('.rows').innerHTML = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].map((r, i) => '<div>' + (i > 1 ? '<b class="f">⇧</b>' : '') +
+  [...r].map(k => `<b>${k}</b>`).join('') + (i > 1 ? '<b class="f">⌫</b>' : '') + '</div>').join('') +
+  '<div><b class="f">123</b><b class="sp">space</b><b class="f">return</b></div>';
+
+// The app's own waves (Shared/Indicator/WaveMorph.swift and SpeakerEmitter.swift).
+const RED = [255, 69, 58], CLOUD = [ [90, 170, 255], [150, 110, 255], [60, 215, 200]], DEVICE = [ [255, 150, 70], [255, 90, 120], [255, 205, 90]];
+const PANEL = [ [10, 98, 208], [106, 63, 214], [10, 122, 116]];
+const smooth = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+const size = (c, w, h) => { const d = Math.min(3, devicePixelRatio || 1); c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d); return g; };
+
+function wave(g, { w, h, from = 0, progress, level, time, palette, line = 2, add = true, stretch = 1 }) {
+  const unit = h / 2 - line, loud = Math.max(.15, level) * unit, span = w - from;
+  g.globalCompositeOperation = add ? 'lighter' : 'source-over';
+  g.lineWidth = line; g.lineCap = g.lineJoin = 'round';
+  [.95, .65, .8].forEach((amp, i) => {
+    const alpha = i ? .7 * progress : .95;
+    if (alpha < .01) return;
+    const height = loud + (amp * unit - loud) * progress, cycles = (3.1 + ([2.8, 3.8, 2.1][i] - 3.1) * progress) * stretch;
+    g.beginPath();
+    for (let x = 0; x <= span; x++) {
+      const u = x / span, spread = u < .25 ? Math.sin(Math.PI / 2 * u / .25) : Math.cos(Math.PI / 2 * (u - .25) / .75);
+      const env = spread * (1 - progress) + Math.sin(Math.PI * u) * progress;
+      g.lineTo(from + x, h / 2 + Math.sin(u * 2 * Math.PI * cycles - time * (5 + i) + [0, 1.7, 3.1][i] * progress) * height * env);
+    }
+    g.strokeStyle = `rgba(${RED.map((c, k) => Math.round(c + (palette[i][k] - c) * progress))},${alpha})`;
+    g.stroke();
+  });
+  g.globalCompositeOperation = 'source-over';
+}
+function face(g, h, k, level, alpha) {
+  const r = 7 * k, x = 8 * k, open = .18 + .32 * level;
+  g.globalAlpha = alpha; g.fillStyle = `rgb(${RED})`;
+  g.beginPath(); g.moveTo(x, h / 2); g.arc(x, h / 2, r, open, 2 * Math.PI - open); g.fill();
+  g.fillStyle = '#000c'; g.beginPath(); g.arc(x + .5 * k, h / 2 - .55 * r, 1.5 * k, 0, 7); g.fill(); g.globalAlpha = 1;
+}
+
+// One dictation: listening, transcribing, then the words arrive.
+function demo(root, { lines, seed, palette, hold, auto }) {
+  const canvas = $('canvas', root), w = canvas.width, h = canvas.height, k = h / 30, g = size(canvas, w, h);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const text = $('[data-text]', root), heard = $('[data-heard]', root), status = $('[data-status]', root), key = $('[data-key]', root);
+  const shell = $('.phone', root), pill = $('.pill', root);
+  let phase = 'idle', since = 0, next = seed ? 1 : 0, timer;
+  const light = () => !pill && getComputedStyle(root).colorScheme && !matchMedia('(prefers-color-scheme: dark)').matches;
+  const show = () => {
+    pill?.classList.toggle('off', phase === 'idle'); shell?.classList.toggle('on', phase !== 'idle');
+    if (hold) key.classList.toggle('down', phase === 'listen');
+    if (status) status.textContent = phase === 'listen' ? 'Listening' : 'Transcribing…';
+  };
+  const frame = now => {
+    if (phase === 'idle') return;
+    const t = (now - since) / 1000, listening = phase === 'listen', level = listening ? .5 + .28 * Math.sin(t * 7) * Math.sin(t * 2.3) + .2 * Math.sin(t * 11) : .5;
+    const progress = listening ? 0 : still.matches ? 1 : smooth(t / .6);
+    g.clearRect(0, 0, w, h);
+    if (progress < .62) face(g, h, k, level, 1 - Math.min(1, progress * 1.6));
+    wave(g, { w, h, from: 8 * k * (1 - progress), progress, level, time: still.matches ? 0 : now / 1000, palette: light() ? PANEL : palette, line: 2 * Math.min(k, 1.5), add: !light() });
+    if (heard && listening) { const words = lines[next % lines.length].split(' '); heard.textContent = words.slice(0, Math.floor(t * 3.6)).join(' '); }
+    if (!listening && t > 1.15) return insert();
+    requestAnimationFrame(frame);
+  };
+  const insert = () => {
+    phase = 'idle'; show();
+    const i = next++ % lines.length;
+    if (i === 0) text.replaceChildren();
+    const s = document.createElement('span'); s.className = 'new'; s.textContent = (i ? ' ' : '') + lines[i]; text.append(s);
+  };
+  const start = () => { if (phase !== 'idle') return; phase = 'listen'; since = performance.now(); if (heard) heard.textContent = ''; show(); requestAnimationFrame(frame); };
+  // A quick press still listens long enough to be seen.
+  const stop = () => { if (phase !== 'listen') return; clearTimeout(timer);
+    timer = setTimeout(() => { if (phase === 'listen') { phase = 'write'; since = performance.now(); show(); } }, Math.max(0, 900 - (performance.now() - since))); };
+  const run = ms => { start(); clearTimeout(timer); timer = setTimeout(stop, ms); };
+
+  if (hold) {
+    key.addEventListener('pointerdown', e => { if (e.button) return; key.setPointerCapture(e.pointerId); clearTimeout(timer); start(); });
+    for (const e of ['pointerup', 'pointercancel', 'blur']) key.addEventListener(e, stop);
+    key.addEventListener('contextmenu', e => e.preventDefault());
+    key.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { clearTimeout(timer); start(); } } });
+    key.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stop(); } });
+    key.addEventListener('click', e => { if (!e.detail && phase === 'idle') run(1600); }); // VoiceOver
+  } else key.addEventListener('click', () => phase === 'listen' ? stop() : run(4200));
+
+  // Plays by itself, over and over, until someone tries it.
+  if (moving) {
+    let visible = false, taken = false;
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: .5 }).observe(key);
+    for (const e of ['pointerdown', 'keydown']) key.addEventListener(e, () => { taken = true; });
+    const again = () => { if (taken) return; if (visible && phase === 'idle' && !held() && !document.hidden) run(auto); setTimeout(again, auto + 4300); };
+    setTimeout(again, 1700);
+  }
+}
+demo($('#macart'), { seed: true, hold: true, auto: 2600, palette: DEVICE, lines: [
+  'Thanks for sending the draft over. The second section reads much better now.',
+  'Could we move our call to Thursday afternoon?', 'I’ll bring the new numbers.'] });
+demo($('#phoneart'), { seed: false, hold: false, auto: 3400, palette: CLOUD, lines: [
+  'Running ten minutes late. Save me a seat by the window?', 'And order me a coffee.'] });
+
+// Silk: the same waves, drawn as a sheet of fine lines.
+const SILK = (g, { w, h, from = 0, mix, amp, time, palette, lines, line = 1.25 }) => {
+  const span = w - from, mid = h / 2, step = Math.max(3, span / 260), unit = h / 2 - 4;
+  g.globalCompositeOperation = 'lighter'; g.lineWidth = line;
+  [.95, .65, .8].forEach((tall, i) => {
+    const shown = i ? .75 * mix : .95;
+    if (shown < .01) return;
+    const cycles = 2.6 + ([1.7, 2.3, 1.3][i] - 2.6) * mix, rgb = RED.map((c, k) => Math.round(c + (palette[i][k] - c) * mix));
+    for (let j = 0; j < lines; j++) {
+      const f = j / lines, size = unit * amp * (1 + (tall - 1) * mix) * (1 - f * .8);
+      g.beginPath();
+      for (let x = 0; x <= span + step; x += step) {
+        const u = Math.min(1, x / span), spread = u < .25 ? Math.sin(Math.PI * 2 * u) : Math.cos(Math.PI / 1.5 * (u - .25));
+        const env = spread * (1 - mix) + Math.sin(Math.PI * u) * mix;
+        g.lineTo(from + x, mid + env * size * (Math.sin(u * 6.283 * cycles - time * (1.5 + i * .35) + f * 1.5 + i * 1.6 * mix) + .28 * Math.sin(u * 6.283 * cycles * 1.9 + time * .9 + f * 2)) / 1.28);
+      }
+      g.strokeStyle = `rgba(${rgb},${shown * (j ? .5 * (1 - f) : 1)})`; g.stroke();
+    }
+  });
+  g.globalCompositeOperation = 'source-over';
+};
+// The icon's microphone, with its head centred on (x, y).
+const MIC = (g, x, y, k, alpha) => {
+  g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(k, k); g.lineCap = 'round'; g.strokeStyle = g.fillStyle = '#fff';
+  g.lineWidth = 60; g.beginPath(); g.moveTo(0, 118); g.lineTo(0, 276); g.bezierCurveTo(0, 328, 22, 351, 58, 351); g.stroke();
+  g.beginPath(); g.roundRect(-58, -98, 116, 196, 58); g.fill();
+  g.lineWidth = 48; g.beginPath(); g.moveTo(-68, 118); g.lineTo(68, 118); g.stroke();
+  g.strokeStyle = '#2b1f5c'; g.lineWidth = 18; g.beginPath(); g.moveTo(-27, -26); g.lineTo(27, -26); g.moveTo(-27, 22); g.lineTo(27, 22); g.stroke(); g.restore();
+};
+
+const clamp = v => Math.min(1, Math.max(0, v)), part = (p, a, b) => smooth((p - a) / (b - a));
+const scene = $('.scene'), say = $('.say'), sheet = $('.sheet'), words = $$('.say b'), caps = $$('.caps h2'), end = $('.say .caret');
+let at = 0; // how far through the scene, eased towards the scroll position
+const views = $$('[data-silk]').map(c => ({ c, kind: c.dataset.silk, on: false, w: 0, h: 0, g: null }));
+
+const pose = () => {
+  words.forEach((b, i) => { const v = clamp((at - .04 - i / words.length * .34) / .05); b.style.opacity = .16 + .84 * v; b.style.transform = `translate3d(0,${(1 - smooth(v)) * 14}px,0)`; });
+  const card = part(at, .68, .82), near = [1 - part(at, .36, .42), part(at, .42, .48) * (1 - part(at, .63, .69)), part(at, .69, .76)];
+  caps.forEach((h, i) => { h.style.opacity = near[i]; h.style.transform = `translate3d(0,${(i ? 1 - near[i] : 0) * 18 - (i < 2 && at > [.36, .63][i] ? (1 - near[i]) * 36 : 0)}px,0)`; });
+  sheet.style.opacity = card; sheet.style.transform = `scale(${.9 + .1 * card})`;
+  say.style.color = `color-mix(in srgb,#17131f ${card * 100}%,#fff)`;
+  end.style.opacity = card;
+};
+const draw = (v, time) => {
+  v.g.clearRect(0, 0, v.w, v.h);
+  if (v.kind !== 'scene') { v.g.save(); v.g.translate(v.w * .06, v.h * .14); SILK(v.g, { w: v.w * .88, h: v.h * .72, mix: 1, amp: 1, time, palette: v.kind === 'cloud' ? CLOUD : DEVICE, lines: 9 }); v.g.restore(); return; }
+  const mix = moving ? part(at, .4, .6) : 1, quiet = moving ? part(at, .66, .84) : 0, k = Math.min(.42, v.w / 2600 + .12), x = Math.max(v.w * .1, 44);
+  const loud = .34 + .3 * (1 + Math.sin(time * 2.1) * Math.sin(time * 3.7)) / 2 + .1 * Math.sin(time * 5);
+  SILK(v.g, { w: v.w, h: v.h * .86, from: x * (1 - mix), mix, amp: (loud + (.92 - loud) * mix) * (1 - .82 * quiet), time, palette: DEVICE, lines: v.w < 700 ? 9 : 14, line: 1.5 });
+  if (mix < 1) MIC(v.g, x, v.h * .43, k, 1 - mix);
+};
+const fit = v => { v.w = v.c.clientWidth; v.h = v.c.clientHeight; const d = Math.min(2, devicePixelRatio || 1); v.c.width = v.w * d; v.c.height = v.h * d; v.g = v.c.getContext('2d'); v.g.scale(d, d); draw(v, 2); };
+const sizes = new ResizeObserver(es => { for (const e of es) fit(views.find(v => v.c === e.target)); });
+for (const v of views) sizes.observe(v.c);
+
+if (moving) {
+  root.classList.add('wait');
+  const shown = new IntersectionObserver(es => { for (const e of es) { const v = views.find(v => v.c === e.target); v.on = e.isIntersecting; } wake(); });
+  for (const v of views) shown.observe(v.c);
+
+  $$('.tile').forEach((el, i) => { el.style.setProperty('--d', innerWidth > 900 ? [0, 1, 0, 1, 2, 0][i] : 0); });
+  const turn = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add('play'); turn.unobserve(e.target); } }, { threshold: .22 });
+  for (const el of $$('.tile')) turn.observe(el);
+
+  // One clock drives everything that follows the scroll or the pointer.
+  const hero = $('.hero'), deep = $$('.deep').map(el => ({ el, k: +el.dataset.deep })), dock = $('.dock'), sun = $('.sun');
+  const front = $('#first').firstElementChild.closest('.tilt') || $('#first .tilt'), phone = $('#second .tilt'), second = $('#second');
+  let y = scrollY, tx = 0, ty = 0, rx = 0, ry = 0, last = 0, clock = 2, raf = 0;
+  const tick = now => {
+    raf = 0;
+    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; clock += held() ? 0 : dt;
+    const vh = innerHeight, ease = 1 - Math.exp(-dt * 11);
+    y += (scrollY - y) * ease; if (Math.abs(scrollY - y) < .1) y = scrollY;
+    tx += (rx - tx) * (1 - Math.exp(-dt * 6)); ty += (ry - ty) * (1 - Math.exp(-dt * 6));
+    let busy = y !== scrollY || Math.abs(rx - tx) + Math.abs(ry - ty) > .002;
+    if (y < hero.offsetHeight) {
+      const gone = Math.max(0, y - Math.max(0, hero.offsetHeight - vh)); // starts once the hills are in full view
+      for (const d of deep) d.el.style.transform = `translate3d(0,${gone * d.k}px,0)`;
+      sun.style.transform = `translate3d(${tx * -14}px,${y * .3 + ty * -14}px,0)`;
+      front.style.transform = `perspective(1400px) rotateY(${tx * 7}deg) rotateX(${ty * -5}deg) translate3d(0,${y * -.05}px,0)`;
+    }
+    const s = second.offsetTop + second.offsetParent.offsetTop, near = clamp((y + vh - s) / (vh + second.offsetHeight));
+    if (near > 0 && near < 1) phone.style.transform = `perspective(1400px) translate3d(0,${(.5 - near) * 90}px,0) rotateY(${(.5 - near) * -26}deg) rotateX(${(.5 - near) * 10}deg)`;
+    if (views[0].on) { at = clamp((y - scene.offsetTop + vh * .1) / (scene.offsetHeight - vh * .95)); pose(); }
+    dock.classList.toggle('in', scrollY > hero.offsetHeight * .8);
+    if (!held()) for (const v of views) if (v.on) { draw(v, clock); busy = true; }
+    if (held() && views[0].on) draw(views[0], clock);
+    if (busy && !document.hidden) wake();
+  };
+  const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  addEventListener('scroll', wake, { passive: true }); addEventListener('resize', wake); document.addEventListener('visibilitychange', wake);
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    hero.addEventListener('pointermove', e => { rx = e.clientX / innerWidth - .5; ry = e.clientY / innerHeight - .5; wake(); }, { passive: true });
+    hero.addEventListener('pointerleave', () => { rx = ry = 0; wake(); });
+  }
+  const b = $('.motion');
+  b.addEventListener('click', () => { const h = root.classList.toggle('held'); b.setAttribute('aria-pressed', h); b.setAttribute('aria-label', h ? 'Play motion' : 'Pause motion'); wake(); });
+  pose(); wake();
+}
+}
+</script>
+</body>
+</html>
