@@ -217,4 +217,5 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
   - Users of build 43 or earlier re-grant permissions once. Later updates, and switching to a local Developer ID build, keep them.
   - The Sparkle EdDSA key is unchanged. It is what lets installed copies accept an update signed with a different certificate, so the certificate and that key must never change in the same release.
   - Publishing depends on Apple's notary service being available.
+  - Every embedded library carries the app's Team ID, so the app no longer has the `disable-library-validation` entitlement the self-signed certificate needed. CI launches the signed app before publishing, because `codesign --verify` does not catch a library validation failure. A hardened-runtime build signed ad hoc (a plain Release `xcodebuild` with no team) will not launch; `release-dmg.sh` and Debug builds do not use the hardened runtime.
 - Validation required: update an installed build 43 through Sparkle, re-grant once, then confirm the next update keeps the permissions.
