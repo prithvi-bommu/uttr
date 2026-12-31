@@ -93,6 +93,17 @@ struct DictationOptionsTests {
         rig.controller.cancel()
     }
 
+    @Test("A failure while holding leaves the microphone usable")
+    func failureWhileHolding() {
+        let rig = Rig()
+        rig.controller.press()
+        rig.mic.onEvent(.failed(.other("test")))
+        rig.controller.dismiss()
+        rig.controller.press()
+        #expect(rig.controller.phase == .starting)
+        rig.controller.cancel()
+    }
+
     @Test("AI Cleanup inserts the tidied text")
     func cleanup() async throws {
         let rig = Rig()

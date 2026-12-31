@@ -160,34 +160,6 @@ final class DictationController {
         notice = nil
     }
 
-    // MARK: - Keyboard coming and going
-
-    func appeared() {
-        isVisible = true
-        if phase == .idle, let left = services.store()?.unfinished() {
-            recording = left
-            phase = .problem(.unfinished)
-        }
-    }
-
-    func disappeared() {
-        isVisible = false
-        pressBegan = nil
-        undoText = nil
-        notice = nil
-        switch phase {
-        case .starting:
-            discard()
-        case .listening:
-            stopRecording()
-            stream?.cancel()
-            stream = nil
-            if meter.isUsable { phase = .problem(.unfinished) } else { discard() }
-        default:
-            break
-        }
-    }
-
     // MARK: - Recording
 
     private func start() {
@@ -308,6 +280,8 @@ final class DictationController {
     /// The microphone or storage gave up. Nothing useful was recorded.
     private func fail(_ problem: DictationProblem) {
         guard phase == .starting || phase == .listening else { return }
+        // A finger still down belongs to the recording that just failed.
+        pressBegan = nil
         discard()
         phase = .problem(problem)
     }
@@ -390,6 +364,36 @@ final class DictationController {
     private func nothingHeard() {
         discard()
         notice = "Didn\u{2019}t catch anything"
+    }
+}
+
+// MARK: - Keyboard coming and going
+
+extension DictationController {
+    func appeared() {
+        isVisible = true
+        if phase == .idle, let left = services.store()?.unfinished() {
+            recording = left
+            phase = .problem(.unfinished)
+        }
+    }
+
+    func disappeared() {
+        isVisible = false
+        pressBegan = nil
+        undoText = nil
+        notice = nil
+        switch phase {
+        case .starting:
+            discard()
+        case .listening:
+            stopRecording()
+            stream?.cancel()
+            stream = nil
+            if meter.isUsable { phase = .problem(.unfinished) } else { discard() }
+        default:
+            break
+        }
     }
 }
 

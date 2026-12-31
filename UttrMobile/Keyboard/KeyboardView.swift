@@ -1,125 +1,79 @@
 import SwiftUI
 
-/// Status line, wave with the microphone button, and the typing keys.
+/// A bar with the microphone above QWERTY keys. While dictating, the keys make
+/// way for the words heard so far and the wave.
 struct KeyboardView: View {
-    static let height: CGFloat = 222
-
     let model: KeyboardModel
+    let onHeight: (CGFloat) -> Void
+
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// Goes back to false by itself when iOS takes the touch away.
+    @GestureState private var isTouching = false
     @State private var isPressed = false
 
     private var dictation: DictationController { model.dictation }
 
+    // Close to the iPhone's own keyboard, upright and sideways.
+    private var isShort: Bool { verticalSizeClass == .compact }
+    private var barHeight: CGFloat { message == nil ? (isShort ? 44 : 50) : 98 }
+    private var keysHeight: CGFloat { isShort ? 152 : 216 }
+
     var body: some View {
-        VStack(spacing: 9) {
-            top.frame(height: 93, alignment: .top)
+        VStack(spacing: 0) {
             Group {
-                HStack(spacing: 6) {
-                    ForEach(model.characters, id: \.self) { character in
-                        KeyButton(label: Self.spokenName[character] ?? character) {
-                            model.type(character)
-                        } content: {
-                            Text(character).font(.title3)
-                        }
-                    }
-                }
-                bottomRow
+                if let message { message } else { bar }
             }
-            .disabled(dictation.isBusy)
-            .opacity(dictation.isBusy ? 0.45 : 1)
+            .frame(height: barHeight)
+            .padding(.horizontal, 8)
+            Group {
+                if dictation.isBusy { listening } else { KeysView(typing: model.typing) }
+            }
+            .frame(height: keysHeight)
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
+        .padding(.vertical, 3)
         .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: barHeight + keysHeight + 6, initial: true) { onHeight($1) }
+        // Watched here because a message can take the button's place mid-press.
+        .onChange(of: isTouching) { if !isTouching { endPress() } }
     }
 
-    @ViewBuilder private var top: some View {
-        if model.showsHelp {
-            MessagePanel(title: model.readiness.title, message: model.readiness.message ?? "") {
-                if case .needsConsent(let provider) = model.readiness {
-                    PanelButton("Not now") { model.showsHelp = false }
-                    PanelButton("Allow", isMain: true) { model.allow(provider) }
-                } else {
-                    PanelButton("Close") { model.showsHelp = false }
-                }
-            }
-        } else if case .problem(let problem) = dictation.phase {
-            MessagePanel(title: problem.title, message: problem.message) {
-                PanelButton(problem.hasRecording ? "Discard" : "Close") { dictation.dismiss() }
-                if problem.hasRecording {
-                    PanelButton("Try again", isMain: true) { model.retry() }
-                }
-            }
-        } else if case .readyToInsert(let text) = dictation.phase {
-            MessagePanel(title: "Your text is ready", message: text) {
-                PanelButton("Discard") { dictation.dismiss() }
-                PanelButton("Insert", isMain: true) { dictation.insertReadyText() }
-            }
-        } else {
-            VStack(spacing: 9) {
-                statusLine
-                dictationRow
-            }
-        }
-    }
+    // MARK: - Bar
 
-    private var statusLine: some View {
-        HStack {
-            if showsHeard {
-                HeardWordsView(heard: dictation.heard)
+    private var bar: some View {
+        HStack(spacing: 10) {
+            if dictation.isBusy {
+                Button("Cancel dictation", systemImage: "xmark") { dictation.cancel() }
+                    .labelStyle(.iconOnly)
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .background(KeyboardColors.key, in: .circle)
             } else {
-                Text(status)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                if dictation.undoText != nil {
+                    PanelButton("Undo") { dictation.undo() }
+                }
+                if let remark {
+                    Text(remark)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
             Spacer(minLength: 0)
-            if dictation.undoText != nil {
-                PanelButton("Undo") { dictation.undo() }
-            }
-        }
-        .frame(height: 36)
-        .padding(.horizontal, 6)
-    }
-
-    private var showsHeard: Bool {
-        dictation.phase == .listening && dictation.pauseProgress == 0
-            && !dictation.heard.isBlank
-    }
-
-    private var status: String {
-        switch dictation.phase {
-        case .starting: "Starting\u{2026}"
-        case .listening:
-            dictation.pauseProgress > 0 ? "Finishing. Keep talking to continue." : "Listening"
-        case .transcribing: dictation.isCleaningUp ? "Cleaning up\u{2026}" : "Transcribing\u{2026}"
-        default: dictation.notice ?? model.readiness.title
-        }
-    }
-
-    /// X, wave, and one round button, each always in the same place.
-    private var dictationRow: some View {
-        HStack(spacing: 12) {
-            Button("Cancel dictation", systemImage: "xmark") { dictation.cancel() }
-                .labelStyle(.iconOnly)
-                .font(.title3.weight(.medium))
-                .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
-                .background(KeyboardColors.key, in: .circle)
-                .opacity(dictation.isBusy ? 1 : 0)
-                .disabled(!dictation.isBusy)
-                .accessibilityHidden(!dictation.isBusy)
-            KeyboardWaveView(
-                phase: dictation.phase, level: dictation.level, transcribingSince: dictation.transcribingSince
-            )
-            .frame(width: 204, height: 48)
-            .contentShape(.rect)
-            .gesture(holdOrTap)
-            .accessibilityHidden(true)
             mainButton
         }
     }
 
+    /// Only what needs saying: the last dictation's remark, or what is missing.
+    private var remark: String? {
+        if let notice = dictation.notice { return notice }
+        if case .ready = model.readiness { return nil }
+        return model.readiness.title
+    }
+
+    /// Stays the same view when the keys give way to the wave, so holding it
+    /// keeps working.
     private var mainButton: some View {
         let isListening = dictation.phase == .listening
         return Image(systemName: isListening ? "checkmark" : "mic.fill")
@@ -145,60 +99,97 @@ struct KeyboardView: View {
             .accessibilityHidden(dictation.phase == .transcribing)
     }
 
-    /// Finger down starts at once; letting go after a hold finishes.
+    /// Finger down starts at once; letting go after a hold finishes. A quick
+    /// tap can arrive as down and up together, so each acts on its own instead
+    /// of waiting for a change in state, which would never be seen.
     private var holdOrTap: some Gesture {
         DragGesture(minimumDistance: 0)
-            .onChanged { _ in if !isPressed { isPressed = true; model.press() } }
-            .onEnded { _ in isPressed = false; dictation.release() }
+            .updating($isTouching) { _, state, _ in state = true }
+            .onChanged { _ in
+                guard !isPressed else { return }
+                isPressed = true
+                model.press()
+            }
+            .onEnded { _ in endPress() }
     }
 
-    private var bottomRow: some View {
-        HStack(spacing: 6) {
-            if model.showsGlobe {
-                KeyButton(label: "Next keyboard", isFunction: true) {
-                    model.nextKeyboard()
-                } content: {
-                    Image(systemName: "globe")
-                }
-                .frame(width: 44)
-            }
-            KeyButton(label: model.showsNumbers ? "Punctuation" : "Numbers", isFunction: true) {
-                model.showsNumbers.toggle()
-            } content: {
-                Text(model.showsNumbers ? ".?!" : "123")
-            }
-            .frame(width: 53)
-            KeyButton(label: "space") {
-                model.type(" ")
-            } content: {
-                Text("space")
-            }
-            KeyButton(label: "delete", isFunction: true, repeats: true) {
-                model.delete()
-            } content: {
-                Image(systemName: "delete.left")
-            }
-            .frame(width: 53)
-            KeyButton(label: "return", isFunction: true) {
-                model.type("\n")
-            } content: {
-                Text("return")
-            }
-            .frame(width: 82)
+    private func endPress() {
+        guard isPressed else { return }
+        isPressed = false
+        dictation.release()
+    }
+
+    // MARK: - Listening
+
+    private var listening: some View {
+        VStack(spacing: 0) {
+            // Room above for old letters, which burst up and to the side.
+            HeardWordsView(heard: dictation.heard)
+                .frame(height: 30)
+                .padding(.top, 12)
+                .accessibilityHidden(dictation.heard.isBlank)
+                .zIndex(1)
+            Spacer(minLength: 0)
+            KeyboardWaveView(
+                phase: dictation.phase, level: dictation.level, transcribingSince: dictation.transcribingSince
+            )
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+            .onTapGesture { if dictation.phase == .listening { model.toggle() } }
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Text(status)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var status: String {
+        switch dictation.phase {
+        case .starting: "Starting\u{2026}"
+        case .transcribing: dictation.isCleaningUp ? "Cleaning up\u{2026}" : "Transcribing\u{2026}"
+        default: dictation.pauseProgress > 0 ? "Finishing. Keep talking to continue." : "Listening"
         }
     }
 
-    private static let spokenName = [
-        ".": "period", ",": "comma", "?": "question mark", "!": "exclamation mark",
-        "'": "apostrophe", "-": "hyphen", "@": "at sign",
-    ]
+    // MARK: - Messages
+
+    /// Takes the bar's place, and the keys below still work.
+    private var message: MessagePanel? {
+        if model.showsHelp {
+            if case .needsConsent(let provider) = model.readiness {
+                return MessagePanel(
+                    title: model.readiness.title, message: model.readiness.message ?? "",
+                    dismiss: ("Not now", { model.showsHelp = false }), action: ("Allow", { model.allow(provider) }))
+            }
+            return MessagePanel(
+                title: model.readiness.title, message: model.readiness.message ?? "",
+                dismiss: ("Close", { model.showsHelp = false }))
+        }
+        switch dictation.phase {
+        case .problem(let problem):
+            return MessagePanel(
+                title: problem.title, message: problem.message,
+                dismiss: (problem.hasRecording ? "Discard" : "Close", { dictation.dismiss() }),
+                action: problem.hasRecording ? ("Try again", { model.retry() }) : nil)
+        case .readyToInsert(let text):
+            return MessagePanel(
+                title: "Your text is ready", message: text,
+                dismiss: ("Discard", { dictation.dismiss() }), action: ("Insert", { dictation.insertReadyText() }))
+        default:
+            return nil
+        }
+    }
 }
 
-/// A title, a few lines and its buttons, in place of the wave.
-private struct MessagePanel<Buttons: View>: View {
+/// A title, a few lines and its buttons.
+private struct MessagePanel: View {
     let title: String
     let message: String
-    @ViewBuilder let buttons: Buttons
+    let dismiss: (String, () -> Void)
+    var action: (String, () -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -211,9 +202,11 @@ private struct MessagePanel<Buttons: View>: View {
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                buttons
+                PanelButton(dismiss.0, action: dismiss.1)
+                if let action { PanelButton(action.0, isMain: true, action: action.1) }
             }
         }
+        .padding(.vertical, 4)
         .padding(.horizontal, 6)
     }
 }
@@ -239,26 +232,5 @@ private struct PanelButton: View {
                 .background(isMain ? KeyboardColors.finish : KeyboardColors.key, in: .capsule)
         }
         .buttonStyle(.plain)
-    }
-}
-
-/// One key. `repeats` keeps firing while held, for delete.
-private struct KeyButton<Content: View>: View {
-    let label: String
-    var isFunction = false
-    var repeats = false
-    let action: () -> Void
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        Button(action: action) {
-            content
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
-                .background(isFunction ? KeyboardColors.function : KeyboardColors.key, in: .rect(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .buttonRepeatBehavior(repeats ? .enabled : .disabled)
-        .accessibilityLabel(label)
     }
 }

@@ -7,6 +7,8 @@ enum KeyboardColors {
     static let key = dynamic(light: UIColor.white, dark: UIColor(white: 1, alpha: 0.3))
     static let function = dynamic(light: UIColor(red: 0.75, green: 0.75, blue: 0.78, alpha: 1),
                                   dark: UIColor(white: 1, alpha: 0.14))
+    /// Solid, because it covers other keys.
+    static let balloon = dynamic(light: UIColor.white, dark: UIColor(white: 0.42, alpha: 1))
     /// The check mark's green. Blue already means transcribing.
     static let finish = Color(red: 31 / 255, green: 138 / 255, blue: 59 / 255)
 

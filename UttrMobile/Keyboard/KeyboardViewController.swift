@@ -13,14 +13,14 @@ final class KeyboardViewController: UIInputViewController {
 
         // The recorder only works while it is in the view hierarchy.
         view.addSubview(mic.webView)
-        let host = UIHostingController(rootView: KeyboardView(model: model))
+        let height = view.heightAnchor.constraint(equalToConstant: 272)
+        height.priority = .init(999)
+        let host = UIHostingController(rootView: KeyboardView(model: model) { height.constant = $0 })
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
         addChild(host)
         view.addSubview(host.view)
         host.didMove(toParent: self)
-        let height = view.heightAnchor.constraint(equalToConstant: KeyboardView.height)
-        height.priority = .init(999)
         NSLayoutConstraint.activate([
             host.view.topAnchor.constraint(equalTo: view.topAnchor),
             host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -32,13 +32,33 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        model.showsGlobe = needsInputModeSwitchKey
+        model.typing.showsGlobe = needsInputModeSwitchKey
+        model.typing.appeared(traits)
         model.refresh()
         model.dictation.appeared()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // iOS holds touches near the screen's edge back, which makes Q, A and P feel late.
+        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        model.typing.fieldChanged(traits)
+    }
+
+    private var traits: FieldTraits {
+        FieldTraits(
+            capitalization: textDocumentProxy.autocapitalizationType ?? .sentences,
+            keyboardType: textDocumentProxy.keyboardType ?? .default,
+            returnKey: textDocumentProxy.returnKeyType ?? .default)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        model.typing.releaseAll()
         model.dictation.disappeared()
     }
 
