@@ -15,8 +15,12 @@ struct KeyboardView: View {
 
     // Close to the iPhone's own keyboard, upright and sideways.
     private var isShort: Bool { verticalSizeClass == .compact }
-    private var barHeight: CGFloat { message == nil ? (isShort ? 44 : 50) : 98 }
-    private var keysHeight: CGFloat { isShort ? 152 : 216 }
+    private var barHeight: CGFloat {
+        if message == nil { isShort ? 44 : 50 } else { isShort ? 58 : 98 }
+    }
+    /// iOS takes a new height only when the keyboard opens or turns, so messages
+    /// must not change it: the keys get shorter instead.
+    private var height: CGFloat { isShort ? 202 : 272 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,11 +32,10 @@ struct KeyboardView: View {
             Group {
                 if dictation.isBusy { listening } else { KeysView(typing: model.typing) }
             }
-            .frame(height: keysHeight)
+            .frame(maxHeight: .infinity)
         }
         .padding(.vertical, 3)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .onChange(of: barHeight + keysHeight + 6, initial: true) { onHeight($1) }
+        .onChange(of: height, initial: true) { onHeight($1) }
         // Watched here because a message can take the button's place mid-press.
         .onChange(of: isTouching) { if !isTouching { endPress() } }
     }
@@ -191,22 +194,31 @@ private struct MessagePanel: View {
     let dismiss: (String, () -> Void)
     var action: (String, () -> Void)?
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
+        // Sideways there is little height but plenty of width.
+        let isWide = verticalSizeClass == .compact
+        let layout = isWide
+            ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+        layout {
+            VStack(alignment: .leading, spacing: isWide ? 1 : 3) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+            }
             Spacer(minLength: 0)
             HStack {
-                Spacer()
+                if !isWide { Spacer() }
                 PanelButton(dismiss.0, action: dismiss.1)
                 if let action { PanelButton(action.0, isMain: true, action: action.1) }
             }
+            .fixedSize(horizontal: isWide, vertical: false)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, isWide ? 1 : 4)
         .padding(.horizontal, 6)
     }
 }
