@@ -3,6 +3,7 @@ name: Release
 # Two publish paths:
 #   1. Every push (merge) to main  -> rebuild the DMG and update the rolling
 #      "latest" prerelease, so the newest build is always downloadable.
+#      iPhone-only pushes are skipped (see paths-ignore).
 #   2. Version tags (v1.2.3)       -> a permanent, versioned release.
 #
 # Downloads are public once the repository is public; on a private repo,
@@ -22,6 +23,13 @@ name: Release
 on:
   push:
     branches: [main, 'release-check/**']
+    # iPhone-only changes are not in the Mac app, so they publish no Mac beta.
+    # A push that also touches any other file (Shared/ included) still does.
+    # GitHub ignores this list for tags.
+    paths-ignore:
+      - 'UttrMobile*/**'
+      - 'docs/ios/**'
+      - 'Spike/ios-*/**'
     tags:
       - 'v*.*.*'
 

@@ -78,4 +78,10 @@ jobs:
             echo "::error::Potential secrets found in tracked files"
             exit 1
           fi
+          # Keys recognizable by their format, wherever they appear.
+          KEYS='(^|[^A-Za-z0-9_])(sk-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|LLM[|][0-9]+[|][A-Za-z0-9_-]+|(sk|rk)_(live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16})|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+          if git grep -lIE -e "$KEYS"; then
+            echo "::error::A provider key or private key is in the files listed above"
+            exit 1
+          fi
           echo "No secrets detected."
