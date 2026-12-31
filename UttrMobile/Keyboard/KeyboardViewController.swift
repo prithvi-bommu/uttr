@@ -36,6 +36,7 @@ final class KeyboardViewController: UIInputViewController {
         model.typing.appeared(traits)
         model.refresh()
         model.dictation.appeared()
+        if hasFullAccess { DictationSettings().keyboardSeenAt = Date() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -88,7 +89,8 @@ final class KeyboardViewController: UIInputViewController {
                 // OpenAI's connection is already opened above when it transcribes.
                 let host = cleanup.provider == .anthropic ? "api.anthropic.com" : "api.openai.com"
                 if let url = URL(string: "https://\(host)/") { warmer.warm(url) }
-            })
+            },
+            didInsert: { settings.dictatedAt = Date() })
         return KeyboardModel(
             dictation: DictationController(mic: mic, services: services, target: target),
             target: target, settings: settings,

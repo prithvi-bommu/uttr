@@ -7,6 +7,10 @@ struct DictationSettings {
     private static let consentKey = "consentedProvider"
     private static let finishOnPauseKey = "finishOnPause"
     private static let cleanupKey = "cleanupProvider"
+    private static let setupStepKey = "setupStep"
+    private static let setupDoneKey = "setupDone"
+    private static let keyboardSeenKey = "keyboardSeenAt"
+    private static let dictatedKey = "dictatedAt"
 
     let defaults: UserDefaults
 
@@ -43,5 +47,29 @@ struct DictationSettings {
     var cleanupProvider: PolishProvider {
         get { defaults.string(forKey: Self.cleanupKey).flatMap(PolishProvider.init) ?? .none }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Self.cleanupKey) }
+    }
+
+    /// Where setup was left, so a trip to Settings does not start it over.
+    var setupStep: String? {
+        get { defaults.string(forKey: Self.setupStepKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.setupStepKey) }
+    }
+
+    var setupDone: Bool {
+        get { defaults.bool(forKey: Self.setupDoneKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.setupDoneKey) }
+    }
+
+    /// When the keyboard last opened with Full Access. The app cannot see the
+    /// switches in Settings, so the keyboard leaves this note. Only the time.
+    var keyboardSeenAt: Date? {
+        get { defaults.object(forKey: Self.keyboardSeenKey) as? Date }
+        nonmutating set { defaults.set(newValue, forKey: Self.keyboardSeenKey) }
+    }
+
+    /// When the keyboard last inserted a dictation. Only the time, not the text.
+    var dictatedAt: Date? {
+        get { defaults.object(forKey: Self.dictatedKey) as? Date }
+        nonmutating set { defaults.set(newValue, forKey: Self.dictatedKey) }
     }
 }

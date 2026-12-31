@@ -22,6 +22,8 @@ struct DictationServices {
     var cleanUp: (String, TextCleanup) async throws -> String = { try await $1.run($0) }
     /// Opens the connection cleanup will need while the user is speaking.
     var warmCleanup: (TextCleanup) -> Void = { _ in }
+    /// A dictation reached the text field.
+    var didInsert: () -> Void = {}
     var startTimeout: Duration = .seconds(3)
     /// Audio still on its way when the user taps finish.
     var tail: Duration = .milliseconds(150)
@@ -357,6 +359,7 @@ final class DictationController {
     private func insert(_ text: String) {
         let spaced = Self.needsSpace(after: target.textBeforeCursor()) ? " " + text : text
         target.insert(spaced)
+        services.didInsert()
         discard()
         undoText = spaced
     }

@@ -38,6 +38,7 @@ final class Rig {
     /// What the provider calls with new words.
     var hear: @Sendable (String) -> Void = { _ in }
     var uploads = 0
+    var insertions = 0
     var upload: @MainActor () async throws -> String = { "uploaded" }
     var text = ""
     var field: UUID? = UUID()
@@ -57,6 +58,7 @@ final class Rig {
             makeStream: { [unowned self] _, onWords in hear = onWords; return stream },
             upload: { [unowned self] _, _ in uploads += 1; return try await upload() },
             cleanUp: { [unowned self] text, _ in try await cleanUp(text) },
+            didInsert: { [unowned self] in insertions += 1 },
             startTimeout: startTimeout, tail: .zero),
         target: DictationTarget(
             insert: { [unowned self] in text += $0 },
