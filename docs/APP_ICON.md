@@ -60,3 +60,15 @@ The last one you ran the script with is the one that ships in the next build.
 The menu bar icon is separate -- it's an SF Symbol chosen at runtime in
 `Uttr/Features/MenuBar/MenuBarLabel.swift` and is not affected by any of the
 above.
+
+## iPhone
+
+The iPhone icon is Uttr's wave, in light, dark and tinted versions. To change
+it, edit `Scripts/render-ios-icon.swift` and run it:
+
+```bash
+swift Scripts/render-ios-icon.swift
+```
+
+It draws its own shapes. Apple forbids SF Symbols, and anything confusingly
+like them, in app icons.
