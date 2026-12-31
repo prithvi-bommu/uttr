@@ -123,9 +123,10 @@ struct KeyboardView: View {
 
     private var listening: some View {
         VStack(spacing: 0) {
-            // Old words fall about 40 points below the line, in front of the wave.
+            // Room above for old letters, which burst up and to the side.
             HeardWordsView(heard: dictation.heard)
-                .frame(height: 32)
+                .frame(height: 30)
+                .padding(.top, 12)
                 .accessibilityHidden(dictation.heard.isBlank)
                 .zIndex(1)
             Spacer(minLength: 0)
