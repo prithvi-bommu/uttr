@@ -219,3 +219,23 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
   - Publishing depends on Apple's notary service being available.
   - Every embedded library carries the app's Team ID, so the app no longer has the `disable-library-validation` entitlement the self-signed certificate needed. CI launches the signed app before publishing, because `codesign --verify` does not catch a library validation failure. A hardened-runtime build signed ad hoc (a plain Release `xcodebuild` with no team) will not launch; `release-dmg.sh` and Debug builds do not use the hardened runtime.
 - Validation required: update an installed build 43 through Sparkle, re-grant once, then confirm the next update keeps the permissions.
+
+---
+
+## ADR-014: Uttr Pro belongs to an account (Supabase, browser sign-in)
+
+- Date: 2026-12-31
+- Status: Accepted (issue #61). Not to be released until Apple and Google sign-in are enabled in Supabase and tested.
+- Context: RevenueCat knew a customer only by a random ID on one Mac, so Pro could not follow a person to a second Mac, and we could not tell who had paid. Apple does not support native Sign in with Apple in Developer ID apps.
+- Decision:
+  - Customers sign in with Apple or Google through `ASWebAuthenticationSession`, using Supabase Auth with PKCE and the redirect `uttr://auth-callback`. The session is kept in the Keychain.
+  - The Supabase user ID (a random UUID, lowercased) is the RevenueCat App User ID. Never the email, or Apple's or Google's ID. Billing sees only that ID.
+  - Sign-in is needed only to buy or restore. Signing out, or a session the server rejects, returns the Mac to Free. Being offline does neither.
+  - RevenueCat stays the only record of subscriptions. Checkout opens the account's Web Purchase Link.
+  - Existing anonymous sandbox purchases are not migrated; no real payments exist.
+  - Sign-out is local to the Mac, so the customer's other Macs stay signed in.
+- One person, one account: Supabase Auth links identities that share a verified email address into one user, so Apple and Google with the same address reach the same account ([identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)). Apple's Hide My Email gives a relay address, which does not match, so that is a second account. This is from Supabase's documentation and has not been checked against our project. "Connect another sign-in" is a later change.
+- Consequences:
+  - Supabase becomes a dependency for buying and restoring, not for dictation or for an already saved subscription. Free Supabase projects pause after a week idle; move to a paid plan before launch.
+  - Apple's sign-in secret in Supabase expires every 6 months and must be renewed.
+- Open: RevenueCat's transfer behavior has not been set deliberately yet (dashboard setting).

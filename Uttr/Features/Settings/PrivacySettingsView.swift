@@ -36,20 +36,19 @@ struct PrivacySettingsView: View {
             Section("No Tracking") {
                 Text(
                     "Uttr does not collect analytics, telemetry, usage statistics, "
-                    + "crash reports, or any personal information. "
-                    + "There are no accounts or cloud sync features."
+                    + "or crash reports, and has no cloud sync."
                 )
             }
 
-            Section("Subscriptions") {
+            Section("Account and Subscription") {
                 Text(
-                    "Uttr Pro subscriptions are managed through RevenueCat, which "
-                    + "communicates with the App Store on your behalf. RevenueCat "
-                    + "receives only the transaction data Apple provides (product ID, "
-                    + "purchase date, expiry). No audio, transcripts, clipboard "
-                    + "contents, or personal information are shared with RevenueCat. "
-                    + "Your subscription status is cached locally so premium features "
-                    + "work offline."
+                    "Dictation needs no account. If you sign in with Apple or Google "
+                    + "to buy or restore Uttr Pro, Supabase stores your account ID, email "
+                    + "address and sign-in method, plus any name or picture they send with "
+                    + "them. RevenueCat stores your subscription under the account ID, and "
+                    + "Stripe takes your payment details at checkout. No audio, transcripts "
+                    + "or clipboard contents go to any of them. Your subscription status is "
+                    + "saved on this Mac so Uttr Pro works offline."
                 )
             }
         }

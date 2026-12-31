@@ -94,10 +94,11 @@ enum RedemptionOutcome: Equatable, Sendable {
     case redeemedWithoutAccess
     /// The provider rejected the redemption.
     case failed
-    /// The browser returned to Uttr after checkout, but without a redemption
-    /// link (e.g. Redemption Links are off for this purchase link). The
-    /// customer still has the emailed link.
-    case returnedWithoutRedemptionLink
+    /// The browser returned to Uttr after checkout, and the account does not
+    /// show the subscription yet.
+    case subscriptionPending
+    /// The browser returned to Uttr after checkout, but nobody is signed in.
+    case returnedWhileSignedOut
 }
 
 /// The link RevenueCat's checkout success page redirects to:
@@ -138,13 +139,20 @@ enum PurchaseReturnLink {
     }
 }
 
-enum PaymentError: LocalizedError, Sendable {
+enum RestoreResult: Equatable, Sendable {
+    case restored
+    case nothingFound(UttrAccount)
+}
+
+enum PaymentError: LocalizedError, Equatable, Sendable {
+    case signInRequired
     case productNotFound
     case purchaseFailed(String)
     case networkError
 
     var errorDescription: String? {
         switch self {
+        case .signInRequired: "Sign in first."
         case .productNotFound: "The requested product could not be found."
         case .purchaseFailed(let reason): "Purchase failed: \(reason)"
         case .networkError: "A network error occurred. Please try again."

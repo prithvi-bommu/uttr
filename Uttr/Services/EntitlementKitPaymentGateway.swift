@@ -15,14 +15,28 @@ import RevenueCat
 @MainActor @Observable
 final class EntitlementKitPaymentGateway: PaymentGateway {
     private(set) var subscriptionStatus: SubscriptionStatus = .free
+    let account: any AccountService
 
     private let config: PricingConfig
     private let mapper: SubscriptionStatusMapper
     private let billing: WebBillingConfiguration?
-    private let gateway: RevenueCatEntitlementGateway
+    private let gateway: any BillingClient
+    private let defaults: UserDefaults
+    private let openURL: (URL) -> Void
+    private let pause: (Duration) async -> Void
     private let logger = Logger(subsystem: "com.uttr.app", category: "payment")
 
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
+
+    @ObservationIgnored private var startup: Task<Void, Never>?
+    @ObservationIgnored private var switching: (accountID: String, task: Task<Bool, Never>)?
+
+    /// The account billing was last switched to, so that signing out, even
+    /// between launches, is told apart from never having signed in.
+    private static let billingAccountKey = "com.uttr.billingAccountID"
+
+    /// How long to wait for a new purchase to appear after checkout.
+    private static let confirmationDelays: [Duration] = [0, 1, 2, 3, 5, 8].map { .seconds($0) }
 
     private static let installationIDKey = "com.uttr.installationID"
 
@@ -38,7 +52,32 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         config.customerPortalURL
     }
 
-    init(pricingConfig: PricingConfig) {
+    convenience init(pricingConfig: PricingConfig, account: any AccountService) {
+        self.init(
+            pricingConfig: pricingConfig,
+            account: account,
+            billingClient: RevenueCatEntitlementGateway(
+                apiKey: pricingConfig.revenueCatAPIKey,
+                entitlementID: pricingConfig.entitlementID,
+                // Uttr sells no lifetime plan, so no product ID maps to it here. The
+                // adapter still treats an active entitlement with no expiration date
+                // as lifetime (e.g. a dashboard-granted comp), and SubscriptionStatus
+                // keeps that case for exactly that fallback.
+                lifetimePlanIDs: [],
+                identity: UserDefaultsInstallationIdentity(key: Self.installationIDKey),
+                statusStore: UserDefaultsEntitlementStatusStore(key: Self.cachedStatusKey)
+            )
+        )
+    }
+
+    init(
+        pricingConfig: PricingConfig,
+        account: any AccountService,
+        billingClient: any BillingClient,
+        defaults: UserDefaults = .standard,
+        openURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        pause: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    ) {
         self.config = pricingConfig
         self.mapper = SubscriptionStatusMapper(config: pricingConfig)
         self.billing = pricingConfig.webPurchaseURL.map { url in
@@ -48,26 +87,23 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
                 callbackScheme: pricingConfig.callbackScheme
             )
         }
-        self.gateway = RevenueCatEntitlementGateway(
-            apiKey: pricingConfig.revenueCatAPIKey,
-            entitlementID: pricingConfig.entitlementID,
-            // Uttr sells no lifetime plan, so no product ID maps to it here. The
-            // adapter still treats an active entitlement with no expiration date
-            // as lifetime (e.g. a dashboard-granted comp), and SubscriptionStatus
-            // keeps that case for exactly that fallback.
-            lifetimePlanIDs: [],
-            identity: UserDefaultsInstallationIdentity(key: Self.installationIDKey),
-            statusStore: UserDefaultsEntitlementStatusStore(key: Self.cachedStatusKey)
-        )
+        self.account = account
+        self.gateway = billingClient
+        self.defaults = defaults
+        self.openURL = openURL
+        self.pause = pause
 
         // The gateway restores its cached status during init, so seed from it
         // to avoid a frame of `.free` on launch.
         subscriptionStatus = mapper.subscriptionStatus(from: gateway.status)
         observeGateway()
+        account.onAccountChange = { [weak self] in
+            Task { await self?.syncAccount() }
+        }
     }
 
     private func observeGateway() {
-        gateway.$status
+        gateway.statusUpdates
             .sink { [weak self] status in
                 guard let self else { return }
                 self.subscriptionStatus = self.mapper.subscriptionStatus(from: status)
@@ -88,22 +124,86 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
             logger.warning("No web purchase link configured — checkout is unavailable")
         }
 
-        await gateway.configure()
+        let startup = Task {
+            // Local only, so an offline launch is not held up.
+            await account.restore()
+            await gateway.configure()
+            await syncAccount()
+        }
+        self.startup = startup
+        await startup.value
+    }
+
+    // MARK: - Account
+
+    /// Makes billing follow the account.
+    func syncAccount() async {
+        let previous = defaults.string(forKey: Self.billingAccountKey)
+        switch account.state {
+        case .signedIn(let signedIn):
+            if let previous, previous != signedIn.id {
+                // Never show one account's subscription under another.
+                await logOutBilling(of: previous)
+                guard account.state.account?.id == signedIn.id else { return }
+            }
+            defaults.set(signedIn.id, forKey: Self.billingAccountKey)
+            guard gateway.appUserID != signedIn.id else { return }
+            if await !switchBilling(to: signedIn.id) {
+                logger.warning("Could not switch billing to the account")
+            }
+        case .signedOut:
+            guard let previous else { return }
+            await logOutBilling(of: previous)
+        case .restoring, .signingIn:
+            break
+        }
+    }
+
+    /// Callers that arrive while a switch to the same account is running wait
+    /// for it. A second request would supersede the first, and whoever was
+    /// waiting on that one would see it fail.
+    private func switchBilling(to accountID: String) async -> Bool {
+        if let switching, switching.accountID == accountID {
+            return await switching.task.value
+        }
+        let task = Task { await gateway.adopt(appUserID: accountID) }
+        switching = (accountID, task)
+        let switched = await task.value
+        if switching?.task == task { switching = nil }
+        return switched
+    }
+
+    private func logOutBilling(of accountID: String) async {
+        // A switch in progress is about to be superseded.
+        switching = nil
+        await gateway.logOut()
+        if defaults.string(forKey: Self.billingAccountKey) == accountID {
+            defaults.removeObject(forKey: Self.billingAccountKey)
+        }
     }
 
     // MARK: - Checkout
 
-    /// Opens the anonymous Web Purchase Link in the default browser. Opening
-    /// checkout is not a purchase: the result is always `.pending` and access
-    /// is granted only when redemption or `customerInfoStream` confirms it.
+    /// Opens the account's Web Purchase Link in the default browser. Opening
+    /// checkout is not a purchase: access is granted only when the provider
+    /// confirms it. Returns `.success` without opening anything when the account
+    /// turns out to be subscribed already.
     func purchase(_ product: SubscriptionProduct) async throws -> PurchaseResult {
+        guard let signedIn = account.state.account else { throw PaymentError.signInRequired }
         guard let billing else {
             throw PaymentError.purchaseFailed("Checkout is not configured in this build.")
         }
 
-        switch WebPurchaseLinkBuilder.buildURL(configuration: billing, planID: product.plan.rawValue) {
+        await syncAccount()
+        if gateway.appUserID == signedIn.id, gateway.status.hasAccess {
+            return .success
+        }
+
+        let link = WebPurchaseLinkBuilder.buildURL(
+            configuration: billing, planID: product.plan.rawValue, appUserID: signedIn.id)
+        switch link {
         case .success(let url):
-            NSWorkspace.shared.open(url)
+            openURL(url)
             return .pending
         case .failure(let error):
             logger.error("Could not build checkout link: \(String(describing: error), privacy: .public)")
@@ -111,14 +211,28 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         }
     }
 
-    /// Web Billing has no StoreKit receipt to restore from. Recovery runs
-    /// through the redemption link RevenueCat emails to the billing address,
-    /// so this opens the customer portal rather than querying a receipt.
-    func restorePurchases() async throws {
-        guard let url = config.customerPortalURL else {
-            throw PaymentError.purchaseFailed("The subscription portal is not configured in this build.")
+    func restorePurchases() async throws -> RestoreResult {
+        guard let signedIn = account.state.account else { throw PaymentError.signInRequired }
+        await syncAccount()
+        guard gateway.appUserID == signedIn.id else { throw PaymentError.networkError }
+        let refreshed = await gateway.refresh()
+        // A saved, unexpired subscription counts even when offline.
+        if gateway.status.hasAccess { return .restored }
+        guard refreshed else { throw PaymentError.networkError }
+        return .nothingFound(signedIn)
+    }
+
+    /// Looks for a purchase just made, which the provider may show late.
+    private func confirmSubscription() async -> Bool {
+        for delay in Self.confirmationDelays {
+            await pause(delay)
+            guard let signedIn = account.state.account else { return false }
+            await syncAccount()
+            guard gateway.appUserID == signedIn.id else { continue }
+            await gateway.refresh()
+            if gateway.status.hasAccess { return true }
         }
-        NSWorkspace.shared.open(url)
+        return false
     }
 
     func availableProducts() async -> [SubscriptionProduct] {
@@ -157,15 +271,24 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     /// `billing` silently dropped every real redemption link in any build with
     /// the URL scheme registered but `webPurchaseLink` still empty.
     func handleCallbackURL(_ url: URL) async -> RedemptionOutcome {
-        // Checkout's success page sends the browser back here with the
-        // redemption link attached, so the customer never needs the email.
+        // A URL can be what launched the app.
+        await startup?.value
+
+        // Checkout's success page sends the browser back here, possibly with a
+        // redemption link attached.
         switch PurchaseReturnLink.parse(url, callbackScheme: config.callbackScheme) {
         case .redemption(let redemptionURL):
             logger.info("Returned from checkout with a redemption link")
-            return await redeem(redemptionURL)
+            let outcome = await redeem(redemptionURL)
+            // An account's purchase needs no redemption, so look for it anyway.
+            if outcome == .failed || outcome == .redeemedWithoutAccess, await confirmSubscription() {
+                return .granted
+            }
+            return outcome
         case .missingRedemptionLink:
-            logger.warning("Returned from checkout without a redemption link")
-            return .returnedWithoutRedemptionLink
+            logger.info("Returned from checkout")
+            if await confirmSubscription() { return .granted }
+            return account.state.account == nil ? .returnedWhileSignedOut : .subscriptionPending
         case .notPurchaseReturn:
             break
         }
