@@ -3,7 +3,7 @@
 // Needs `initdb`, `pg_ctl` and `psql` (`brew install postgresql`).
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,21 +15,36 @@ create role authenticated nologin;
 create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key);
+-- The columns of Supabase Auth's table that matter here, named as it names them.
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(),
+  provider_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  identity_data jsonb not null default '{}',
+  provider text not null,
+  unique (provider_id, provider)
+);
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
-const MIGRATIONS = new URL("../migrations/20261231000000_prepaid_minutes.sql", import.meta.url);
+const DIRECTORY = new URL("../migrations/", import.meta.url);
+/** In the order they are run. */
+export const MIGRATIONS = readdirSync(DIRECTORY).filter((name) => name.endsWith(".sql")).sort();
+export const migration = (name: string) => readFileSync(new URL(name, DIRECTORY), "utf8");
 
-export function startPostgres() {
+/** With `migrations` fewer than all, the test applies the rest itself. */
+export function startPostgres({ migrations = MIGRATIONS.length } = {}) {
   // Unix socket paths are short, so avoid deep temporary directories.
   const directory = mkdtempSync(join(tmpdir().length < 60 ? tmpdir() : "/tmp", "pg-"));
   const data = join(directory, "data");
   let running = false;
 
+  const interrupted = () => process.exit(1);
   function stop() {
+    process.off("exit", stop).off("SIGINT", interrupted).off("SIGTERM", interrupted);
     if (running) {
       running = false;
       execFileSync("pg_ctl", ["-D", data, "-m", "immediate", "-w", "stop"], { stdio: "ignore" });
@@ -58,7 +73,7 @@ export function startPostgres() {
   }
   // Also covers an interrupted run.
   process.once("exit", stop);
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => process.exit(1));
+  process.once("SIGINT", interrupted).once("SIGTERM", interrupted);
 
   const args = ["-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1"];
 
@@ -85,6 +100,6 @@ export function startPostgres() {
   }
 
   sql(SUPABASE_STUB);
-  sql(readFileSync(MIGRATIONS, "utf8"));
+  for (const name of MIGRATIONS.slice(0, migrations)) sql(migration(name));
   return { sql, connection, stop };
 }

@@ -117,7 +117,9 @@ jobs:
       - name: Database tests
         run: |
           export PATH="$(pg_config --bindir):$PATH"
-          node --experimental-strip-types --test supabase/tests/minutes-db.test.ts
+          node --experimental-strip-types --test \
+            supabase/tests/minutes-db.test.ts \
+            supabase/tests/minutes-trial.test.ts
 
       - name: Type-check the minutes function
         run: deno check supabase/functions/minutes/index.ts

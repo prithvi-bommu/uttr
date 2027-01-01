@@ -4,14 +4,16 @@ A fourth option beside the three subscriptions (issue #108): buy minutes and
 dictate through Uttr's own provider account, with no API key. This document
 covers the server (#109). The apps call it; they never see the provider key.
 
-- Database: `supabase/migrations/20261231000000_prepaid_minutes.sql`
+- Database: `supabase/migrations/20261231000000_prepaid_minutes.sql`, then
+  `20270101000000_trial_protections.sql`
 - Function: `supabase/functions/minutes/`
 
 ## What it does
 
 - Keeps a balance in seconds for each account (the lowercased Supabase user ID,
   which is also the RevenueCat App User ID).
-- A free trial: 15 minutes, ending 24 hours after it starts, once per account.
+- A free trial: 15 minutes, ending 24 hours after it starts, once per account
+  and once per sign-in identity (see [Trial protections](#trial-protections)).
   Trial time is spent first. Bought minutes never expire.
 - Credits a pack when RevenueCat reports a purchase, once per store transaction,
   and takes it back on a refund. A refund can leave the balance below zero; the
@@ -28,9 +30,67 @@ covers the server (#109). The apps call it; they never see the provider key.
 - Never stores or logs audio or text. It records the account, length, provider,
   model and estimated cost of each request.
 
-Deleting an account removes all of its rows. The per-day spending totals hold no
-account ID and stay. A person who deletes their account and signs up again gets a
-new trial; the spending limits bound what that can cost.
+Deleting an account removes all of its rows. What stays is under
+[What is kept after deletion](#what-is-kept-after-deletion).
+
+## Trial protections
+
+**One trial for each sign-in.** When a trial starts, a fingerprint of each of the
+account's identities (`provider` and `provider_id` from `auth.identities`) is
+saved. An account with any identity already fingerprinted is not offered a trial
+(`trial_offer` is `null`, and starting answers `trial_used`), so deleting an
+account and signing up again with the same Apple or Google account gets none. An
+account with no identity gets no trial. A sign-in connected after the trial is
+not recorded: it could give one more trial, as any separate sign-in could.
+
+Email sign-up is not protected: a new email account gets a new identity each
+time. Uttr offers only Apple and Google, so keep the Email provider off in
+Supabase → Authentication → Providers.
+
+**A limit on new trials.** At most `new_trials_per_day` start per UTC day, for
+everyone together. After that `trial_offer` is `null` and starting answers
+`service_limit` until the next day. Trials already started keep working.
+
+**Separate spending.** The cost of trial minutes is totalled apart
+(`trial_cost_usd`) and never counts against the daily and monthly cost limits, so
+trials cannot pause paid dictation, and paid dictation cannot stop a trial. A
+request using both is split by its share of each, and only the paid share is
+checked against the limits.
+
+What trials can cost, at about $0.0048 a minute with cleanup and the defaults (20
+a day, 15 minutes each):
+
+| | Every trial fully used | Worst case |
+| --- | --- | --- |
+| New trials of one day | $1.44 | $1.93 |
+| A 31-day month | $45 | $62 |
+
+The worst case is each trial's last recording being a full 5 minutes with one
+second left. A trial lasts 24 hours, so one UTC day's bill can hold two days'
+trials (under $3.90). Requests the provider billed but that failed here (a
+timeout) give the minutes back and are not bounded by these figures.
+
+`access = 'off'` stops everything. To stop only new trials, set
+`new_trials_per_day` to 0. A cost limit of 0 stops paid minutes, not trials.
+
+## What is kept after deletion
+
+- Per UTC day: estimated paid cost, estimated trial cost and the number of trials
+  started. No account ID.
+- For each sign-in identity that had a trial: a keyed hash (HMAC-SHA256) of the
+  provider and its ID for the person, and the day. No email, name, ID or account
+  ID. The random key is made by the migration, is kept in the database, and no
+  API role can read it. It cannot be turned back into an identity, but the
+  database owner, holding the key, could test whether a known identity is there.
+  The rows are kept without an end date.
+
+The privacy policy has to say this before minutes open to everyone. Wording the
+owner can start from:
+
+> If you start a free trial of Uttr minutes, we keep a one-way code made from
+> your Apple or Google sign-in, and the date. We keep it even if you delete your
+> account, only to stop the same sign-in getting another free trial. It does not
+> contain your name or email address.
 
 ## API
 
@@ -146,9 +206,10 @@ update public.minutes_settings set access = 'off';  -- stop everything
 | `recorded_rate` | 1 | Seconds taken per second of audio |
 | `live_rate` | 4 | For live transcription, later |
 | `trial_seconds`, `trial_hours` | 900, 24 | Applies to trials started afterwards |
+| `new_trials_per_day` | 20 | Trials that may start per UTC day, for everyone together. 0 stops new ones |
 | `max_request_seconds` | 305 | At most 330 |
 | `account_daily_seconds` | 7200 | Seconds one account can be charged per UTC day |
-| `daily_cost_limit_usd` | 5 | Estimated provider cost for everyone, per UTC day |
+| `daily_cost_limit_usd` | 5 | Estimated provider cost of paid minutes for everyone, per UTC day |
 | `monthly_cost_limit_usd` | 50 | The same, per UTC month |
 | `transcription_usd_per_minute` | 0.0045 | For the estimate; check OpenAI's price list |
 | `cleanup_usd_per_minute` | 0.0003 | For the estimate |
@@ -165,8 +226,11 @@ select * from public.minutes_spend order by day desc limit 31;
 
 No Supabase CLI is needed.
 
-1. **Database.** Dashboard → SQL Editor. Paste the whole migration file and run
-   it once. Running it a second time fails and changes nothing.
+1. **Database.** Dashboard → SQL Editor. Paste the whole of
+   `20261231000000_prepaid_minutes.sql` and run it once, then the same with
+   `20270101000000_trial_protections.sql`. Running either a second time fails and
+   changes nothing. The second may be run while requests are being served; if it
+   answers that minutes are busy, run it again. Nothing is redeployed for it.
 2. **Testers.** Sign in to the app with each tester account first, then:
 
    ```sql
@@ -202,6 +266,15 @@ No Supabase CLI is needed.
    `…/functions/v1/minutes/purchases`. Authorization header: the exact value of
    `REVENUECAT_WEBHOOK_AUTHORIZATION`. Send both sandbox and production events. Turn on HMAC signing
    and copy the secret into `REVENUECAT_WEBHOOK_SIGNING_SECRET`.
+
+After the second file, this shows the backfill: one or more rows for each
+identity of every account that has started a trial.
+
+```sql
+select count(*), min(day), max(day) from public.minutes_trial_fingerprints;
+```
+
+Accounts deleted before it ran are not in it.
 
 ## Check with curl
 
@@ -276,6 +349,9 @@ Until real payments work, anyone can "buy" with a Stripe test card, so keep
    $50 some 10,400 minutes a month, for everyone together. Set them above what
    customers could use of the minutes sold, and set the OpenAI budget to match.
 
+   These limits are for paid minutes only: trials are on top, up to the figures
+   under [Trial protections](#trial-protections).
+
    ```sql
    update public.minutes_settings
    set daily_cost_limit_usd = DAILY LIMIT, monthly_cost_limit_usd = MONTHLY LIMIT;
@@ -315,8 +391,10 @@ node --test supabase/tests/minutes-db.test.ts
 ```
 
 starts a temporary Postgres (`initdb`, `pg_ctl` and `psql` must be installed and
-working; CI runs it on Ubuntu), runs the migration with stand-ins for Supabase's roles and
-`auth.users`, and removes it afterwards.
+working; CI runs it on Ubuntu), runs the migrations with stand-ins for Supabase's
+roles, `auth.users` and `auth.identities`, and removes it afterwards.
+`minutes-trial.test.ts` beside it covers the trial protections, including running
+the second migration over existing data.
 
 ```bash
 npm install --no-save --prefix /tmp/authjs @supabase/auth-js@2.121.0

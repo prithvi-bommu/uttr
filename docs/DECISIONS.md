@@ -264,6 +264,7 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
   - Provider, models, rates, limits and access are settings in one row. Provider code sits behind one interface; OpenAI is the only one.
   - Test-card and real minutes are separate balances, so sandbox purchases cannot be spent after going live.
   - Empty transcripts are charged; failed transcriptions are not.
+  - A keyed hash of each sign-in identity that had a trial is kept after account deletion, and new trials are capped per day with their cost counted apart from paid cost.
 - Consequences:
   - Audio passes through Uttr's server. The privacy policy must say so before launch.
   - The function and migration are deployed by hand, so the repository and the deployed code can drift.

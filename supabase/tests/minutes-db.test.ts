@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { type Dependencies, handle } from "../functions/minutes/handler.ts";
 import { ProviderError } from "../functions/minutes/provider.ts";
+import { count, statement, together } from "./helpers.ts";
 import { startPostgres } from "./postgres.ts";
 
 let db: ReturnType<typeof startPostgres>;
@@ -17,6 +18,7 @@ beforeEach(() => {
   db.sql(`
     delete from auth.users;
     delete from public.minutes_spend;
+    delete from public.minutes_trial_fingerprints;
     delete from public.minutes_packs;
     delete from public.minutes_settings;
     insert into public.minutes_settings (access) values ('everyone');
@@ -24,28 +26,12 @@ beforeEach(() => {
   `);
 });
 
-function literal(value: unknown): string {
-  if (value === null) return "null";
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  const quoted = (text: unknown) => `'${String(text).replaceAll("'", "''")}'`;
-  if (Array.isArray(value)) {
-    const type = value.every((item) => /^[0-9a-f-]{36}$/.test(String(item))) ? "uuid" : "text";
-    return `array[${value.map(quoted).join(",")}]::${type}[]`;
-  }
-  return quoted(value);
-}
-
-/** Calls a function as `service_role`, with named arguments as PostgREST does. */
-function statement(name: string, args: Record<string, unknown>) {
-  const list = Object.entries(args).map(([key, value]) => `${key} => ${literal(value)}`).join(", ");
-  return `set role service_role; select to_json(public.${name}(${list}));`;
-}
-
 const call = (name: string, args: Record<string, unknown>) => JSON.parse(db.sql(statement(name, args)));
 
 function user({ paid = 0, tester = false } = {}) {
   const id = randomUUID();
-  db.sql(`insert into auth.users values ('${id}');`);
+  db.sql(`insert into auth.users values ('${id}');
+    insert into auth.identities (user_id, provider, provider_id) values ('${id}', 'apple', '${id}');`);
   if (tester) db.sql(`insert into public.minutes_testers values ('${id}');`);
   if (paid) buy(id, { seconds: paid });
   return id;
@@ -88,47 +74,12 @@ const age = (request: string) =>
   db.sql(`update public.minutes_requests set created_at = now() - interval '11 minutes'
           where request_id = '${request}';`);
 
-/**
- * Runs each statement on its own connection, all at the same moment: they wait
- * on a lock that is released only once every one of them is queued.
- */
-async function together(statements: string[]): Promise<string[]> {
-  const gate = db.connection(`
-    select pg_advisory_lock(1);
-    do $$ begin
-      for i in 1..1000 loop
-        exit when (select count(*) from pg_locks where locktype = 'advisory' and not granted)
-          = ${statements.length};
-        perform pg_sleep(0.01);
-      end loop;
-    end $$;
-    select count(*) from pg_locks where locktype = 'advisory' and not granted;
-  `);
-  while (number("select count(*) from pg_locks where locktype = 'advisory' and granted") === 0) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  const results = statements.map((text) => db.connection(`
-    \\o /dev/null
-    select pg_advisory_lock_shared(1);
-    \\o
-    ${text}
-  `));
-  assert.equal((await gate).split("\n").pop(), String(statements.length), "all connections queued");
-  return await Promise.all(results);
-}
-
 const reserveStatement = (id: string, seconds: number, request = randomUUID() as string) =>
   statement("minutes_reserve", { p_user: id, p_request: request, p_audio_ms: seconds * 1000, p_cleanup: false });
 
-const count = (results: string[]) => {
-  const totals: Record<string, number> = {};
-  for (const result of results.map((text) => JSON.parse(text).result)) totals[result] = (totals[result] ?? 0) + 1;
-  return totals;
-};
-
 test("concurrent reserves cannot spend the same minutes", async () => {
   const id = user({ paid: 100 });
-  const results = await together(Array.from({ length: 12 }, () => reserveStatement(id, 60)));
+  const results = await together(db, Array.from({ length: 12 }, () => reserveStatement(id, 60)));
 
   assert.deepEqual(count(results), { reserved: 2, no_minutes: 10 });
   assert.equal(number("select sum(paid_held) from public.minutes_requests"), 100);
@@ -138,7 +89,7 @@ test("concurrent reserves cannot spend the same minutes", async () => {
 test("concurrent reserves cannot pass the account's daily limit", async () => {
   db.sql("update public.minutes_settings set account_daily_seconds = 150;");
   const id = user({ paid: 10_000 });
-  const results = await together(Array.from({ length: 10 }, () => reserveStatement(id, 60)));
+  const results = await together(db, Array.from({ length: 10 }, () => reserveStatement(id, 60)));
 
   assert.deepEqual(count(results), { reserved: 2, account_limit: 8 });
 });
@@ -150,7 +101,7 @@ test("concurrent reserves by different accounts cannot pass the service limits",
       update public.minutes_settings set daily_cost_limit_usd = 5, monthly_cost_limit_usd = 50;
       update public.minutes_settings set ${limit} = 0.01;`);
     const ids = Array.from({ length: 8 }, () => user({ paid: 10_000 }));
-    const results = await together(ids.map((id) => reserveStatement(id, 60)));
+    const results = await together(db, ids.map((id) => reserveStatement(id, 60)));
 
     assert.deepEqual(count(results), { reserved: 2, service_limit: 6 }, limit);
     assert.equal(spent(), 0.009);
@@ -160,7 +111,7 @@ test("concurrent reserves by different accounts cannot pass the service limits",
 test("the same request id, even at the same moment, is held once", async () => {
   const id = user({ paid: 1000 });
   const request = randomUUID();
-  const results = await together(Array.from({ length: 6 }, () => reserveStatement(id, 60, request)));
+  const results = await together(db, Array.from({ length: 6 }, () => reserveStatement(id, 60, request)));
 
   assert.deepEqual(count(results), { reserved: 1, duplicate_request: 5 });
   assert.equal(status(id).paid_seconds, 940);
@@ -248,7 +199,7 @@ test("a purchase is credited once", async () => {
     p_transaction: transaction,
     p_quantity: 1,
   });
-  const results = await together(Array.from({ length: 6 }, () => apply));
+  const results = await together(db, Array.from({ length: 6 }, () => apply));
 
   assert.deepEqual(results.map((text) => JSON.parse(text)).sort(), ["applied", ...Array(5).fill("duplicate")]);
   assert.equal(status(id).paid_seconds, 30000);
@@ -336,7 +287,7 @@ test("the trial starts once, is spent first, and expires", async () => {
   const id = user({ paid: 100 });
   assert.deepEqual(status(id).trial_offer, { seconds: 900, hours: 24 });
   const start = statement("minutes_start_trial", { p_user: id });
-  assert.deepEqual(count(await together([start, start, start, start])), { started: 1, trial_used: 3 });
+  assert.deepEqual(count(await together(db, [start, start, start, start])), { started: 1, trial_used: 3 });
 
   assert.deepEqual([status(id).trial_state, status(id).trial_seconds, status(id).trial_offer], ["active", 900, null]);
   assert.equal(number("select extract(epoch from trial_expires_at - trial_started_at) from public.minutes_balances"), 86400);
@@ -407,8 +358,8 @@ test("anon and authenticated can reach no table, sequence or function", () => {
     where relnamespace = 'public'::regnamespace and relname like 'minutes%' and relkind = 'r'`);
   const functions = names(`select oid::regprocedure from pg_proc
     where pronamespace = 'public'::regnamespace and proname like 'minutes%'`);
-  assert.equal(tables.length, 7);
-  assert.equal(functions.length, 12);
+  assert.equal(tables.length, 9);
+  assert.equal(functions.length, 15);
 
   for (const role of ["anon", "authenticated"]) {
     for (const table of tables) {
