@@ -14,8 +14,8 @@ begin;
 create table public.minutes_settings (
   id boolean primary key default true check (id),
   access text not null default 'testers' check (access in ('off', 'testers', 'everyone')),
-  -- Purchases from the other environment are ignored, and minutes bought there
-  -- cannot be spent.
+  -- Which minutes can be spent. Real purchases are recorded either way; test
+  -- card purchases are ignored once this is PRODUCTION.
   purchase_environment text not null default 'SANDBOX'
     check (purchase_environment in ('SANDBOX', 'PRODUCTION')),
   provider text not null default 'openai',
@@ -114,6 +114,18 @@ language sql stable security definer set search_path = '' as $$
     when 'testers' then exists (select 1 from public.minutes_testers t where t.user_id = p_user)
     else false
   end
+  from public.minutes_settings s
+$$;
+
+-- Whether a purchase or refund from this environment is written down. Real
+-- money always is, so that a setting cannot lose what a customer paid. Test
+-- cards count only while the setting is SANDBOX.
+create function public.minutes_records(p_environment text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    p_environment = 'PRODUCTION'
+      or (p_environment = 'SANDBOX' and s.purchase_environment = 'SANDBOX'),
+    false)
   from public.minutes_settings s
 $$;
 
@@ -359,8 +371,10 @@ begin
 end
 $$;
 
--- The dictation failed: the minutes and the estimated cost go back.
-create function public.minutes_release(p_user uuid, p_request uuid) returns text
+-- The dictation failed: the minutes go back. The estimated cost goes back only
+-- if the provider certainly did not bill for the request.
+create function public.minutes_release(p_user uuid, p_request uuid, p_not_billed boolean)
+returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   r public.minutes_requests;
@@ -378,8 +392,10 @@ begin
     paid_seconds = paid_seconds + case when r.environment = 'PRODUCTION' then r.paid_held else 0 end,
     sandbox_seconds = sandbox_seconds + case when r.environment = 'SANDBOX' then r.paid_held else 0 end
   where user_id = p_user;
-  update public.minutes_spend set cost_usd = greatest(0, cost_usd - r.estimated_cost_usd)
-    where day = (r.created_at at time zone 'utc')::date;
+  if p_not_billed then
+    update public.minutes_spend set cost_usd = greatest(0, cost_usd - r.estimated_cost_usd)
+      where day = (r.created_at at time zone 'utc')::date;
+  end if;
   return 'released';
 end
 $$;
@@ -398,9 +414,7 @@ begin
   if p_transaction is null or p_quantity is null or p_quantity < 1 then
     raise exception 'invalid purchase arguments';
   end if;
-  if p_environment is distinct from (select purchase_environment from public.minutes_settings) then
-    return 'ignored_environment';
-  end if;
+  if not public.minutes_records(p_environment) then return 'ignored_environment'; end if;
   select p.seconds * p_quantity into bought
     from unnest(p_products) with ordinality as given (product_id, n)
     join public.minutes_packs p using (product_id)
@@ -436,9 +450,7 @@ declare
   purchase public.minutes_ledger;
 begin
   if p_transaction is null then raise exception 'invalid refund arguments'; end if;
-  if p_environment is distinct from (select purchase_environment from public.minutes_settings) then
-    return 'ignored_environment';
-  end if;
+  if not public.minutes_records(p_environment) then return 'ignored_environment'; end if;
 
   select * into purchase from public.minutes_ledger
     where kind = 'purchase' and transaction_id = p_transaction;
@@ -490,6 +502,7 @@ revoke all on sequence public.minutes_ledger_id_seq from public, anon, authentic
 
 revoke all on function
   public.minutes_allowed(uuid),
+  public.minutes_records(text),
   public.minutes_return_abandoned(uuid),
   public.minutes_lock_balance(uuid),
   public.minutes_left(uuid),
@@ -497,7 +510,7 @@ revoke all on function
   public.minutes_start_trial(uuid),
   public.minutes_reserve(uuid, uuid, integer, boolean),
   public.minutes_settle(uuid, uuid),
-  public.minutes_release(uuid, uuid),
+  public.minutes_release(uuid, uuid, boolean),
   public.minutes_apply_purchase(uuid[], text, text[], text, integer),
   public.minutes_apply_refund(uuid[], text, text[], text)
 from public, anon, authenticated, service_role;
@@ -507,7 +520,7 @@ grant execute on function
   public.minutes_start_trial(uuid),
   public.minutes_reserve(uuid, uuid, integer, boolean),
   public.minutes_settle(uuid, uuid),
-  public.minutes_release(uuid, uuid),
+  public.minutes_release(uuid, uuid, boolean),
   public.minutes_apply_purchase(uuid[], text, text[], text, integer),
   public.minutes_apply_refund(uuid[], text, text[], text)
 to service_role;

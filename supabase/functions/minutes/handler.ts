@@ -163,12 +163,16 @@ async function transcribe(request: Request, userID: string, dependencies: Depend
   let text: string;
   try {
     provider = dependencies.provider(String(hold.provider));
-    if (!provider) throw new ProviderError(0);
+    if (!provider) throw new Error("no provider");
     text = await provider.transcribe(wav, String(hold.model), AbortSignal.timeout(TRANSCRIBE_MS));
   } catch (error) {
     console.warn("minutes: transcription failed", error instanceof ProviderError ? error.status : "error");
+    // Only a refusal, or no call at all, is certainly unbilled. After a timeout
+    // or an unreadable answer the estimated cost stays counted.
+    const notBilled = !provider ||
+      (error instanceof ProviderError && (error.status < 200 || error.status > 299));
     // If this fails too, the hold is given back after 10 minutes.
-    await dependencies.database("minutes_release", ids).catch(() => {});
+    await dependencies.database("minutes_release", { ...ids, p_not_billed: notBilled }).catch(() => {});
     return provider ? fail(502, "transcription_failed") : fail(503, "unavailable");
   }
 

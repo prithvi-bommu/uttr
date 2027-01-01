@@ -17,7 +17,9 @@ covers the server (#109). The apps call it; they never see the provider key.
   and takes it back on a refund. A refund can leave the balance below zero; the
   next purchase pays that off first. The apps are shown zero.
 - For each recording: measures its length from the audio, holds that many
-  seconds, calls the provider, then charges. A failed transcription is free.
+  seconds, calls the provider, then charges. A failed transcription is free. If the provider may still
+  have billed for it (a timeout or an unreadable answer), its cost stays in the
+  spending totals.
 - If anything is left, the whole recording goes through and takes no more than
   is left, so a sentence is not cut off by the last few seconds.
 - A recording with no words in it is charged: the provider bills for it, and
@@ -115,9 +117,12 @@ when signing is on, `X-RevenueCat-Webhook-Signature`.
 
 - Only `NON_RENEWING_PURCHASE` and `CANCELLATION` (a refund) of a product in
   `minutes_packs` change anything. Subscription events are answered 200.
-- Events from the other environment are ignored.
+- A `PRODUCTION` purchase or refund is always recorded, whatever the settings
+  say, so real money is never dropped. `SANDBOX` ones are ignored once
+  `purchase_environment` is `PRODUCTION`.
 - The account is the first of `app_user_id`, `original_app_user_id` and
-  `aliases` that is an existing user. None: answered 200, not retried.
+  `aliases` that is an existing user. None: answered 200, not retried (see
+  [Paid, but no minutes](#paid-but-no-minutes)).
 - A database failure, or a refund that arrives before its purchase, gets 503, and
   RevenueCat retries 5 times over about 80 minutes. After that, use **Retry** on
   the event in the RevenueCat dashboard.
@@ -133,7 +138,7 @@ update public.minutes_settings set access = 'off';  -- stop everything
 | Column | Default | Meaning |
 | --- | --- | --- |
 | `access` | `testers` | `off`, `testers` or `everyone`. Purchases are recorded in all three |
-| `purchase_environment` | `SANDBOX` | Which purchases count: `SANDBOX` or `PRODUCTION` |
+| `purchase_environment` | `SANDBOX` | Which minutes can be spent: `SANDBOX` or `PRODUCTION`. Real purchases are recorded either way |
 | `provider` | `openai` | Must be listed in `index.ts` |
 | `transcription_model` | `gpt-transcribe` | |
 | `cleanup_model` | `gpt-5.6-luna` | Called with `reasoning_effort: none`; a model that refuses it gives uncleaned text |
@@ -195,7 +200,7 @@ No Supabase CLI is needed.
    RevenueCat sends none.
 6. **Webhook.** RevenueCat → Integrations → Webhooks → Add. URL:
    `…/functions/v1/minutes/purchases`. Authorization header: the exact value of
-   `REVENUECAT_WEBHOOK_AUTHORIZATION`. Send sandbox events. Turn on HMAC signing
+   `REVENUECAT_WEBHOOK_AUTHORIZATION`. Send both sandbox and production events. Turn on HMAC signing
    and copy the secret into `REVENUECAT_WEBHOOK_SIGNING_SECRET`.
 
 ## Check with curl
@@ -234,6 +239,28 @@ select * from public.minutes_ledger order by id desc limit 5;
 No row, and `purchase of a product that is not a pack` in the function's logs,
 means the ID in `minutes_packs` is wrong. Fix it and press **Retry** on the event.
 
+## Paid, but no minutes
+
+Two warnings in the function's logs mean a customer paid and got nothing:
+
+- `purchase of a product that is not a pack`: the ID in `minutes_packs` is
+  missing or wrong. Fix it, then press **Retry** on the event in RevenueCat.
+- `purchase for no existing account`: none of the event's IDs is a user. The log
+  holds no IDs. In RevenueCat, open the webhook's events, find the delivery at
+  that time whose response is `unknown_user`, and note its `transaction_id`,
+  `product_id` and `environment`. Find the customer there and in Supabase
+  Authentication, then credit them in the SQL Editor:
+
+  ```sql
+  select public.minutes_apply_purchase(
+    array[(select id from auth.users where email = 'CUSTOMER EMAIL')],
+    'PRODUCTION', array['PRODUCT ID'], 'TRANSACTION ID', 1);
+  ```
+
+  It answers `applied`. Use the event's own transaction ID: it stops the same
+  purchase being credited twice and lets a later refund take it back. If they
+  deleted their account, refund the payment in Stripe instead.
+
 ## Going live
 
 Until real payments work, anyone can "buy" with a Stripe test card, so keep
@@ -241,9 +268,20 @@ Until real payments work, anyone can "buy" with a Stripe test card, so keep
 
 1. Finish live payments (#62) and create the live products. Update
    `minutes_packs` with their IDs.
-2. Point the webhook at production events (a new signing secret if you make a
-   new webhook).
-3. Switch both at once:
+2. Check that the webhook sends production events (if you make a new webhook,
+   update the signing secret).
+3. **Raise the spending limits.** The defaults are for testing. Reaching either
+   one pauses paid dictation for every customer until the next UTC day or month.
+   At about $0.0048 a minute with cleanup, $5 is some 1,000 minutes a day and
+   $50 some 10,400 minutes a month, for everyone together. Set them above what
+   customers could use of the minutes sold, and set the OpenAI budget to match.
+
+   ```sql
+   update public.minutes_settings
+   set daily_cost_limit_usd = DAILY LIMIT, monthly_cost_limit_usd = MONTHLY LIMIT;
+   ```
+
+4. Switch both at once:
 
    ```sql
    update public.minutes_settings
@@ -277,7 +315,7 @@ node --test supabase/tests/minutes-db.test.ts
 ```
 
 starts a temporary Postgres (`initdb`, `pg_ctl` and `psql` must be installed and
-working), runs the migration with stand-ins for Supabase's roles and
+working; CI runs it on Ubuntu), runs the migration with stand-ins for Supabase's roles and
 `auth.users`, and removes it afterwards.
 
 ```bash

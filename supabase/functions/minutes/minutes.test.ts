@@ -296,14 +296,22 @@ test("silence is an answer, is charged, and is not sent for cleanup", async () =
 });
 
 test("a failed transcription is released and says nothing about why", async () => {
-  for (const [provider, status, error] of [
-    [{ transcribe: () => Promise.reject(new ProviderError(429)) }, 502, "transcription_failed"],
-    [{ transcribe: () => Promise.reject(new DOMException("", "TimeoutError")) }, 502, "transcription_failed"],
-    [null, 503, "unavailable"],
+  const throws = (error: Error) => ({ transcribe: () => Promise.reject(error) });
+  for (const [provider, status, error, notBilled] of [
+    // Refused, or never called: the estimated cost goes back too.
+    [throws(new ProviderError(401)), 502, "transcription_failed", true],
+    [throws(new ProviderError(429)), 502, "transcription_failed", true],
+    [throws(new ProviderError(500)), 502, "transcription_failed", true],
+    [null, 503, "unavailable", true],
+    // The provider may have billed: the cost stays counted.
+    [throws(new ProviderError(200)), 502, "transcription_failed", false],
+    [throws(new SyntaxError()), 502, "transcription_failed", false],
+    [throws(new DOMException("", "TimeoutError")), 502, "transcription_failed", false],
   ] as const) {
-    const { all, names } = setup({ provider });
+    const { all, names, calls } = setup({ provider });
     assert.deepEqual(await result(dictation(), all), [status, { error }]);
     assert.deepEqual(names(), ["minutes_reserve", "minutes_release"]);
+    assert.equal(calls[1][1].p_not_billed, notBilled);
   }
 });
 
@@ -419,6 +427,23 @@ test("ignores subscriptions and other events", async () => {
     status: "ignored",
   }]);
   assert.deepEqual(calls, []);
+});
+
+test("warns about money that bought no minutes, without ids", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const answer of ["unknown_user", "unknown_product"]) {
+    const { all } = setup({ answers: { minutes_apply_purchase: answer } });
+    assert.deepEqual(await result(webhook({ event }), all), [200, { status: answer }]);
+  }
+  const lines = warn.mock.calls.map((call) => call.arguments.join(" "));
+  assert.deepEqual(lines, [
+    "minutes: purchase for no existing account SANDBOX",
+    "minutes: purchase of a product that is not a pack price_500",
+  ]);
+
+  const refund = setup({ answers: { minutes_apply_refund: "unknown_user" } });
+  await handle(webhook({ event: { ...event, type: "CANCELLATION" } }), refund.all);
+  assert.equal(warn.mock.callCount(), 2);
 });
 
 test("asks RevenueCat to retry only what can succeed later", async () => {

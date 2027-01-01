@@ -97,9 +97,14 @@ export async function handlePurchase(request: Request, dependencies: Dependencie
 
   // A refund that arrived before its purchase.
   if (result === "no_purchase") return fail(503, "no_purchase");
+  // Both are money paid with no minutes given. See docs/PREPAID_MINUTES.md.
   if (result === "unknown_product" && purchase) {
     // A pack missing from minutes_packs. Fix it, then use Retry in RevenueCat.
     console.warn("minutes: purchase of a product that is not a pack", products[0].slice(0, 100));
+  }
+  if (result === "unknown_user" && purchase) {
+    // No ids here: RevenueCat's copy of the event has them.
+    console.warn("minutes: purchase for no existing account", event.environment === "PRODUCTION" ? "PRODUCTION" : "SANDBOX");
   }
   return reply(200, { status: result });
 }

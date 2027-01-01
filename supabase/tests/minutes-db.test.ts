@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { type Dependencies, handle } from "../functions/minutes/handler.ts";
+import { ProviderError } from "../functions/minutes/provider.ts";
 import { startPostgres } from "./postgres.ts";
 
 let db: ReturnType<typeof startPostgres>;
@@ -78,7 +79,8 @@ const reserve = (id: string, seconds: number, request = randomUUID() as string, 
   ...call("minutes_reserve", { p_user: id, p_request: request, p_audio_ms: seconds * 1000, p_cleanup: cleanup }),
 });
 const settle = (id: string, request: string) => call("minutes_settle", { p_user: id, p_request: request });
-const release = (id: string, request: string) => call("minutes_release", { p_user: id, p_request: request });
+const release = (id: string, request: string, notBilled = true) =>
+  call("minutes_release", { p_user: id, p_request: request, p_not_billed: notBilled });
 const status = (id: string) => call("minutes_status", { p_user: id });
 const number = (query: string) => Number(db.sql(query));
 const spent = () => number("select coalesce(sum(cost_usd), 0) from public.minutes_spend");
@@ -204,6 +206,18 @@ test("settling charges once and releasing gives back once", () => {
   assert.equal(spent(), 0.0045);
 });
 
+test("a release keeps the cost when the provider may have billed", () => {
+  const id = user({ paid: 1000 });
+  const request = reserve(id, 60).request;
+
+  assert.equal(release(id, request, false), "released");
+  assert.equal(status(id).paid_seconds, 1000);
+  assert.equal(spent(), 0.0045);
+  // A second release cannot give the cost back.
+  assert.equal(release(id, request, true), "released");
+  assert.equal(spent(), 0.0045);
+});
+
 test("an abandoned hold comes back, and a late settle changes nothing", () => {
   const id = user({ paid: 100 });
   const first = reserve(id, 100);
@@ -282,9 +296,30 @@ test("test-card minutes cannot be spent once purchases are live", () => {
 
   assert.equal(status(id).paid_seconds, 0);
   assert.equal(reserve(id, 10).result, "no_minutes");
-  assert.equal(buy(id, { environment: "SANDBOX" }), "ignored_environment");
+  const transaction = randomUUID();
+  assert.equal(buy(id, { environment: "SANDBOX", transaction }), "ignored_environment");
+  assert.equal(refund(id, transaction, "SANDBOX"), "ignored_environment");
   assert.equal(buy(id, { environment: "PRODUCTION" }), "applied");
   assert.equal(status(id).paid_seconds, 30000);
+});
+
+test("a real purchase and refund are recorded while the setting is still SANDBOX", () => {
+  const id = user();
+  const transaction = randomUUID();
+  const paid = () => number(`select paid_seconds from public.minutes_balances where user_id = '${id}'`);
+
+  assert.equal(buy(id, { environment: "PRODUCTION", transaction }), "applied");
+  assert.equal(buy(id, { environment: "PRODUCTION", transaction }), "duplicate");
+  assert.equal(paid(), 30000);
+  // Not spendable until the setting changes.
+  assert.equal(reserve(id, 10).result, "no_minutes");
+  db.sql("update public.minutes_settings set purchase_environment = 'PRODUCTION';");
+  assert.equal(status(id).paid_seconds, 30000);
+
+  db.sql("update public.minutes_settings set purchase_environment = 'SANDBOX';");
+  assert.equal(refund(id, transaction, "PRODUCTION"), "applied");
+  assert.equal(paid(), 0);
+  assert.equal(buy(id, { environment: "STAGING" }), "ignored_environment");
 });
 
 test("a hold taken before going live goes back where it came from", () => {
@@ -373,7 +408,7 @@ test("anon and authenticated can reach no table, sequence or function", () => {
   const functions = names(`select oid::regprocedure from pg_proc
     where pronamespace = 'public'::regnamespace and proname like 'minutes%'`);
   assert.equal(tables.length, 7);
-  assert.equal(functions.length, 11);
+  assert.equal(functions.length, 12);
 
   for (const role of ["anon", "authenticated"]) {
     for (const table of tables) {
@@ -484,11 +519,21 @@ test("a purchase, a trial and a dictation through the handler", async () => {
 
 test("through the handler, a failed transcription is free", async () => {
   const id = user({ paid: 100 });
-  const failing = dependencies(id, {
-    provider: () => ({ transcribe: () => Promise.reject(new Error()), cleanUp: () => Promise.reject(new Error()) }),
-  });
+  const failing = (error: Error) =>
+    dependencies(id, {
+      provider: () => ({ transcribe: () => Promise.reject(error), cleanUp: () => Promise.reject(error) }),
+    });
+  const attempt = async (error: Error) => {
+    assert.deepEqual(await send("/transcribe", failing(error), { body: wav(2) }), [502, {
+      error: "transcription_failed",
+    }]);
+    assert.equal(status(id).paid_seconds, 100);
+  };
 
-  assert.deepEqual(await send("/transcribe", failing, { body: wav(2) }), [502, { error: "transcription_failed" }]);
-  assert.equal(status(id).paid_seconds, 100);
+  // Refused: nothing is billed, so nothing is counted.
+  await attempt(new ProviderError(500));
   assert.equal(spent(), 0);
+  // Timed out: the provider may have billed, so the estimate stays.
+  await attempt(new DOMException("", "TimeoutError"));
+  assert.equal(spent(), 0.00016);
 });
