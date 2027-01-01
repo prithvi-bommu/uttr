@@ -118,11 +118,23 @@ final class SupabaseAccountService: AccountService, AccessTokenProviding {
     func accessToken(for accountID: String) async throws -> String {
         guard state.account?.id == accountID else { throw AccessTokenError.accountNotSignedIn }
         // Renews an expired session.
-        let session = try await client.session
+        let session: Session
+        do {
+            session = try await client.session
+        } catch let error as AuthError where Self.isSessionOver(error) {
+            throw AccessTokenError.accountNotSignedIn
+        }
         guard session.user.id.uuidString.lowercased() == accountID, state.account?.id == accountID else {
             throw AccessTokenError.accountNotSignedIn
         }
         return session.accessToken
+    }
+
+    /// Missing or ended, as opposed to a renewal that may work next time.
+    private static func isSessionOver(_ error: AuthError) -> Bool {
+        if error == .sessionMissing || error == .refreshDiscarded { return true }
+        return [.sessionNotFound, .sessionExpired, .refreshTokenNotFound, .refreshTokenAlreadyUsed, .userNotFound]
+            .contains(error.errorCode)
     }
 
     // MARK: - Connecting another sign-in

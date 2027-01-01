@@ -251,6 +251,12 @@ The server contract is `docs/PREPAID_MINUTES.md`.
 - Minutes need no Uttr Pro; own-key cloud still does (`CloudRoute`). AI Content
   never uses minutes. Text the server tidied is not cleaned again
   (`lastTranscriptWasCleaned`).
+- Providers are often slow. `PendingPacks` keeps each pack until the balance
+  rises or a day passes, and every fresh balance goes through it. Never drop
+  one because something else happened.
+- Alerts only for what the user must fix (`MinutesModel.AlertCause`), once
+  until it is fixed; everything else is a menu line. Any alert about minutes or
+  purchases goes through `QuietMoment`, never over a dictation.
 - A recording is only sent in pieces when the known balance covers all of it.
 - Unit tests get `MinutesModel.offline` or `FakeMinutesServer`. The test host
   never starts the app's services or reads the real settings or sign-in

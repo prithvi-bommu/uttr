@@ -223,6 +223,15 @@ struct MinutesPurchaseTests {
         }
         #expect(await harness.gateway.handleCallbackURL(try minutesReturnLink()) == .minutesPending)
         #expect(harness.store.settings.cloudTranscription.source == .ownKey)
+
+        // It is still due to the first account, and completes when that one is back.
+        harness.server["account-1"] = .init(paid: 30_000)
+        await harness.minutes.refresh()
+        #expect(harness.arrived.isEmpty)
+        harness.duringPause = nil
+        try await harness.signIn("account-1")
+        await harness.backgroundChecks()
+        #expect(harness.arrived == [.minutesAdded(paidSeconds: 30_000, switched: true)])
     }
 
     @Test("someone with Pro and their own key is asked before switching")

@@ -19,19 +19,21 @@ func minutesAudio(seconds: Double) -> CapturedAudio {
 final class MinutesHarness {
     let account = FakeAccountService()
     let billing = FakeBillingClient()
-    let server = FakeMinutesServer()
-    let defaults: UserDefaults = MemoryDefaults()
+    let server: FakeMinutesServer
+    let defaults: UserDefaults
     let store: ConfigurationStore
     private(set) var opened: [URL] = []
     private(set) var pauses: [Duration] = []
     private(set) var announced: [MinutesError] = []
     private(set) var selectionChanges = 0
+    /// Arrivals reported outside a checkout return.
+    private(set) var arrived: [RedemptionOutcome] = []
     /// Runs during each wait for a purchase to arrive.
     var duringPause: (@MainActor () async -> Void)?
 
     lazy var minutes = MinutesModel(
         account: account, tokens: FakeAccessTokens(account: account), packs: minutePacks,
-        baseURL: minutesBase, headers: ["apikey": "publishable"], http: server)
+        baseURL: minutesBase, headers: ["apikey": "publishable"], http: server, memory: defaults)
 
     lazy var gateway = EntitlementKitPaymentGateway(
         pricingConfig: PricingConfig(
@@ -44,26 +46,35 @@ final class MinutesHarness {
         billingClient: billing,
         minutes: minutes,
         defaults: defaults,
-        openURL: { [unowned self] in opened.append($0) },
-        pause: { [unowned self] in
-            pauses.append($0)
-            await duringPause?()
+        openURL: { [weak self] in self?.opened.append($0) },
+        // Weak: background checks can outlive the test that started them.
+        pause: { [weak self] in
+            self?.pauses.append($0)
+            await self?.duringPause?()
         })
 
-    init() {
+    /// Passing another harness's storage and server is a relaunch.
+    init(defaults: UserDefaults = MemoryDefaults(), server: FakeMinutesServer = FakeMinutesServer()) {
+        self.defaults = defaults
+        self.server = server
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("uttr-minutes-tests-\(UUID().uuidString)/config.json")
         store = ConfigurationStore(configURL: url, fileSystem: RealFileSystem())
-        _ = gateway
+        gateway.packs.onArrived = { [weak self] in self?.arrived.append($0) }
         minutes.configStore = store
-        minutes.onSelectionChanged = { [unowned self] in selectionChanges += 1 }
-        minutes.announce = { [unowned self] in announced.append($0.error) }
+        minutes.onSelectionChanged = { [weak self] in self?.selectionChanges += 1 }
+        minutes.announce = { [weak self] in self?.announced.append($0.error) }
     }
 
     func signIn(_ id: String = "account-1") async throws {
         account.accountID = id
         try await account.signIn(with: .apple)
         await gateway.syncAccount()
+    }
+
+    /// Waits for the quiet checks that follow a late pack.
+    func backgroundChecks() async {
+        await gateway.packs.backgroundCheck?.value
     }
 
     func useOwnKey() throws {

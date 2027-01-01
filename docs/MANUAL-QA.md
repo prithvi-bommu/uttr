@@ -84,6 +84,9 @@ the offering behind the Web Purchase Link, and a tester account.
 - [ ] Signed out, choosing a pack asks for sign-in, then opens checkout
 - [ ] The trial turns minutes on; dictation works without Uttr Pro
 - [ ] Buying a pack returns to Uttr with a minutes message, and the balance goes up
+- [ ] With the payment webhook delayed: "will appear shortly", then "Minutes added" once, by itself
+- [ ] The same after quitting and reopening Uttr before the minutes arrive
+- [ ] "Minutes added" during a recording waits until it is over
 - [ ] Buying the same pack again works, also with Uttr Pro
 - [ ] With Pro and an own key, buying asks before switching
 - [ ] "Tidy up the text" on and off; no second cleanup with the own key

@@ -41,7 +41,7 @@ final class AppEnvironment {
                 account: account, tokens: account, packs: config.minutePacks,
                 baseURL: SupabaseProject.minutesURL,
                 headers: ["apikey": SupabaseProject.publishableKey],
-                http: URLSessionHTTPRequester())
+                http: URLSessionHTTPRequester(), memory: .standard)
         let gateway = EntitlementKitPaymentGateway(pricingConfig: config, account: account, minutes: minutes)
         if !isUnitTesting {
             Task { await gateway.configure() }
@@ -92,6 +92,7 @@ final class AppEnvironment {
         )
         wireTranscriptionCallbacks(gateway: gateway)
         wireMinutes(gateway.minutes)
+        gateway.packs.onArrived = { [weak self] in self?.presentPurchase($0) }
         // Nothing below runs in the test host.
         guard !Self.isUnitTesting else { return }
         configureTranscription()
@@ -100,6 +101,7 @@ final class AppEnvironment {
         reconcileLoginItem()
         appState.onStateChange = { [weak self] state in
             self?.recordingIndicator.stateChanged(state)
+            self?.quietMoment.stateChanged()
             // Escape cancels any in-progress recording, held or toggled.
             self?.hotkeyService.setEscapeCancelArmed(state.isRecording)
         }
@@ -139,19 +141,32 @@ final class AppEnvironment {
         dictationController.onDictationFinished = { [weak minutes] in minutes?.announceIfNeeded() }
     }
 
+    /// Alerts about purchases and minutes wait until nothing is being dictated.
+    private lazy var quietMoment = QuietMoment(isBusy: { [appState] in
+        switch appState.dictationState {
+        case .recording, .transcribing, .polishing, .prompting, .pasting: true
+        case .idle, .awaitingHotkey, .blocked: false
+        }
+    })
+
+    func presentPurchase(_ outcome: RedemptionOutcome) {
+        let minutes = paymentGateway.minutes
+        quietMoment.run { PurchaseFeedback.present(outcome) { minutes.useMinutes() } }
+    }
+
     private func announce(_ problem: MinutesModel.Problem) {
         let gateway = paymentGateway
-        Task { @MainActor in
-            // Let the paste land before a window takes the focus.
-            try? await Task.sleep(for: .seconds(1))
+        quietMoment.run {
             let message = MinutesNotice.message(for: problem.error, charged: problem.charged)
             let offered = gateway.minutes.isOffered ? gateway.minutes.packs : []
             guard let pack = MinutesNotice.present(message, packs: offered) else { return }
-            do {
-                _ = try await gateway.purchasePack(pack)
-            } catch {
-                _ = MinutesNotice.present(
-                    .init(title: "Couldn\u{2019}t open checkout", body: error.localizedDescription), packs: [])
+            Task { @MainActor in
+                do {
+                    _ = try await gateway.purchasePack(pack)
+                } catch {
+                    _ = MinutesNotice.present(
+                        .init(title: "Couldn\u{2019}t open checkout", body: error.localizedDescription), packs: [])
+                }
             }
         }
     }

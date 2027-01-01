@@ -191,16 +191,6 @@ struct MinutesClient: Sendable {
         _ path: String, method: String, timeout: TimeInterval,
         body: Data? = nil, extra: [String: String] = [:], signInRequired: Bool = true
     ) async throws -> Answer {
-        let token: String?
-        do {
-            token = try await accessToken()
-        } catch is URLError {
-            throw MinutesError.offline
-        } catch {
-            throw MinutesError.signedOut
-        }
-        if token == nil, signInRequired { throw MinutesError.signedOut }
-
         var request = URLRequest(
             url: path.isEmpty ? baseURL : baseURL.appending(path: path), timeoutInterval: timeout)
         request.httpMethod = method
@@ -208,12 +198,18 @@ struct MinutesClient: Sendable {
         for (name, value) in headers.merging(extra, uniquingKeysWith: { $1 }) {
             request.setValue(value, forHTTPHeaderField: name)
         }
-        if let token {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
 
-        let (data, status) = try await Self.withDeadline(timeout) { [http, request] in
-            try await http.send(request)
+        // Renewing the session counts against the same deadline.
+        let (data, status) = try await Self.withDeadline(timeout) { [accessToken, http, request] in
+            var request = request
+            let token = try await accessToken()
+            if token == nil, signInRequired { throw MinutesError.signedOut }
+            if let token {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            // Never upload for a caller that has given up: it would be charged.
+            try Task.checkCancellation()
+            return try await http.send(request)
         }
         guard status == 200 else {
             let code = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
@@ -227,26 +223,79 @@ struct MinutesClient: Sendable {
     }
 
     /// `URLRequest`'s own timeout restarts whenever bytes move, so this bounds
-    /// the whole request.
+    /// the whole request. It answers on time even if the work ignores
+    /// cancellation, as a stalled session renewal can.
     private static func withDeadline(
         _ seconds: TimeInterval, _ work: @escaping @Sendable () async throws -> (Data, Int)
     ) async throws -> (Data, Int) {
+        let race = FirstAnswer<(Data, Int)>()
         do {
-            return try await withThrowingTaskGroup(of: (Data, Int).self) { group in
-                group.addTask(operation: work)
-                group.addTask {
-                    try await Task.sleep(for: .seconds(seconds))
-                    throw MinutesError.timedOut
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    race.wait(continuation)
+                    race.add(Task {
+                        do {
+                            race.finish(.success(try await work()))
+                        } catch {
+                            race.finish(.failure(error))
+                        }
+                    })
+                    race.add(Task {
+                        try? await Task.sleep(for: .seconds(seconds))
+                        race.finish(.failure(MinutesError.timedOut))
+                    })
                 }
-                defer { group.cancelAll() }
-                guard let first = try await group.next() else { throw MinutesError.timedOut }
-                return first
+            } onCancel: {
+                race.finish(.failure(CancellationError()))
             }
         } catch let error as MinutesError {
             throw error
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             throw error.code == .timedOut ? MinutesError.timedOut : MinutesError.offline
+        } catch {
+            // Such as the sign-in server having a bad moment.
+            throw MinutesError.unavailable
         }
+    }
+}
+
+/// Resumes one continuation with whichever result comes first, and cancels the
+/// rest.
+private final class FirstAnswer<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, any Error>?
+    private var result: Result<Value, any Error>?
+    private var tasks: [Task<Void, Never>] = []
+
+    func wait(_ continuation: CheckedContinuation<Value, any Error>) {
+        let early = lock.withLock {
+            if result == nil { self.continuation = continuation }
+            return result
+        }
+        if let early { continuation.resume(with: early) }
+    }
+
+    func add(_ task: Task<Void, Never>) {
+        let isOver = lock.withLock {
+            tasks.append(task)
+            return result != nil
+        }
+        if isOver { task.cancel() }
+    }
+
+    func finish(_ result: Result<Value, any Error>) {
+        let (waiting, tasks) = lock.withLock {
+            guard self.result == nil else {
+                return (CheckedContinuation<Value, any Error>?.none, [Task<Void, Never>]())
+            }
+            self.result = result
+            defer { continuation = nil }
+            return (continuation, self.tasks)
+        }
+        tasks.forEach { $0.cancel() }
+        waiting?.resume(with: result)
     }
 }

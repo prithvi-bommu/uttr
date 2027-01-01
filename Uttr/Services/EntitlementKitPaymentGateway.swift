@@ -17,6 +17,7 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     private(set) var subscriptionStatus: SubscriptionStatus = .free
     let account: any AccountService
     let minutes: MinutesModel
+    let packs: PendingPacks
 
     private let config: PricingConfig
     private let mapper: SubscriptionStatusMapper
@@ -24,7 +25,7 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
     private let gateway: any BillingClient
     private let defaults: UserDefaults
     private let openURL: (URL) -> Void
-    private let pause: (Duration) async -> Void
+    private let pause: @MainActor (Duration) async -> Void
     private let logger = Logger(subsystem: "com.uttr.app", category: "payment")
 
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
@@ -38,17 +39,6 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
 
     /// How long to wait for a new purchase to appear after checkout.
     private static let confirmationDelays: [Duration] = [0, 1, 2, 3, 5, 8].map { .seconds($0) }
-
-    /// A pack being paid for in the browser, to know what to wait for on return.
-    private struct PendingPack: Codable {
-        let accountID: String
-        let paidSeconds: Int
-        let hadAccess: Bool
-        let started: Date
-    }
-
-    private static let pendingPackKey = "com.uttr.pendingMinutesPurchase"
-    private static let pendingPackLifetime: TimeInterval = 3600
 
     private static let installationIDKey = "com.uttr.installationID"
 
@@ -100,10 +90,11 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         minutes: MinutesModel? = nil,
         defaults: UserDefaults = .standard,
         openURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
-        pause: @escaping (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        pause: @escaping @MainActor (Duration) async -> Void = { @MainActor in try? await Task.sleep(for: $0) }
     ) {
         self.config = pricingConfig
         self.minutes = minutes ?? .offline(account: account, packs: pricingConfig.minutePacks)
+        self.packs = PendingPacks(defaults: defaults, minutes: self.minutes, pause: pause)
         self.mapper = SubscriptionStatusMapper(config: pricingConfig)
         self.billing = pricingConfig.webPurchaseURL.map { url in
             WebBillingConfiguration(
@@ -125,7 +116,9 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         subscriptionStatus = mapper.subscriptionStatus(from: gateway.status)
         observeGateway()
         self.minutes.hasPremiumAccess = { [weak self] in self?.subscriptionStatus.hasPremiumAccess == true }
+        self.minutes.onPaidBalance = { [packs] in packs.balanceSeen(accountID: $0, paidSeconds: $1) }
         account.onAccountChange = { [weak self] in
+            self?.minutes.accountChanged()
             Task { await self?.syncAccount() }
         }
     }
@@ -175,6 +168,8 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
                 guard account.state.account?.id == signedIn.id else { return }
             }
             defaults.set(signedIn.id, forKey: Self.billingAccountKey)
+            // A pack still due, from before a relaunch or an account change.
+            packs.checkInBackground(for: signedIn.id, immediately: true)
             guard gateway.appUserID != signedIn.id else { return }
             if await !switchBilling(to: signedIn.id) {
                 logger.warning("Could not switch billing to the account")
@@ -232,7 +227,7 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         try requireStillSignedIn(as: signedIn)
         if gateway.status.hasAccess { return .success }
         guard refreshed else { throw PaymentError.networkError }
-        defaults.removeObject(forKey: Self.pendingPackKey)
+        packs.otherCheckoutOpened()
 
         let link = WebPurchaseLinkBuilder.buildURL(
             configuration: billing, planID: product.plan.rawValue, appUserID: signedIn.id)
@@ -316,26 +311,33 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         // Checkout's success page sends the browser back here, possibly with a
         // redemption link attached.
         let returned = PurchaseReturnLink.parse(url, callbackScheme: config.callbackScheme)
-        if returned != .notPurchaseReturn, let pack = pendingPack {
-            logger.info("Returned from checkout for a pack of minutes")
-            if case .redemption(let redemptionURL) = returned {
-                return await confirm(pack, redemption: redemptionURL)
+        if returned != .notPurchaseReturn, packs.anyAwaitsReturn {
+            guard let id = account.state.account?.id else { return .minutesReturnedSignedOut }
+            if packs.record(for: id)?.awaitsReturn == true {
+                logger.info("Returned from checkout for a pack of minutes")
+                if case .redemption(let redemptionURL) = returned {
+                    return await confirmPack(accountID: id, redemption: redemptionURL)
+                }
+                return await confirmPack(accountID: id, redemption: nil)
             }
-            return await confirm(pack, redemption: nil)
         }
         switch returned {
         case .redemption(let redemptionURL):
             logger.info("Returned from checkout with a redemption link")
-            let outcome = await redeem(redemptionURL)
-            // An account's purchase needs no redemption, so look for it anyway.
-            if outcome == .failed || outcome == .redeemedWithoutAccess, await confirmSubscription() {
-                return .granted
+            return await unlessAPackArrived {
+                let outcome = await self.redeem(redemptionURL)
+                // An account's purchase needs no redemption, so look for it anyway.
+                if outcome == .failed || outcome == .redeemedWithoutAccess, await self.confirmSubscription() {
+                    return .granted
+                }
+                return outcome
             }
-            return outcome
         case .missingRedemptionLink:
             logger.info("Returned from checkout")
-            if await confirmSubscription() { return .granted }
-            return account.state.account == nil ? .returnedWhileSignedOut : .subscriptionPending
+            return await unlessAPackArrived {
+                if await self.confirmSubscription() { return .granted }
+                return self.account.state.account == nil ? .returnedWhileSignedOut : .subscriptionPending
+            }
         case .notPurchaseReturn:
             break
         }
@@ -400,11 +402,9 @@ extension EntitlementKitPaymentGateway {
             configuration: billing, planID: pack.packageID, appUserID: signedIn.id
         ) {
         case .success(let url):
-            let pending = PendingPack(
-                accountID: signedIn.id, paidSeconds: status.paidSeconds,
-                hadAccess: subscriptionStatus.hasPremiumAccess, started: Date())
-            let encoded = (try? JSONEncoder().encode(pending)).flatMap { String(data: $0, encoding: .utf8) }
-            defaults.set(encoded, forKey: Self.pendingPackKey)
+            packs.checkoutOpened(
+                for: pack, accountID: signedIn.id, paidSeconds: status.paidSeconds,
+                hadAccess: subscriptionStatus.hasPremiumAccess)
             openURL(url)
             return .pending
         case .failure(let error):
@@ -413,29 +413,40 @@ extension EntitlementKitPaymentGateway {
         }
     }
 
-    private var pendingPack: PendingPack? {
-        guard let stored = defaults.string(forKey: Self.pendingPackKey),
-              let pending = try? JSONDecoder().decode(PendingPack.self, from: Data(stored.utf8)),
-              Date().timeIntervalSince(pending.started) < Self.pendingPackLifetime
-        else { return nil }
-        return pending
-    }
+    /// Waits a little for the balance to go up, then leaves it to the
+    /// background and to later refreshes. Opening checkout was never a grant.
+    private func confirmPack(accountID: String, redemption: URL?) async -> RedemptionOutcome {
+        guard let record = packs.record(for: accountID) else { return .minutesPending }
+        // Already reported, by a refresh that got there first.
+        if !record.isWaiting, redemption == nil { return .notRedemptionLink }
 
-    /// Waits for the balance to go up. Opening checkout was never a grant.
-    private func confirm(_ pack: PendingPack, redemption: URL?) async -> RedemptionOutcome {
-        for delay in Self.confirmationDelays {
+        packs.beginWaiting()
+        defer { packs.endWaiting() }
+        for delay in Self.confirmationDelays where packs.record(for: accountID)?.isWaiting == true {
             await pause(delay)
             guard let signedIn = account.state.account else { return .minutesReturnedSignedOut }
-            guard signedIn.id == pack.accountID else { break }
-            if let status = await minutes.refresh(), status.paidSeconds > pack.paidSeconds {
-                defaults.removeObject(forKey: Self.pendingPackKey)
-                minutes.acquired()
-                return .minutesAdded(paidSeconds: status.paidSeconds, switched: !minutes.offersSwitch)
-            }
+            guard signedIn.id == accountID else { break }
+            await packs.look(for: accountID)
+            if let arrived = packs.claim(accountID) { return arrived }
         }
-        defaults.removeObject(forKey: Self.pendingPackKey)
         // The return may be for a subscription after all.
-        if let redemption, !pack.hadAccess, await redeem(redemption) == .granted { return .granted }
+        if let redemption, !record.hadAccess, await redeem(redemption) == .granted { return .granted }
+        guard record.isWaiting else { return .notRedemptionLink }
+        packs.checkInBackground(for: accountID)
         return .minutesPending
+    }
+
+    /// For a return taken to be about a subscription: if a pack that was still
+    /// due turns up meanwhile, that is what the customer paid for.
+    private func unlessAPackArrived(
+        _ subscription: () async -> RedemptionOutcome
+    ) async -> RedemptionOutcome {
+        let id = account.state.account?.id
+        packs.beginWaiting()
+        defer { packs.endWaiting() }
+        let outcome = await subscription()
+        guard outcome != .granted, let id else { return outcome }
+        if packs.record(for: id)?.isWaiting == true { await packs.look(for: id) }
+        return packs.claim(id) ?? outcome
     }
 }

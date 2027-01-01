@@ -81,9 +81,70 @@ struct MinutesClientTests {
     func noToken() async {
         let server = FakeMinutesServer()
         let client = MinutesClient(
-            baseURL: minutesBase, accessToken: { throw AccessTokenError.accountNotSignedIn }, http: server)
+            baseURL: minutesBase, accessToken: { throw MinutesError.signedOut }, http: server)
         await #expect(throws: MinutesError.signedOut) { try await client.status() }
         #expect(server.requests.isEmpty)
+    }
+
+    private func status(
+        token: @escaping MinutesClient.AccessToken, server: FakeMinutesServer
+    ) async throws -> MinutesStatus {
+        try await MinutesClient(baseURL: minutesBase, accessToken: token, http: server).status()
+    }
+
+    @Test("a renewal that stalls is cut off by the deadline, and nothing is uploaded later")
+    func stalledToken() async throws {
+        let server = FakeMinutesServer()
+        // Ignores cancellation, as waiting on another task's renewal does.
+        let client = MinutesClient(
+            baseURL: minutesBase,
+            accessToken: {
+                await Task.detached { try? await Task.sleep(for: .milliseconds(600)) }.value
+                return "token-a"
+            },
+            http: server)
+        let started = ContinuousClock.now
+
+        await #expect(throws: MinutesError.timedOut) {
+            try await client.transcribe(wav: Data(count: 100), cleanup: true, timeout: 0.1)
+        }
+
+        #expect(ContinuousClock.now - started < .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test("cancelling while the session renews is a cancellation, not a sign-in problem")
+    func cancelled() async {
+        let server = FakeMinutesServer()
+        await #expect(throws: CancellationError.self) {
+            try await status(token: { throw CancellationError() }, server: server)
+        }
+        await #expect(throws: CancellationError.self) {
+            try await status(token: { throw URLError(.cancelled) }, server: server)
+        }
+        let task = Task {
+            try await status(
+                token: {
+                    try await Task.sleep(for: .seconds(30))
+                    return nil
+                }, server: server)
+        }
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test("a passing sign-in server error is not reported as signed out")
+    func temporary() async {
+        struct ServerTrouble: Error {}
+        let server = FakeMinutesServer()
+        await #expect(throws: MinutesError.unavailable) {
+            try await status(token: { throw ServerTrouble() }, server: server)
+        }
+        await #expect(throws: MinutesError.offline) {
+            try await status(token: { throw URLError(.notConnectedToInternet) }, server: server)
+        }
     }
 
     @Test("the wait grows with the recording but stays under two minutes")

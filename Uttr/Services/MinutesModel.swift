@@ -13,10 +13,21 @@ final class MinutesModel {
         fileprivate let accountKey: String
     }
 
-    private struct Announced: Hashable {
-        let accountKey: String
-        let error: MinutesError
+    /// The failures only the user can put right, so worth an alert. The rest
+    /// show as a line in the menu.
+    enum AlertCause: String {
+        case minutes, signIn
+
+        init?(_ error: MinutesError) {
+            switch error {
+            case .noMinutes, .notEnoughForRecording: self = .minutes
+            case .signedOut, .unauthorized: self = .signIn
+            default: return nil
+            }
+        }
     }
+
+    private static let alertedKey = "com.uttr.minutesAlerted"
 
     let account: any AccountService
     let packs: [MinutePack]
@@ -33,6 +44,8 @@ final class MinutesModel {
     @ObservationIgnored var configStore: ConfigurationStore?
     @ObservationIgnored var hasPremiumAccess: () -> Bool = { false }
     @ObservationIgnored var onSelectionChanged: () -> Void = {}
+    /// A fresh paid balance of the signed-in account.
+    @ObservationIgnored var onPaidBalance: (_ accountID: String, _ paidSeconds: Int) -> Void = { _, _ in }
     /// Tells the user why minutes were not used.
     @ObservationIgnored var announce: (Problem) -> Void = { _ in }
 
@@ -41,7 +54,11 @@ final class MinutesModel {
     @ObservationIgnored private let tokens: any AccessTokenProviding
     @ObservationIgnored let http: any HTTPRequesting
     @ObservationIgnored private var latestRequest: [String: Int] = [:]
-    @ObservationIgnored private var announced: Set<Announced> = []
+    /// Causes already alerted about and not yet put right, with the usable
+    /// seconds then. Kept across launches.
+    @ObservationIgnored private var alerted: [String: Int]
+    @ObservationIgnored private let memory: UserDefaults?
+    @ObservationIgnored private var wasSignedOut = false
     @ObservationIgnored private var unannounced: Problem?
 
     init(
@@ -50,8 +67,13 @@ final class MinutesModel {
         packs: [MinutePack],
         baseURL: URL,
         headers: [String: String] = [:],
-        http: any HTTPRequesting
+        http: any HTTPRequesting,
+        memory: UserDefaults? = nil
     ) {
+        self.memory = memory
+        self.alerted = memory?.string(forKey: Self.alertedKey)
+            .flatMap { try? JSONDecoder().decode([String: Int].self, from: Data($0.utf8)) } ?? [:]
+        self.wasSignedOut = account.state == .signedOut
         self.account = account
         self.tokens = tokens
         self.packs = packs
@@ -130,9 +152,15 @@ final class MinutesModel {
         latestRequest[key] = request
         do {
             let status = try await client(for: id).status()
-            guard accountID == id, latestRequest[key] == request else { return nil }
+            guard accountID == id else { return nil }
+            // A newer request is out: this caller gets its answer, unsaved.
+            guard latestRequest[key] == request else { return status }
             statuses[key] = status
             reachable.insert(key)
+            if let id {
+                noteUsable(status.usableSeconds(), for: key)
+                onPaidBalance(id, status.paidSeconds)
+            }
             return status
         } catch {
             guard latestRequest[key] == request else { return nil }
@@ -172,7 +200,7 @@ final class MinutesModel {
     func acquired() {
         problem = nil
         unannounced = nil
-        announced = []
+        forget(Self.mark(.minutes, accountKey))
         guard let settings = configStore?.settings else { return }
         let ownKeyWorks = hasPremiumAccess()
             && CloudTranscriberFactory.make(config: settings.cloudTranscription) != nil
@@ -218,7 +246,6 @@ final class MinutesModel {
         case .transcribed(let balance):
             problem = nil
             unannounced = nil
-            announced = []
             if var status = statuses[key] {
                 status.paidSeconds = balance.paidSeconds
                 status.trialSeconds = balance.trialSeconds
@@ -228,11 +255,56 @@ final class MinutesModel {
         case .failed(let error, let charged):
             let failure = Problem(error: error, charged: charged, accountKey: key)
             problem = failure
-            if announced.insert(Announced(accountKey: key, error: error)).inserted {
+            if let cause = AlertCause(error), alerted[Self.mark(cause, key)] == nil {
+                alerted[Self.mark(cause, key)] = statuses[key]?.usableSeconds() ?? Int.max
+                remember()
                 unannounced = failure
+            } else {
+                unannounced = nil
             }
         }
         Task { await refresh() }
+    }
+
+    /// Signing in again puts a sign-in problem right.
+    func accountChanged() {
+        switch account.state {
+        case .signedOut, .signingIn:
+            wasSignedOut = true
+        case .signedIn:
+            guard wasSignedOut else { return }
+            wasSignedOut = false
+            alerted.keys.filter { $0.hasPrefix(AlertCause.signIn.rawValue) }.forEach(forget)
+        case .restoring:
+            break
+        }
+    }
+
+    /// One sign-in mark for everyone: a signed-out dictation has no account.
+    private static func mark(_ cause: AlertCause, _ accountKey: String) -> String {
+        cause == .signIn ? cause.rawValue : "\(cause.rawValue):\(accountKey)"
+    }
+
+    /// More to use than at the alert means minutes were added.
+    private func noteUsable(_ seconds: Int, for key: String) {
+        let mark = Self.mark(.minutes, key)
+        guard let then = alerted[mark] else { return }
+        if seconds > then, then != Int.max {
+            forget(mark)
+        } else {
+            alerted[mark] = min(then, seconds)
+            remember()
+        }
+    }
+
+    private func forget(_ mark: String) {
+        alerted[mark] = nil
+        remember()
+    }
+
+    private func remember() {
+        let encoded = (try? JSONEncoder().encode(alerted)).flatMap { String(data: $0, encoding: .utf8) }
+        memory?.set(encoded, forKey: Self.alertedKey)
     }
 
     /// Called after the text has been pasted, so a message cannot get in the way.
@@ -248,7 +320,11 @@ final class MinutesModel {
             baseURL: baseURL, headers: headers,
             accessToken: {
                 guard let id else { return nil }
-                return try await tokens.accessToken(for: id)
+                do {
+                    return try await tokens.accessToken(for: id)
+                } catch is AccessTokenError {
+                    throw MinutesError.signedOut
+                }
             },
             http: http)
     }

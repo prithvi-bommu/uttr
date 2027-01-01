@@ -82,23 +82,6 @@ struct MinutesDictationTests {
         #expect(harness.server.uploads.isEmpty)
     }
 
-    @Test("each reason is said once until a dictation works again")
-    func onceOnly() async throws {
-        let harness = try await harness(paid: 600)
-        harness.server.transcribeFailures = [("no_minutes", 402), ("no_minutes", 402), nil, ("no_minutes", 402)]
-        for _ in 1...2 {
-            _ = try? await harness.dictate()
-            harness.minutes.announceIfNeeded()
-        }
-        #expect(harness.announced == [.noMinutes])
-        #expect(harness.minutes.currentProblem?.error == .noMinutes)
-        _ = try await harness.dictate()
-        #expect(harness.minutes.currentProblem == nil)
-        _ = try? await harness.dictate()
-        harness.minutes.announceIfNeeded()
-        #expect(harness.announced == [.noMinutes, .noMinutes])
-    }
-
     @Test("a failed dictation is transcribed on device", arguments: [
         ("account_limit", 429), ("service_limit", 503), ("transcription_failed", 502), ("no_minutes", 402),
     ])
