@@ -13,8 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         Task { @MainActor in
             for url in urls {
-                let outcome = await AppEnvironment.shared.paymentGateway.handleCallbackURL(url)
-                PurchaseFeedback.present(outcome)
+                let gateway = AppEnvironment.shared.paymentGateway
+                let outcome = await gateway.handleCallbackURL(url)
+                PurchaseFeedback.present(outcome) { gateway.minutes.useMinutes() }
             }
         }
     }

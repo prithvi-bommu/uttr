@@ -5,12 +5,17 @@ import OSLog
 final class AppEnvironment {
     static let shared = AppEnvironment()
 
+    /// Unit tests run inside the app. They must not touch the sign-in, settings,
+    /// saved subscription, login item or servers of whoever runs them.
+    static let isUnitTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     let appState = AppState()
-    let configStore = ConfigurationStore()
+    let configStore = AppEnvironment.makeConfigStore()
     let permissionService: PermissionChecking = RealPermissionService()
     let hotkeyService: HotkeyServiceProtocol = EventTapHotkeyService()
     let loginItemService: LoginItemManaging = SMAppServiceLoginItem()
-    let updaterService: UpdaterServicing = SparkleUpdaterService()
+    let updaterService: UpdaterServicing = AppEnvironment.isUnitTesting
+        ? InactiveUpdater() : SparkleUpdaterService()
     let transcriptionCoordinator = TranscriptionCoordinator()
     let dictationMetrics = DictationMetrics()
     let paymentGateway: any PaymentGateway
@@ -19,14 +24,25 @@ final class AppEnvironment {
     private(set) var dictationController: DictationController!
     private let logger = Logger(subsystem: "com.uttr.app", category: "app")
 
-    /// Unit tests run inside the app. They must not touch the sign-in, saved
-    /// subscription or billing account of whoever runs them.
+    private static func makeConfigStore() -> ConfigurationStore {
+        guard isUnitTesting else { return ConfigurationStore() }
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("uttr-tests-\(UUID().uuidString)", isDirectory: true)
+        return ConfigurationStore(
+            configURL: directory.appendingPathComponent("config.json"), fileSystem: RealFileSystem())
+    }
+
     private static func makePaymentGateway() -> EntitlementKitPaymentGateway {
-        let isUnitTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        let gateway = EntitlementKitPaymentGateway(
-            pricingConfig: PricingConfigLoader.load(),
-            account: isUnitTesting ? SupabaseAccountService.isolated() : SupabaseAccountService()
-        )
+        let config = PricingConfigLoader.load()
+        let account = isUnitTesting ? SupabaseAccountService.isolated() : SupabaseAccountService()
+        let minutes = isUnitTesting
+            ? MinutesModel.offline(account: account, packs: config.minutePacks)
+            : MinutesModel(
+                account: account, tokens: account, packs: config.minutePacks,
+                baseURL: SupabaseProject.minutesURL,
+                headers: ["apikey": SupabaseProject.publishableKey],
+                http: URLSessionHTTPRequester())
+        let gateway = EntitlementKitPaymentGateway(pricingConfig: config, account: account, minutes: minutes)
         if !isUnitTesting {
             Task { await gateway.configure() }
         }
@@ -52,6 +68,8 @@ final class AppEnvironment {
             },
             cloudPolisherProvider: { [configStore, gateway, transcriptionCoordinator] in
                 guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
+                // Minutes tidy the text on the server: never a second time here.
+                guard !transcriptionCoordinator.lastTranscriptWasCleaned else { return nil }
                 let config = configStore.settings.cloudPolish
                 // Asked after transcription, so this is the engine that
                 // produced the transcript about to be polished.
@@ -73,6 +91,9 @@ final class AppEnvironment {
             }
         )
         wireTranscriptionCallbacks(gateway: gateway)
+        wireMinutes(gateway.minutes)
+        // Nothing below runs in the test host.
+        guard !Self.isUnitTesting else { return }
         configureTranscription()
         Task { [recorder] in await recorder.prewarm() }
         startHotkeyService()
@@ -97,13 +118,41 @@ final class AppEnvironment {
         transcriptionCoordinator.onSourceChange = { [weak self] source in
             self?.recordingIndicator.sourceChanged(source)
         }
-        transcriptionCoordinator.cloudTranscriberProvider = { [configStore, gateway] in
-            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
-            return CloudTranscriberFactory.make(config: configStore.settings.cloudTranscription)
+        transcriptionCoordinator.cloudTranscriberProvider = { [configStore, gateway, transcriptionCoordinator] in
+            CloudRoute.transcriber(
+                config: configStore.settings.cloudTranscription,
+                mode: transcriptionCoordinator.dictationMode,
+                hasPremiumAccess: gateway.subscriptionStatus.hasPremiumAccess,
+                minutes: gateway.minutes)
         }
         transcriptionCoordinator.streamingSessionProvider = { [configStore, gateway] in
-            guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
-            return StreamingTranscriberFactory.make(config: configStore.settings.cloudTranscription)
+            CloudRoute.stream(
+                config: configStore.settings.cloudTranscription,
+                hasPremiumAccess: gateway.subscriptionStatus.hasPremiumAccess)
+        }
+    }
+
+    private func wireMinutes(_ minutes: MinutesModel) {
+        minutes.configStore = configStore
+        minutes.onSelectionChanged = { [weak self] in self?.configureTranscription() }
+        minutes.announce = { [weak self] problem in self?.announce(problem) }
+        dictationController.onDictationFinished = { [weak minutes] in minutes?.announceIfNeeded() }
+    }
+
+    private func announce(_ problem: MinutesModel.Problem) {
+        let gateway = paymentGateway
+        Task { @MainActor in
+            // Let the paste land before a window takes the focus.
+            try? await Task.sleep(for: .seconds(1))
+            let message = MinutesNotice.message(for: problem.error, charged: problem.charged)
+            let offered = gateway.minutes.isOffered ? gateway.minutes.packs : []
+            guard let pack = MinutesNotice.present(message, packs: offered) else { return }
+            do {
+                _ = try await gateway.purchasePack(pack)
+            } catch {
+                _ = MinutesNotice.present(
+                    .init(title: "Couldn\u{2019}t open checkout", body: error.localizedDescription), packs: [])
+            }
         }
     }
 
@@ -271,4 +320,13 @@ final class AppEnvironment {
         hotkeyService.cancelCapture()
         appState.handle(.cancelHotkeyCapture)
     }
+}
+
+/// Stands in for Sparkle in the test host, which must not check for updates.
+@MainActor
+private final class InactiveUpdater: UpdaterServicing {
+    var automaticallyChecksForUpdates = false
+    let canCheckForUpdates = false
+    let lastUpdateCheckDate: Date? = nil
+    func checkForUpdates() {}
 }

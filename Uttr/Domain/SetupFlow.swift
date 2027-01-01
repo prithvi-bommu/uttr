@@ -138,7 +138,9 @@ enum AudioPrivacy: Equatable, Sendable {
 
     init(settings: UttrSettings) {
         if settings.transcriptionEngine == .cloud {
-            self = .cloud(provider: settings.cloudTranscription.provider.displayName)
+            let cloud = settings.cloudTranscription
+            self = .cloud(provider: cloud.source == .minutes
+                ? "Uttr\u{2019}s server and OpenAI" : cloud.provider.displayName)
         } else {
             self = .onDevice
         }

@@ -25,6 +25,14 @@ struct UttrPaywallView: View {
                 } else {
                     planList
                 }
+                if paymentGateway.minutes.isOffered {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Uttr minutes")
+                            .font(.title2.bold())
+                        MinutesOfferView(model: model)
+                    }
+                }
                 if model.checkoutStarted {
                     waitingNotice
                 }
@@ -40,6 +48,9 @@ struct UttrPaywallView: View {
         .frame(minWidth: 440, minHeight: 540)
         .task { await model.load() }
         .onDisappear { model.abandonSignIn() }
+        .onChange(of: paymentGateway.minutes.status?.paidSeconds) { old, new in
+            if model.packCheckoutStarted, let old, let new, new > old { onDismiss?() }
+        }
         .onChange(of: hasPremiumAccess) { _, unlocked in
             if unlocked { onDismiss?() }
         }

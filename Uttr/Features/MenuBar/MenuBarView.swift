@@ -39,6 +39,17 @@ struct MenuBarView: View {
             }
         }
 
+        if let problem = paymentGateway?.minutes.currentProblem {
+            let message = MinutesNotice.message(for: problem.error)
+            Divider()
+            Text("\(message.title): transcribing on this Mac")
+            if message.offersPacks, paymentGateway?.minutes.isOffered == true {
+                Button("Get More Minutes\u{2026}") {
+                    openSettingsAndFocus()
+                }
+            }
+        }
+
         if paymentGateway?.subscriptionStatus.hasPremiumAccess != true {
             Divider()
             Button("✦ Upgrade to Uttr Pro…") {

@@ -99,6 +99,11 @@ enum RedemptionOutcome: Equatable, Sendable {
     case subscriptionPending
     /// The browser returned to Uttr after checkout, but nobody is signed in.
     case returnedWhileSignedOut
+    /// A pack arrived. `switched` says dictation now uses minutes.
+    case minutesAdded(paidSeconds: Int, switched: Bool)
+    /// Back from paying for a pack that does not show yet.
+    case minutesPending
+    case minutesReturnedSignedOut
 }
 
 /// The link RevenueCat's checkout success page redirects to:
@@ -148,6 +153,7 @@ enum PaymentError: LocalizedError, Equatable, Sendable {
     case signInRequired
     case accountChanged
     case productNotFound
+    case minutesUnavailable
     case purchaseFailed(String)
     case networkError
 
@@ -156,6 +162,8 @@ enum PaymentError: LocalizedError, Equatable, Sendable {
         case .signInRequired: "Sign in first."
         case .accountChanged: "Your account changed. Choose a plan again."
         case .productNotFound: "The requested product could not be found."
+        case .minutesUnavailable:
+            "Couldn\u{2019}t reach Uttr minutes. Check your connection and try again."
         case .purchaseFailed(let reason): "Purchase failed: \(reason)"
         case .networkError: "Couldn\u{2019}t check your subscription. Check your connection and try again."
         }

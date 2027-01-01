@@ -8,6 +8,8 @@ enum PurchaseFeedback {
         let title: String
         let body: String
         let isError: Bool
+        /// Adds a button that switches dictation to minutes.
+        var offersMinutes = false
     }
 
     /// nil for URLs that are not purchase related, which stay silent.
@@ -40,6 +42,8 @@ enum PurchaseFeedback {
                 body: "If you just paid, it can take a minute to show. Then choose Restore "
                     + "in Settings \u{2192} Subscription.",
                 isError: false)
+        case .minutesAdded, .minutesPending, .minutesReturnedSignedOut:
+            return packMessage(for: outcome)
         case .returnedWhileSignedOut:
             return Message(
                 title: "Sign in to use Uttr Pro",
@@ -48,16 +52,48 @@ enum PurchaseFeedback {
         }
     }
 
+    private static func packMessage(for outcome: RedemptionOutcome) -> Message? {
+        switch outcome {
+        case .minutesAdded(let seconds, let switched):
+            let balance = "You have \(MinutesModel.text(forSeconds: seconds)) of Uttr minutes."
+            return Message(
+                title: "Minutes added",
+                body: balance + (switched
+                    ? " Dictation now uses them."
+                    : " Dictation still uses your own API key."),
+                isError: false, offersMinutes: !switched)
+        case .minutesPending:
+            return Message(
+                title: "Your minutes will appear shortly",
+                body: "If you paid, they can take a few minutes. Check the balance in Settings "
+                    + "\u{2192} Subscription.",
+                isError: false)
+        case .minutesReturnedSignedOut:
+            return Message(
+                title: "Sign in to see your minutes",
+                body: "Sign in with the account you bought them with, in Settings \u{2192} Subscription.",
+                isError: false)
+        default:
+            return nil
+        }
+    }
+
     /// Brings Uttr forward (it has no Dock icon) and shows the message.
     @MainActor
-    static func present(_ outcome: RedemptionOutcome) {
+    static func present(_ outcome: RedemptionOutcome, useMinutes: () -> Void = {}) {
         guard let message = message(for: outcome) else { return }
         NSApplication.shared.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = message.title
         alert.informativeText = message.body
         alert.alertStyle = message.isError ? .warning : .informational
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
+        if message.offersMinutes {
+            alert.addButton(withTitle: "Use Uttr Minutes")
+            alert.addButton(withTitle: "Keep My API Key")
+            if alert.runModal() == .alertFirstButtonReturn { useMinutes() }
+        } else {
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
     }
 }

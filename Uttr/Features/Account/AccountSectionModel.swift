@@ -57,6 +57,9 @@ final class AccountSectionModel {
         } else if paymentGateway.subscriptionStatus.hasPremiumAccess {
             warning += "\n\nAny time left on a cancelled plan is lost: Uttr Pro ends now."
         }
+        if let minutes = paymentGateway.minutes.deletionWarning {
+            warning += "\n\n" + minutes
+        }
         return warning
     }
 

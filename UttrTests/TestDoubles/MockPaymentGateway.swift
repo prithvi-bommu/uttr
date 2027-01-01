@@ -6,6 +6,8 @@ final class MockPaymentGateway: PaymentGateway {
     var subscriptionStatus: SubscriptionStatus = .free
     var subscriptionManagementURL: URL?
     let account: any AccountService = FakeAccountService()
+    private(set) lazy var minutes = MinutesModel.offline(account: account)
+    var purchasedPacks: [MinutePack] = []
     var restoreResult: RestoreResult = .restored
     var syncCount = 0
 
@@ -29,6 +31,12 @@ final class MockPaymentGateway: PaymentGateway {
         if let error = purchaseError {
             throw error
         }
+        return purchaseResult
+    }
+
+    func purchasePack(_ pack: MinutePack) async throws -> PurchaseResult {
+        purchasedPacks.append(pack)
+        if let purchaseError { throw purchaseError }
         return purchaseResult
     }
 

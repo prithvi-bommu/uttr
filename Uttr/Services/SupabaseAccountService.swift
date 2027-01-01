@@ -9,6 +9,8 @@ enum SupabaseProject {
     static let publishableKey = "sb_publishable_h9L9jL-F_BzjeO_hoidpyg_Nb_iy-mM"
     static let callbackScheme = "uttr"
     static let redirectURL = URL(string: "uttr://auth-callback")!
+    static let minutesURL = URL(
+        string: "https://pnwgvugtffgluvkhgcaz.supabase.co/functions/v1/minutes")!
     static let deleteAccountURL = URL(
         string: "https://pnwgvugtffgluvkhgcaz.supabase.co/functions/v1/delete-account")!
 }
@@ -17,7 +19,7 @@ enum SupabaseProject {
 /// The session lives in the Keychain. No logger is given to the SDK, which
 /// would otherwise log tokens and callback URLs.
 @MainActor @Observable
-final class SupabaseAccountService: AccountService {
+final class SupabaseAccountService: AccountService, AccessTokenProviding {
     private(set) var state: AccountState = .restoring
     @ObservationIgnored var onAccountChange: (@MainActor () -> Void)?
 
@@ -109,6 +111,18 @@ final class SupabaseAccountService: AccountService {
         // is removed before the server is told, so this works offline too.
         try? await client.signOut(scope: .local)
         apply(client.currentSession)
+    }
+
+    // MARK: - Access token
+
+    func accessToken(for accountID: String) async throws -> String {
+        guard state.account?.id == accountID else { throw AccessTokenError.accountNotSignedIn }
+        // Renews an expired session.
+        let session = try await client.session
+        guard session.user.id.uuidString.lowercased() == accountID, state.account?.id == accountID else {
+            throw AccessTokenError.accountNotSignedIn
+        }
+        return session.accessToken
     }
 
     // MARK: - Connecting another sign-in

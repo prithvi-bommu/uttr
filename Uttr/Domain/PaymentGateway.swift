@@ -7,6 +7,9 @@ protocol PaymentGateway: AnyObject {
     /// The account that purchases belong to.
     var account: any AccountService { get }
 
+    /// Prepaid minutes, which need no subscription.
+    var minutes: MinutesModel { get }
+
     /// Where the customer manages or cancels a subscription. `nil` when
     /// neither the provider nor the build has a link.
     var subscriptionManagementURL: URL? { get }
@@ -16,6 +19,9 @@ protocol PaymentGateway: AnyObject {
     func configure() async
     /// Throws `PaymentError.signInRequired` when signed out.
     func purchase(_ product: SubscriptionProduct) async throws -> PurchaseResult
+    /// Opens checkout for a pack of minutes, subscribed or not. Throws
+    /// `PaymentError.signInRequired` when signed out.
+    func purchasePack(_ pack: MinutePack) async throws -> PurchaseResult
     /// Asks the provider what the signed-in account owns. Throws
     /// `PaymentError.signInRequired` when signed out.
     func restorePurchases() async throws -> RestoreResult

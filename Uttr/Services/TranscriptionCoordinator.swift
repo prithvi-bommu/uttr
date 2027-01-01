@@ -50,6 +50,11 @@ final class TranscriptionCoordinator {
     /// Engine that produced the most recent transcript (for metrics).
     @ObservationIgnored private(set) var lastTranscriptionEngineID: TranscriptionEngineID?
 
+    /// The last transcript came back from the cloud already cleaned up.
+    @ObservationIgnored private(set) var lastTranscriptWasCleaned = false
+    /// What the dictation in progress is for. AI Content never uses minutes.
+    @ObservationIgnored private(set) var dictationMode: DictationMode = .dictation
+
     /// Returns the cloud transcriber when it may be used right now, or nil.
     /// The Uttr Pro gate lives in this closure (AppEnvironment), so it is
     /// re-checked on every dictation.
@@ -169,7 +174,8 @@ final class TranscriptionCoordinator {
     /// Called when recording starts. With live transcription available,
     /// opens the stream and returns where the recorder should send live
     /// audio; otherwise warms the upload connection and returns nil.
-    func beginDictation() -> LiveAudioSink? {
+    func beginDictation(mode: DictationMode = .dictation) -> LiveAudioSink? {
+        dictationMode = mode
         cancelStreaming()
         if usesCloud, let stream = streamingSessionProvider() {
             activeStream = stream
@@ -190,6 +196,7 @@ final class TranscriptionCoordinator {
     /// Throws `UttrError.engineNotReady` when no engine is configured/ready.
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         defer { onSourceChange(nil) }
+        lastTranscriptWasCleaned = false
         if let stream = activeStream {
             activeStream = nil
             onSourceChange(.cloud(provider: stream.providerName))
@@ -211,11 +218,12 @@ final class TranscriptionCoordinator {
             onSourceChange(.cloud(provider: cloud.providerName))
             let start = Date()
             do {
-                let text = try await CloudAudioChunker.transcribe(audio, using: cloud)
+                let text = try await cloud.transcribeRecording(audio)
                 let ms = Int(Date().timeIntervalSince(start) * 1000)
                 logger.info(
                     "Cloud transcription (\(cloud.providerName, privacy: .public)) in \(ms, privacy: .public) ms")
                 lastTranscriptionEngineID = .cloud
+                lastTranscriptWasCleaned = cloud.cleansText
                 return text
             } catch {
                 // A cancelled dictation must not fall through to a local run.

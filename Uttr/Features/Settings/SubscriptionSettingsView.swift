@@ -5,9 +5,11 @@ struct SubscriptionSettingsView: View {
     @State private var showPaywall = false
     @State private var model: AccountSectionModel
     @State private var confirmingDeletion = false
+    @State private var minutesModel: PaywallModel
 
     init(paymentGateway: any PaymentGateway) {
         self.paymentGateway = paymentGateway
+        _minutesModel = State(initialValue: PaywallModel(paymentGateway: paymentGateway))
         _model = State(initialValue: AccountSectionModel(paymentGateway: paymentGateway))
     }
 
@@ -56,6 +58,15 @@ struct SubscriptionSettingsView: View {
                 }
             }
 
+            if paymentGateway.minutes.isShown {
+                Section("Uttr minutes") {
+                    MinutesBalanceView(minutes: paymentGateway.minutes)
+                    if paymentGateway.minutes.isOffered {
+                        MinutesOfferView(model: minutesModel)
+                    }
+                }
+            }
+
             accountSection
 
             // Last, and in its own section, so it is not mistaken for Sign Out.
@@ -68,6 +79,14 @@ struct SubscriptionSettingsView: View {
         .task(id: paymentGateway.subscriptionStatus.displayName) {
             await paymentGateway.refreshManagementURL()
         }
+        // On opening, and again for whoever signs in.
+        .task(id: model.account.state.account?.id) {
+            await paymentGateway.minutes.refresh()
+        }
+        .onChange(of: paymentGateway.minutes.status?.paidSeconds) { old, new in
+            if let old, let new, new > old { minutesModel.packArrived() }
+        }
+        .onDisappear { minutesModel.abandonSignIn() }
         .alert("Delete your Uttr account?", isPresented: $confirmingDeletion) {
             Button("Delete Account", role: .destructive) {
                 Task { await model.deleteAccount() }
