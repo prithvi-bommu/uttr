@@ -77,7 +77,7 @@ struct CleanupSettingsView: View {
             if !hasPremiumAccess {
                 ProFeatureBanner(
                     message: "AI Cleanup sends the transcript text to OpenAI, Anthropic or Gemini to "
-                        + "fix punctuation and wording. Upgrade to Uttr Pro to use it.",
+                        + "fix punctuation and wording. Uttr Pro lets you use it with your own API key.",
                     onUpgrade: paymentGateway == nil ? nil : { showPaywall = true })
             } else {
                 Toggle("Clean up with AI", isOn: aiBinding(\.enabled))

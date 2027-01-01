@@ -182,14 +182,14 @@ struct ProFeatureBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Uttr Pro Feature", systemImage: "lock.fill")
+            Label("Use your own API key with a plan", systemImage: "key.fill")
                 .font(.headline)
                 .foregroundStyle(.secondary)
             Text(message)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let onUpgrade {
-                Button("Upgrade to Uttr Pro", action: onUpgrade)
+                Button("See Plans\u{2026}", action: onUpgrade)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .padding(.top, 2)

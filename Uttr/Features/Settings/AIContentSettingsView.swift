@@ -25,7 +25,7 @@ struct AIContentSettingsView: View {
                     ProFeatureBanner(
                         message: "Hold ⌥A and speak a request (\u{201C}write an email to…\u{201D}). "
                             + "The AI\u{2019}s answer is pasted instead of your words. "
-                            + "Upgrade to Uttr Pro to use it.",
+                            + "Uttr Pro lets you use it with your own API key.",
                         onUpgrade: paymentGateway == nil ? nil : { showPaywall = true })
                 } else {
                     Toggle("Enable AI Content (⌥A)", isOn: Binding(

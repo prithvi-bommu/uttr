@@ -33,7 +33,7 @@ struct TranscriptionSettingsView: View {
                     }
                 )) {
                     Text("On device (WhisperKit)").tag(TranscriptionEngineSelection.whisperKit)
-                    Text(showsMinutes ? "Cloud (Uttr Pro or minutes)" : "Cloud (Uttr Pro)")
+                    Text(showsMinutes ? "Cloud (your own API key or minutes)" : "Cloud (your own API key)")
                         .tag(TranscriptionEngineSelection.cloud)
                     Text("Automatic").tag(TranscriptionEngineSelection.automatic)
                     Text("System Speech (experimental, macOS 26+)").tag(TranscriptionEngineSelection.systemSpeech)
@@ -137,8 +137,8 @@ struct TranscriptionSettingsView: View {
         if !hasPremiumAccess {
             Section("Cloud") {
                 ProFeatureBanner(
-                    message: "Cloud transcription uses OpenAI, Gemini or Meta Muse for higher accuracy. "
-                        + "Until you upgrade, Uttr keeps transcribing on device.",
+                    message: "Uttr Pro lets you use your own OpenAI, Gemini or Meta key for higher accuracy. "
+                        + "Until then, Uttr keeps transcribing on device.",
                     onUpgrade: upgradeAction)
             }
         } else {
