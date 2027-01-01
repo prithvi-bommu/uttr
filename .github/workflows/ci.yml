@@ -132,8 +132,9 @@ jobs:
           server=$!
           trap 'kill $server' EXIT
           url=http://127.0.0.1:8000/minutes
-          answer() { curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-connrefused --retry-delay 1 "$@"; }
-          test "$(answer -X POST $url/trial)" = 401
+          answer() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          # Retries only while it boots: curl would also retry the 503 below.
+          test "$(answer --retry 10 --retry-connrefused --retry-delay 1 -X POST $url/trial)" = 401
           test "$(answer $url)" = 503
 
   iphone:
