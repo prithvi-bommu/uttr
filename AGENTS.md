@@ -232,6 +232,20 @@ holds a `test_` key, any sandbox key (`_sb_`), a sandbox Web Purchase Link
   than reused: it stores a different JSON shape, and decoding it as an
   `EntitlementStatus` would silently downgrade an offline subscriber to `.free`.
 
+## Prepaid minutes (#108)
+
+Minutes are a fourth option beside the subscriptions: dictation through Uttr's
+own provider account. The provider key lives only in Supabase, never in an app.
+
+- The server is `supabase/functions/minutes/` and the `minutes_…` tables and
+  functions in `supabase/migrations/`. Read `docs/PREPAID_MINUTES.md` first.
+- Only the server changes a balance, through the SQL functions, which lock the
+  account's row. Apps never read the tables.
+- Never log or store audio, text, tokens or emails.
+- Keep `access` at `testers` until live payments are on: test cards are free.
+- A change to the deployed migration is a new migration file, and merging
+  deploys nothing.
+
 ## Prepaid minutes in the apps (#110)
 
 The server contract is `docs/PREPAID_MINUTES.md`.

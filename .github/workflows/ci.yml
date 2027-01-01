@@ -41,7 +41,12 @@ jobs:
           ./Scripts/lint.sh
 
       - name: Test server functions
-        run: node --experimental-strip-types --test supabase/functions/delete-account/delete-account.test.ts
+        run: |
+          node --experimental-strip-types --test \
+            supabase/functions/delete-account/delete-account.test.ts \
+            supabase/functions/minutes/minutes.test.ts
+          npm install --no-save --prefix "$RUNNER_TEMP/authjs" @supabase/auth-js@2.121.0
+          AUTH_JS="$RUNNER_TEMP/authjs" node --experimental-strip-types --test supabase/tests/minutes-tokens.test.ts
 
       - name: Build
         run: |
@@ -88,6 +93,51 @@ jobs:
             exit 1
           fi
           echo "No secrets detected."
+
+  # On Ubuntu, which has Postgres already, so the Mac checks are no slower.
+  server:
+    name: Server Database & Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Database tests
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          node --experimental-strip-types --test \
+            supabase/tests/minutes-db.test.ts \
+            supabase/tests/minutes-trial.test.ts
+
+      - name: Type-check the minutes function
+        run: deno check supabase/functions/minutes/index.ts
+
+      - name: Start the minutes function
+        # Nothing to talk to: this only shows that it boots and answers.
+        env:
+          SUPABASE_URL: http://127.0.0.1:1
+          SUPABASE_SERVICE_ROLE_KEY: placeholder
+        run: |
+          deno run --allow-net --allow-env supabase/functions/minutes/index.ts &
+          server=$!
+          trap 'kill $server' EXIT
+          url=http://127.0.0.1:8000/minutes
+          answer() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          # Retries only while it boots: curl would also retry the 503 below.
+          test "$(answer --retry 10 --retry-connrefused --retry-delay 1 -X POST $url/trial)" = 401
+          test "$(answer $url)" = 503
 
   iphone:
     name: iPhone Build & Test

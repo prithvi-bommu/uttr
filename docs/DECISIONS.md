@@ -252,3 +252,22 @@ Format defined in `UTTR_MASTER_AGENT_OPERATING_PROMPT.md`.
   - Purchase records at RevenueCat and Stripe are kept, and the app says so.
 - Consequences: The function is deployed by hand (`docs/ACCOUNT_DELETION.md`), so the repository and the deployed code can drift.
 
+## ADR-016: Prepaid minutes are kept by our server, in seconds
+
+- Date: 2026-12-31
+- Status: Accepted (issue #109). Not deployed yet.
+- Context: Some customers want cloud dictation without an API key or a subscription. That needs Uttr's own provider key, which an app must never hold, and a balance the customer cannot edit.
+- Decision:
+  - One Supabase Edge Function and a set of SQL functions. RevenueCat stays the record of payments; the balance lives in our database, credited by RevenueCat's webhook.
+  - Balances are whole seconds. A request holds seconds before the provider is called, then charges or gives them back. Holds count against the balance and against the spending limits.
+  - Length is measured from the audio, never taken from the app.
+  - Provider, models, rates, limits and access are settings in one row. Provider code sits behind one interface; OpenAI is the only one.
+  - Test-card and real minutes are separate balances, so sandbox purchases cannot be spent after going live.
+  - Empty transcripts are charged; failed transcriptions are not.
+  - A keyed hash of each sign-in identity that had a trial is kept after account deletion, and new trials are capped per day with their cost counted apart from paid cost.
+- Consequences:
+  - Audio passes through Uttr's server. The privacy policy must say so before launch.
+  - The function and migration are deployed by hand, so the repository and the deployed code can drift.
+  - The cost limits use estimated prices, so the provider account needs its own budget.
+  - Reserves take turns on one lock. Fine at this size.
+
