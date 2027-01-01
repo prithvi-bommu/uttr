@@ -41,7 +41,12 @@ jobs:
           ./Scripts/lint.sh
 
       - name: Test server functions
-        run: node --experimental-strip-types --test supabase/functions/delete-account/delete-account.test.ts
+        run: |
+          node --experimental-strip-types --test \
+            supabase/functions/delete-account/delete-account.test.ts \
+            supabase/functions/minutes/minutes.test.ts
+          npm install --no-save --prefix "$RUNNER_TEMP/authjs" @supabase/auth-js@2.121.0
+          AUTH_JS="$RUNNER_TEMP/authjs" node --experimental-strip-types --test supabase/tests/minutes-tokens.test.ts
 
       - name: Build
         run: |
