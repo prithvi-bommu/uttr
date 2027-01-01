@@ -95,22 +95,23 @@ struct MinutesClientTests {
     @Test("a renewal that stalls is cut off by the deadline, and nothing is uploaded later")
     func stalledToken() async throws {
         let server = FakeMinutesServer()
-        // Ignores cancellation, as waiting on another task's renewal does.
+        let (renewal, finishRenewal) = AsyncStream.makeStream(of: Void.self)
+        // Ignores cancellation, as waiting on another task's renewal does. It
+        // ends only when the test says, so the deadline must answer without it.
         let client = MinutesClient(
             baseURL: minutesBase,
             accessToken: {
-                await Task.detached { try? await Task.sleep(for: .milliseconds(600)) }.value
+                await Task.detached { for await _ in renewal {} }.value
                 return "token-a"
             },
             http: server)
-        let started = ContinuousClock.now
 
         await #expect(throws: MinutesError.timedOut) {
             try await client.transcribe(wav: Data(count: 100), cleanup: true, timeout: 0.1)
         }
 
-        #expect(ContinuousClock.now - started < .milliseconds(500))
-        try await Task.sleep(for: .milliseconds(800))
+        finishRenewal.finish()
+        try await Task.sleep(for: .milliseconds(300))
         #expect(server.requests.isEmpty)
     }
 
