@@ -248,7 +248,15 @@ No Supabase CLI is needed.
      ('PRODUCT ID OF THE $10 PACK', 60000);   -- 1,000 minutes
    ```
 
-   Do not attach these products to the `uttr_pro` entitlement.
+   Do not attach these products to the `uttr_pro` entitlement. Then check, or a
+   customer can reach the success page without being sold anything:
+
+   - Both products are **Consumable**.
+   - The offering that the Web Purchase Link uses contains both packages,
+     `minutes_500` and `minutes_1000`.
+   - The link's setting for returning customers is **Allow them to make another
+     purchase**. The link then no longer stops a subscriber; the app refuses to
+     open checkout for a second subscription.
 4. **Secrets.** Dashboard → Edge Functions → Secrets:
    - `OPENAI_API_KEY`: a key from a project with a budget limit.
    - `REVENUECAT_WEBHOOK_AUTHORIZATION`: a long random value you make up.
@@ -340,7 +348,9 @@ Until real payments work, anyone can "buy" with a Stripe test card, so keep
 `access` at `testers`.
 
 1. Finish live payments (#62) and create the live products. Update
-   `minutes_packs` with their IDs.
+   `minutes_packs` with their IDs. On the production Web Purchase Link too: both
+   products **Consumable**, both packages in the offering it uses, and returning
+   customers **Allow them to make another purchase** (step 3 of the setup).
 2. Check that the webhook sends production events (if you make a new webhook,
    update the signing secret).
 3. **Raise the spending limits.** The defaults are for testing. Reaching either
