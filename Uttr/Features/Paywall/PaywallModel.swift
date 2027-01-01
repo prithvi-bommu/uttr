@@ -9,6 +9,9 @@ final class PaywallModel {
     private(set) var planAwaitingSignIn: SubscriptionProduct?
     private(set) var checkoutStarted = false
     private(set) var errorMessage: String?
+    private(set) var packAwaitingSignIn: MinutePack?
+    private(set) var packCheckoutStarted = false
+    private(set) var packErrorMessage: String?
 
     private let paymentGateway: any PaymentGateway
 
@@ -18,13 +21,33 @@ final class PaywallModel {
 
     var account: any AccountService { paymentGateway.account }
 
+    var minutes: MinutesModel { paymentGateway.minutes }
+    var minutesErrorMessage: String? { packErrorMessage ?? minutes.errorMessage }
+
     func load() async {
         products = await paymentGateway.availableProducts()
         isLoading = false
+        await minutes.refresh()
+    }
+
+    func choose(_ pack: MinutePack) async {
+        packErrorMessage = nil
+        planAwaitingSignIn = nil
+        guard account.state.account != nil else {
+            packAwaitingSignIn = pack
+            return
+        }
+        await checkout(pack)
+    }
+
+    /// The balance went up, so checkout is over.
+    func packArrived() {
+        packCheckoutStarted = false
     }
 
     func choose(_ product: SubscriptionProduct) async {
         errorMessage = nil
+        packAwaitingSignIn = nil
         guard account.state.account != nil else {
             planAwaitingSignIn = product
             return
@@ -39,8 +62,16 @@ final class PaywallModel {
         } catch AccountError.cancelled {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            if packAwaitingSignIn != nil {
+                packErrorMessage = error.localizedDescription
+            } else {
+                errorMessage = error.localizedDescription
+            }
             return
+        }
+        if let pack = packAwaitingSignIn, account.state.account != nil {
+            packAwaitingSignIn = nil
+            await checkout(pack)
         }
         // Nil if the customer backed out while the browser was open.
         guard let product = planAwaitingSignIn, account.state.account != nil else { return }
@@ -50,6 +81,17 @@ final class PaywallModel {
 
     func abandonSignIn() {
         planAwaitingSignIn = nil
+        packAwaitingSignIn = nil
+    }
+
+    private func checkout(_ pack: MinutePack) async {
+        do {
+            if case .pending = try await paymentGateway.purchasePack(pack) {
+                packCheckoutStarted = true
+            }
+        } catch {
+            packErrorMessage = error.localizedDescription
+        }
     }
 
     private func checkout(_ product: SubscriptionProduct) async {

@@ -26,7 +26,8 @@ struct EntitlementKitPaymentGatewayTests {
         let config = PricingConfig(callbackScheme: "rc-test")
         #expect(config.webPurchaseURL == nil, "checkout must be unconfigured or this test proves nothing")
 
-        let gateway = EntitlementKitPaymentGateway(pricingConfig: config, account: FakeAccountService())
+        let gateway = EntitlementKitPaymentGateway(
+            pricingConfig: config, account: FakeAccountService(), defaults: MemoryDefaults())
         let url = try nonRedemptionCallback()
         let outcome = await gateway.handleCallbackURL(url)
 
@@ -39,7 +40,8 @@ struct EntitlementKitPaymentGatewayTests {
     @MainActor
     func schemeMatchingIsCaseInsensitive() async throws {
         let gateway = EntitlementKitPaymentGateway(
-            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService()
+            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService(),
+            defaults: MemoryDefaults()
         )
         let url = try #require(URL(string: "RC-TEST://some-other-deep-link"))
         let outcome = await gateway.handleCallbackURL(url)
@@ -51,7 +53,8 @@ struct EntitlementKitPaymentGatewayTests {
     @MainActor
     func foreignSchemesIgnored() async throws {
         let gateway = EntitlementKitPaymentGateway(
-            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService()
+            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService(),
+            defaults: MemoryDefaults()
         )
 
         let otherScheme = try #require(URL(string: "uttr://redeem_web_purchase?redemption_token=abc"))

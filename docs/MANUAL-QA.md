@@ -72,3 +72,29 @@ Test paste in each:
 - [ ] Onboarding appears on first launch
 - [ ] Skip confirmation works
 - [ ] Permissions can be granted during onboarding
+
+## Prepaid minutes (#110)
+
+Needs the deployed server, sandbox packages `minutes_500` and `minutes_1000` in
+the offering behind the Web Purchase Link, and a tester account.
+
+- [ ] With an account the server says no to, the paywall, Settings and the menu look as before
+- [ ] Offline or before deployment, the same
+- [ ] A tester sees both packs and "Try 15 minutes free"
+- [ ] Signed out, choosing a pack asks for sign-in, then opens checkout
+- [ ] The trial turns minutes on; dictation works without Uttr Pro
+- [ ] Buying a pack returns to Uttr with a minutes message, and the balance goes up
+- [ ] With the payment webhook delayed: "Waiting for your payment to be confirmed", then "Minutes added" once, by itself
+- [ ] The same after quitting and reopening Uttr before the minutes arrive
+- [ ] "Minutes added" during a recording waits until it is over
+- [ ] Buying the same pack again works, also with Uttr Pro
+- [ ] Coming back from checkout without paying shows "Waiting for your payment to be confirmed", once however often it is tried; Dismiss hides it
+- [ ] With Pro and an own key, buying asks before switching
+- [ ] "Tidy up the text" on and off; no second cleanup with the own key
+- [ ] A recording over 5 minutes arrives complete and in order
+- [ ] Out of minutes: on-device text, one message offering packs, no repeat on the next dictation
+- [ ] Wi-Fi off: on-device text and a message saying why
+- [ ] AI Content still works and uses no minutes
+- [ ] Balance updates in Settings after a dictation
+- [ ] Sign out and into another account: no balance carries over
+- [ ] Delete Account warns about minutes left

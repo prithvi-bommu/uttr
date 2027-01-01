@@ -29,6 +29,8 @@ final class DictationController {
     private let aiProvider: @MainActor () -> AIContentGenerating?
     private let polishCoordinatorProvider: @MainActor () -> PolishCoordinator
     private let logger = Logger(subsystem: "com.uttr.app", category: "dictation")
+    /// Called once a recording has been dealt with, whatever came of it.
+    var onDictationFinished: @MainActor () -> Void = {}
 
     private var maxDurationTask: Task<Void, Never>?
     private var pipelineTask: Task<Void, Never>?
@@ -66,7 +68,7 @@ final class DictationController {
         currentMode = mode
         attemptStartedAt = Date()
         currentSessionID = UUID()
-        let liveSink = coordinator.beginDictation()
+        let liveSink = coordinator.beginDictation(mode: mode)
         pipelineTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -105,6 +107,7 @@ final class DictationController {
     // MARK: - Pipeline
 
     private func finishDictation(hitMaxDuration: Bool) async {
+        defer { onDictationFinished() }
         let releasedAt = Date()
         let sessionID = currentSessionID
         let audio = await recorder.stopRecording()

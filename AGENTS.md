@@ -246,6 +246,37 @@ own provider account. The provider key lives only in Supabase, never in an app.
 - A change to the deployed migration is a new migration file, and merging
   deploys nothing.
 
+## Prepaid minutes in the apps (#110)
+
+The server contract is `docs/PREPAID_MINUTES.md`.
+
+- `Shared/Services/MinutesClient.swift` and `MinutesTranscriber.swift` are for
+  both apps. No Supabase or AppKit there: the access token comes from an
+  injected closure, which must throw once its account is no longer signed in.
+- A token comes from `AccessTokenProviding.accessToken(for:)`, which names the
+  account. Never store or log it. It is separate from `AccountService`, so the
+  iPhone app's fakes need not provide it.
+- Nothing about minutes is shown unless `GET /minutes` has just said
+  `available` (`MinutesModel.isOffered`). The one exception: someone who already
+  chose minutes keeps the setting, to be able to change it back.
+- `MinutesModel` keeps balances by account ID and drops late answers. Keep both.
+- A pack is not a subscription: `purchasePack(_:)` has no "already subscribed"
+  shortcut, and success is the paid balance going up, never the return link.
+- Minutes need no Uttr Pro; own-key cloud still does (`CloudRoute`). AI Content
+  never uses minutes. Text the server tidied is not cleaned again
+  (`lastTranscriptWasCleaned`).
+- Providers are often slow. `PendingPacks` keeps each pack until the balance
+  rises or a day passes, and every fresh balance goes through it. Never drop
+  one because something else happened.
+- Alerts only for what the user must fix (`MinutesModel.AlertCause`), once
+  until it is fixed; everything else is a menu line. Any alert about minutes or
+  purchases goes through `QuietMoment`, never over a dictation.
+- A recording is only sent in pieces when the known balance covers all of it.
+- Unit tests get `MinutesModel.offline` or `FakeMinutesServer`. The test host
+  never starts the app's services or reads the real settings or sign-in
+  (`AppEnvironment.isUnitTesting`). `UttrUITests` launch the real app: do not run
+  them on a machine with a real sign-in.
+
 ## Shared code
 
 `Shared/` is compiled into the Mac app, the iPhone app and its keyboard. Keep it

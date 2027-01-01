@@ -30,6 +30,9 @@ struct PricingConfig: Codable, Sendable {
     /// recovery path for a customer restoring on a second Mac.
     var customerPortalLink: String = ""
 
+    /// One-time packs of prepaid minutes, on the same purchase link.
+    var minutePacks: [MinutePack] = []
+
     init(
         revenueCatAPIKey: String = "",
         weeklyProductID: String = "weekly",
@@ -41,7 +44,8 @@ struct PricingConfig: Codable, Sendable {
         callbackScheme: String = "uttr",
         packageIDsByPlanID: [String: String] = [:],
         displayPrices: [String: String] = [:],
-        customerPortalLink: String = ""
+        customerPortalLink: String = "",
+        minutePacks: [MinutePack] = []
     ) {
         self.revenueCatAPIKey = revenueCatAPIKey
         self.weeklyProductID = weeklyProductID
@@ -54,6 +58,7 @@ struct PricingConfig: Codable, Sendable {
         self.packageIDsByPlanID = packageIDsByPlanID
         self.displayPrices = displayPrices
         self.customerPortalLink = customerPortalLink
+        self.minutePacks = minutePacks
     }
 
     init(from decoder: any Decoder) throws {
@@ -69,6 +74,7 @@ struct PricingConfig: Codable, Sendable {
         packageIDsByPlanID = try container.decodeIfPresent([String: String].self, forKey: .packageIDsByPlanID) ?? [:]
         displayPrices = try container.decodeIfPresent([String: String].self, forKey: .displayPrices) ?? [:]
         customerPortalLink = try container.decodeIfPresent(String.self, forKey: .customerPortalLink) ?? ""
+        minutePacks = try container.decodeIfPresent([MinutePack].self, forKey: .minutePacks) ?? []
     }
 
     /// Parsed checkout link, or `nil` when the bundled configuration has no
@@ -82,6 +88,15 @@ struct PricingConfig: Codable, Sendable {
         guard !customerPortalLink.isEmpty else { return nil }
         return URL(string: customerPortalLink)
     }
+}
+
+struct MinutePack: Codable, Equatable, Sendable, Identifiable {
+    /// The RevenueCat package identifier.
+    let packageID: String
+    let minutes: Int
+    let displayPrice: String
+
+    var id: String { packageID }
 }
 
 enum PricingConfigLoader {

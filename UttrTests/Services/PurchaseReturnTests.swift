@@ -54,7 +54,8 @@ struct PurchaseReturnRoutingTests {
     @MainActor
     private func makeGateway() -> EntitlementKitPaymentGateway {
         EntitlementKitPaymentGateway(
-            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService())
+            pricingConfig: PricingConfig(callbackScheme: "rc-test"), account: FakeAccountService(),
+            defaults: MemoryDefaults())
     }
 
     @Test("a checkout return reaches redemption with the embedded link")

@@ -48,6 +48,10 @@ struct CloudTranscriptionConfig: Codable, Equatable, Sendable {
     /// Uttr then uploads the recording after the key release.
     var streaming: Bool = true
     var timeoutSeconds: Int = 15
+    /// Who pays for cloud transcription.
+    var source: CloudTranscriptionSource = .ownKey
+    /// Whether the server tidies text transcribed with Uttr minutes.
+    var minutesCleanup: Bool = true
 
     static let defaultOpenAIModel = "gpt-transcribe"
     static let defaultGeminiModel = "gemini-3.5-flash-lite"
@@ -73,6 +77,13 @@ struct CloudTranscriptionConfig: Codable, Equatable, Sendable {
         case .meta: defaultMetaModel
         }
     }
+}
+
+enum CloudTranscriptionSource: String, Codable, Equatable, Sendable, CaseIterable {
+    /// The user's provider key (Uttr Pro).
+    case ownKey
+    /// Prepaid Uttr minutes. Needs no key and no Uttr Pro.
+    case minutes
 }
 
 enum CloudTranscriptionProvider: String, Codable, Equatable, Sendable, CaseIterable {
@@ -140,5 +151,10 @@ extension CloudTranscriptionConfig {
         meta = try container.decodeIfPresent(ProviderConfig.self, forKey: .meta) ?? defaults.meta
         streaming = try container.decodeIfPresent(Bool.self, forKey: .streaming) ?? defaults.streaming
         timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
+        // A value from a newer build must not reset the whole configuration.
+        source = (try? container.decodeIfPresent(CloudTranscriptionSource.self, forKey: .source))
+            ?? defaults.source
+        minutesCleanup = try container.decodeIfPresent(Bool.self, forKey: .minutesCleanup)
+            ?? defaults.minutesCleanup
     }
 }

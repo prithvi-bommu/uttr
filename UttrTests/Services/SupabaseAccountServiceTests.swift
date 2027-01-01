@@ -11,6 +11,7 @@ private final class MemoryStorage: AuthLocalStorage, @unchecked Sendable {
     func store(key: String, value: Data) throws { lock.withLock { values[key] = value } }
     func retrieve(key: String) throws -> Data? { lock.withLock { values[key] } }
     func remove(key: String) throws { lock.withLock { values[key] = nil } }
+    func clear() { lock.withLock { values = [:] } }
 }
 
 private final class FakeServer: @unchecked Sendable {
@@ -243,6 +244,59 @@ struct SupabaseAccountServiceTests {
 
         await relaunched.restore()
         await harness.until { relaunched.state == .signedOut }
+    }
+}
+
+@Suite("Access tokens", .timeLimit(.minutes(1)))
+@MainActor
+struct SupabaseAccessTokenTests {
+    private func signedIn(_ harness: Harness) async throws -> SupabaseAccountService {
+        let service = harness.service()
+        await service.restore()
+        try await service.signIn(with: .google)
+        return service
+    }
+
+    @Test("the signed-in account gets its token, and no other")
+    func token() async throws {
+        let service = try await signedIn(Harness())
+        #expect(try await service.accessToken(for: account.id) == "access")
+        await #expect(throws: AccessTokenError.accountNotSignedIn) {
+            try await service.accessToken(for: "someone-else")
+        }
+    }
+
+    @Test("a session that is gone reads as signed out")
+    func missing() async throws {
+        let harness = Harness()
+        let service = try await signedIn(harness)
+        harness.storage.clear()
+        await #expect(throws: AccessTokenError.accountNotSignedIn) {
+            try await service.accessToken(for: account.id)
+        }
+    }
+
+    @Test("a renewal the server refuses reads as signed out")
+    func ended() async throws {
+        let harness = Harness(lifetime: -60)
+        let service = try await signedIn(harness)
+        harness.server.mode = .rejecting
+        await #expect(throws: AccessTokenError.accountNotSignedIn) {
+            try await service.accessToken(for: account.id)
+        }
+    }
+
+    @Test("a renewal that cannot be made now does not")
+    func offline() async throws {
+        let harness = Harness(lifetime: -60)
+        let service = try await signedIn(harness)
+        harness.server.mode = .offline
+        do {
+            _ = try await service.accessToken(for: account.id)
+            Issue.record("expected the renewal to fail")
+        } catch {
+            #expect(!(error is AccessTokenError))
+        }
     }
 }
 

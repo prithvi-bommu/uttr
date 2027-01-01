@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             for url in urls {
                 let outcome = await AppEnvironment.shared.paymentGateway.handleCallbackURL(url)
-                PurchaseFeedback.present(outcome)
+                AppEnvironment.shared.presentPurchase(outcome)
             }
         }
     }

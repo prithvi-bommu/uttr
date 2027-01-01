@@ -17,6 +17,11 @@ struct TranscriptionSettingsView: View {
 
     private var engine: TranscriptionEngineSelection { store.settings.transcriptionEngine }
 
+    /// False leaves this tab exactly as it is without minutes.
+    private var showsMinutes: Bool { paymentGateway?.minutes.isShown == true }
+
+    private var usesMinutes: Bool { store.settings.cloudTranscription.source == .minutes }
+
     var body: some View {
         Form {
             Section("Engine") {
@@ -28,7 +33,8 @@ struct TranscriptionSettingsView: View {
                     }
                 )) {
                     Text("On device (WhisperKit)").tag(TranscriptionEngineSelection.whisperKit)
-                    Text("Cloud (Uttr Pro)").tag(TranscriptionEngineSelection.cloud)
+                    Text(showsMinutes ? "Cloud (Uttr Pro or minutes)" : "Cloud (Uttr Pro)")
+                        .tag(TranscriptionEngineSelection.cloud)
                     Text("Automatic").tag(TranscriptionEngineSelection.automatic)
                     Text("System Speech (experimental, macOS 26+)").tag(TranscriptionEngineSelection.systemSpeech)
                 }
@@ -38,14 +44,21 @@ struct TranscriptionSettingsView: View {
             }
 
             if engine == .cloud {
-                cloudSections
+                if showsMinutes {
+                    sourceSection
+                }
+                if usesMinutes {
+                    minutesSection
+                } else {
+                    cloudSections
+                }
             }
 
             if engine != .systemSpeech {
                 whisperKitSection
             }
 
-            if engine == .cloud, hasPremiumAccess {
+            if engine == .cloud, !usesMinutes, hasPremiumAccess {
                 AdvancedSection {
                     NumberStepperRow(
                         title: "Cloud request timeout",
@@ -57,6 +70,9 @@ struct TranscriptionSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
+        .task(id: paymentGateway?.account.state.account?.id) {
+            await paymentGateway?.minutes.refresh()
+        }
         .sheet(isPresented: $showPaywall) {
             if let paymentGateway {
                 UttrPaywallView(paymentGateway: paymentGateway, onDismiss: { showPaywall = false })
@@ -68,6 +84,9 @@ struct TranscriptionSettingsView: View {
         switch engine {
         case .whisperKit:
             "Private and offline: audio never leaves your Mac."
+        case .cloud where usesMinutes:
+            "Your recording goes through Uttr\u{2019}s server to OpenAI. If minutes can\u{2019}t be used, "
+                + "Uttr transcribes on device instead."
         case .cloud:
             "Most accurate. Your recording is sent to the provider below; if that fails, "
                 + "Uttr transcribes on device instead."
@@ -76,6 +95,40 @@ struct TranscriptionSettingsView: View {
         case .systemSpeech:
             "Apple\u{2019}s on-device speech engine. Not available on this macOS version yet, "
                 + "so WhisperKit is used."
+        }
+    }
+
+    private var sourceSection: some View {
+        Section {
+            Picker("Dictate with", selection: Binding(
+                get: { store.settings.cloudTranscription.source },
+                set: { newValue in
+                    try? store.update { $0.cloudTranscription.source = newValue }
+                    onSelectionChanged?()
+                }
+            )) {
+                Text("Uttr minutes").tag(CloudTranscriptionSource.minutes)
+                Text("My own API key").tag(CloudTranscriptionSource.ownKey)
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    @ViewBuilder
+    private var minutesSection: some View {
+        if let paymentGateway {
+            Section {
+                MinutesBalanceView(minutes: paymentGateway.minutes)
+                if paymentGateway.minutes.isOffered {
+                    Button("Get Minutes\u{2026}") { showPaywall = true }
+                }
+            }
+            Section {
+                Toggle("Tidy up the text", isOn: cloudBinding(\.minutesCleanup))
+            } footer: {
+                caption("Fixes punctuation and filler words on Uttr\u{2019}s server, at no extra minutes. "
+                    + "Off: you get the words as transcribed. AI Content does not use minutes.")
+            }
         }
     }
 

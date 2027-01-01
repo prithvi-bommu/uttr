@@ -95,6 +95,18 @@ enum AccountDeletionError: LocalizedError, Equatable {
     }
 }
 
+enum AccessTokenError: Error, Equatable {
+    case accountNotSignedIn
+}
+
+/// A fresh access token for our own servers. Use it for the one request and
+/// keep it nowhere else.
+@MainActor
+protocol AccessTokenProviding: AnyObject, Sendable {
+    /// Throws unless `accountID` is the account signed in.
+    func accessToken(for accountID: String) async throws -> String
+}
+
 /// The customer's account. Needed only to buy or restore Uttr Pro; dictation
 /// never asks. Implementations must be `@Observable` so views follow `state`.
 @MainActor
