@@ -201,7 +201,7 @@ struct MinutesPurchaseTests {
         #expect(harness.selectionChanges == 1)
     }
 
-    @Test("a late pack says it will appear shortly, and grants nothing")
+    @Test("a late pack is reported as not arrived, and grants nothing")
     func late() async throws {
         let harness = MinutesHarness()
         try await harness.signIn()

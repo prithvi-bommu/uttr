@@ -30,6 +30,9 @@ struct UttrPaywallView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Uttr minutes")
                             .font(.title2.bold())
+                        if paymentGateway.account.state.account != nil {
+                            MinutesBalanceView(minutes: paymentGateway.minutes)
+                        }
                         MinutesOfferView(model: model)
                     }
                 }

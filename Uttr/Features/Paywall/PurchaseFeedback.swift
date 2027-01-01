@@ -55,7 +55,7 @@ enum PurchaseFeedback {
     private static func packMessage(for outcome: RedemptionOutcome) -> Message? {
         switch outcome {
         case .minutesAdded(let seconds, let switched):
-            let balance = "You have \(MinutesModel.text(forSeconds: seconds)) of Uttr minutes."
+            let balance = "Your bought balance is now \(MinutesModel.text(forSeconds: seconds))."
             return Message(
                 title: "Minutes added",
                 body: balance + (switched
@@ -64,7 +64,7 @@ enum PurchaseFeedback {
                 isError: false, offersMinutes: !switched)
         case .minutesPending:
             return Message(
-                title: "Your minutes will appear shortly",
+                title: "Your minutes haven\u{2019}t arrived yet",
                 body: "If you paid, they can take a few minutes. Check the balance in Settings "
                     + "\u{2192} Subscription.",
                 isError: false)

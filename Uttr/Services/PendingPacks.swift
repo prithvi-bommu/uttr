@@ -16,11 +16,16 @@ final class PendingPacks {
         /// False once a later checkout was for something else, so that its
         /// return link is not taken to be about this.
         var awaitsReturn: Bool
+        /// A pack arrived while others stayed due. Absent in older records.
+        var anotherArrived: Bool?
 
         var isWaiting: Bool { !expected.isEmpty }
     }
 
-    static let lifetime: TimeInterval = 24 * 3600
+    nonisolated static let lifetime: TimeInterval = 24 * 3600
+    /// After this, past the background checks, a pack is no longer called on
+    /// its way.
+    nonisolated static let stillComingFor: TimeInterval = 10 * 60
     /// Between background checks: a few minutes in all.
     static let backgroundDelays: [Duration] = [.seconds(15), .seconds(30), .seconds(60), .seconds(120), .seconds(240)]
     private static let key = "com.uttr.pendingMinutesPurchase"
@@ -45,6 +50,16 @@ final class PendingPacks {
         self.minutes = minutes
         self.pause = pause
         self.now = now
+        publish()
+    }
+
+    /// So that the balance can name what has not arrived.
+    private func publish() {
+        minutes.duePacks = records.compactMapValues { record in
+            record.expected.last.map {
+                .init(seconds: $0, since: record.started, anotherArrived: record.anotherArrived == true)
+            }
+        }
     }
 
     private var records: [String: Record] {
@@ -57,6 +72,7 @@ final class PendingPacks {
         set {
             let encoded = (try? JSONEncoder().encode(newValue)).flatMap { String(data: $0, encoding: .utf8) }
             defaults.set(encoded, forKey: Self.key)
+            publish()
         }
     }
 
@@ -82,6 +98,7 @@ final class PendingPacks {
         record.expected.append(pack.minutes * 60)
         record.started = now()
         record.awaitsReturn = true
+        record.anotherArrived = nil
         all[accountID] = record
         records = all
     }
@@ -108,6 +125,7 @@ final class PendingPacks {
             record.expected = []
         } else {
             record.expected.removeFirst()
+            record.anotherArrived = true
         }
         record.paidSeconds = paidSeconds
         records[accountID] = record

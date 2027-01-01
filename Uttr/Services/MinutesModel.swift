@@ -36,6 +36,7 @@ final class MinutesModel {
     /// Kept with the account they are about.
     private var switchOfferKey: String?
     private var trialError: (accountKey: String, message: String)?
+    private var startedTrial: (accountKey: String, seconds: Int)?
 
     private var statuses: [String: MinutesStatus] = [:]
     private var reachable: Set<String> = []
@@ -90,6 +91,26 @@ final class MinutesModel {
     }
 
     // MARK: - What to show
+
+    /// A pack checked out and not yet seen in the balance.
+    struct DuePack: Equatable {
+        let seconds: Int
+        let since: Date
+        /// Something from an earlier checkout did arrive.
+        var anotherArrived = false
+    }
+
+    /// Kept up to date by `PendingPacks`, by account.
+    var duePacks: [String: DuePack] = [:]
+
+    var duePack: DuePack? {
+        account.state == .restoring ? nil : duePacks[accountKey]
+    }
+
+    /// What the trial just started on this account came with.
+    var startedTrialSeconds: Int? {
+        startedTrial?.accountKey == accountKey ? startedTrial?.seconds : nil
+    }
 
     /// Minutes arrived, but the user's own key still does the dictating.
     var offersSwitch: Bool { switchOfferKey == accountKey }
@@ -183,6 +204,7 @@ final class MinutesModel {
             guard accountID == id else { return }
             statuses[id] = status
             reachable.insert(id)
+            startedTrial = (id, status.trialSeconds)
             acquired()
         } catch {
             guard accountID == id else { return }
