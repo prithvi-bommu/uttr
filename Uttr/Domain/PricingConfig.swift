@@ -95,7 +95,6 @@ struct MinutePack: Codable, Equatable, Sendable, Identifiable {
     let packageID: String
     let minutes: Int
     let displayPrice: String
-    var highlighted: Bool?
 
     var id: String { packageID }
 }

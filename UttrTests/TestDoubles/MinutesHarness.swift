@@ -6,7 +6,7 @@ let minutesBase = URL(string: "https://minutes.test/functions/v1/minutes")!
 
 let minutePacks = [
     MinutePack(packageID: "minutes_500", minutes: 500, displayPrice: "$5"),
-    MinutePack(packageID: "minutes_1000", minutes: 1000, displayPrice: "$10", highlighted: true),
+    MinutePack(packageID: "minutes_1000", minutes: 1000, displayPrice: "$10"),
 ]
 
 func minutesAudio(seconds: Double) -> CapturedAudio {

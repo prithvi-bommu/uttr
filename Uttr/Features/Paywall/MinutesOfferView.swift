@@ -79,14 +79,6 @@ struct MinutesOfferView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.bordered)
-        // An outline, which stays visible when the window is not in front.
-        .overlay {
-            if pack.highlighted == true {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.accentColor, lineWidth: 2)
-                    .allowsHitTesting(false)
-            }
-        }
     }
 
     private func signInPrompt(for pack: MinutePack) -> some View {

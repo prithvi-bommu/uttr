@@ -80,7 +80,7 @@ the offering behind the Web Purchase Link, and a tester account.
 
 - [ ] With an account the server says no to, the paywall, Settings and the menu look as before
 - [ ] Offline or before deployment, the same
-- [ ] A tester sees both packs, $10 outlined, and "Try 15 minutes free"
+- [ ] A tester sees both packs and "Try 15 minutes free"
 - [ ] Signed out, choosing a pack asks for sign-in, then opens checkout
 - [ ] The trial turns minutes on; dictation works without Uttr Pro
 - [ ] Buying a pack returns to Uttr with a minutes message, and the balance goes up
