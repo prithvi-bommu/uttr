@@ -32,8 +32,8 @@ struct MinutesLatePackTests {
 
         #expect(harness.arrived == [added(30_000)])
         #expect(harness.store.settings.cloudTranscription.source == .minutes)
-        // Nothing is asked again once it is in.
-        #expect(!harness.pauses.contains(.seconds(120)))
+        // The balance is still watched, for a second pack that was paid for.
+        #expect(harness.pauses.contains(.seconds(240)))
         #expect(await harness.gateway.handleCallbackURL(try minutesReturnLink()) == .notRedemptionLink)
     }
 

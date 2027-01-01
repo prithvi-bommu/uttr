@@ -64,14 +64,15 @@ enum PurchaseFeedback {
                 isError: false, offersMinutes: !switched)
         case .minutesPending:
             return Message(
-                title: "Your minutes haven\u{2019}t arrived yet",
-                body: "If you paid, they can take a few minutes. Check the balance in Settings "
-                    + "\u{2192} Subscription.",
+                title: "Waiting for your payment to be confirmed",
+                body: "If you didn\u{2019}t finish checkout, ignore this. If you paid, your minutes "
+                    + "appear in Settings \u{2192} Subscription once it is confirmed.",
                 isError: false)
         case .minutesReturnedSignedOut:
             return Message(
-                title: "Sign in to see your minutes",
-                body: "Sign in with the account you bought them with, in Settings \u{2192} Subscription.",
+                title: "Sign in to check your minutes",
+                body: "Sign in with the account you started checkout with, in Settings "
+                    + "\u{2192} Subscription.",
                 isError: false)
         default:
             return nil

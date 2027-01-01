@@ -1,27 +1,35 @@
 import Foundation
 
-/// Packs paid for in the browser that have not shown up yet. Payment providers
-/// often take longer than anyone waits on a return link, so each is remembered
-/// until the balance rises or it expires, whichever refresh sees that first.
+/// Pack checkouts whose minutes have not shown up. Payment providers often take
+/// longer than anyone waits on a return link, so the balance is watched until
+/// the checkout expires. Opening or returning from checkout proves no payment,
+/// and one checkout may be tried many times, so no packs are counted: every
+/// real rise of the balance is an arrival.
 @MainActor
 final class PendingPacks {
     struct Record: Codable, Equatable {
         /// The paid balance to beat. Follows it down while the user dictates.
         var paidSeconds: Int
-        /// Seconds bought and not yet seen, one entry per pack. Empty once all
-        /// have arrived.
-        var expected: [Int]
         var hadAccess: Bool
         var started: Date
         /// False once a later checkout was for something else, so that its
         /// return link is not taken to be about this.
         var awaitsReturn: Bool
-        /// A pack arrived while others stayed due. Absent in older records.
-        var anotherArrived: Bool?
+        // Absent in records of the version before, which counted packs.
+        /// The browser came back from checkout.
+        var returned: Bool?
+        /// Minutes arrived since the last checkout.
+        var arrived: Bool?
+        /// The customer closed the note.
+        var dismissed: Bool?
 
-        var isWaiting: Bool { !expected.isEmpty }
+        var isWaiting: Bool { arrived != true }
+        var showsNote: Bool { returned == true && isWaiting && dismissed != true }
     }
 
+    /// Smaller rises are minutes held for a recording and given back. The
+    /// smallest pack is 30,000 seconds.
+    nonisolated static let smallestArrival = 900
     nonisolated static let lifetime: TimeInterval = 24 * 3600
     /// After this, past the background checks, a pack is no longer called on
     /// its way.
@@ -50,16 +58,15 @@ final class PendingPacks {
         self.minutes = minutes
         self.pause = pause
         self.now = now
+        minutes.onDismissPackNote = { [weak self] in self?.dismissNote(for: $0) }
         publish()
     }
 
-    /// So that the balance can name what has not arrived.
+    /// What the screens need of the records.
     private func publish() {
-        minutes.duePacks = records.compactMapValues { record in
-            record.expected.last.map {
-                .init(seconds: $0, since: record.started, anotherArrived: record.anotherArrived == true)
-            }
-        }
+        let current = records
+        minutes.waitingPacks = current.filter { $0.value.showsNote }.mapValues(\.started)
+        minutes.returnedCheckouts = Set(current.filter { $0.value.returned == true }.keys)
     }
 
     private var records: [String: Record] {
@@ -81,26 +88,32 @@ final class PendingPacks {
     /// A checkout link is out and someone may come back from it.
     var anyAwaitsReturn: Bool { records.values.contains(where: \.awaitsReturn) }
 
-    func checkoutOpened(
-        for pack: MinutePack, accountID: String, paidSeconds: Int, hadAccess: Bool
-    ) {
+    func checkoutOpened(accountID: String, paidSeconds: Int, hadAccess: Bool) {
         var all = records.mapValues { record in
             var record = record
             record.awaitsReturn = false
             return record
         }
-        var record = all[accountID].flatMap { $0.isWaiting ? $0 : nil }
-            ?? Record(
-                paidSeconds: paidSeconds, expected: [], hadAccess: hadAccess,
-                started: now(), awaitsReturn: true)
-        // An earlier pack still on its way keeps its balance to beat.
-        record.paidSeconds = min(record.paidSeconds, paidSeconds)
-        record.expected.append(pack.minutes * 60)
-        record.started = now()
-        record.awaitsReturn = true
-        record.anotherArrived = nil
-        all[accountID] = record
+        // An earlier checkout still watched keeps its balance to beat.
+        let earlier = all[accountID]?.paidSeconds ?? paidSeconds
+        all[accountID] = Record(
+            paidSeconds: min(earlier, paidSeconds), hadAccess: hadAccess,
+            started: now(), awaitsReturn: true)
         records = all
+    }
+
+    /// The browser came back from the checkout last opened.
+    func checkoutReturned() {
+        records = records.mapValues { record in
+            var record = record
+            if record.awaitsReturn { record.returned = true }
+            return record
+        }
+    }
+
+    /// Hides the note. The balance is still watched.
+    func dismissNote(for accountID: String) {
+        records[accountID]?.dismissed = true
     }
 
     /// Another checkout started. Packs are kept: they may well have been paid.
@@ -113,22 +126,14 @@ final class PendingPacks {
     }
 
     /// Every fresh balance of the signed-in account comes through here, which is
-    /// what completes a pack, once.
+    /// what reports an arrival, once.
     func balanceSeen(accountID: String, paidSeconds: Int) {
-        guard var record = records[accountID], record.isWaiting else { return }
-        guard paidSeconds > record.paidSeconds else {
-            record.paidSeconds = paidSeconds
-            records[accountID] = record
-            return
-        }
-        if paidSeconds - record.paidSeconds >= record.expected.reduce(0, +) {
-            record.expected = []
-        } else {
-            record.expected.removeFirst()
-            record.anotherArrived = true
-        }
+        guard var record = records[accountID] else { return }
+        let rise = paidSeconds - record.paidSeconds
         record.paidSeconds = paidSeconds
+        if rise >= Self.smallestArrival { record.arrived = true }
         records[accountID] = record
+        guard rise >= Self.smallestArrival else { return }
 
         minutes.acquired()
         let outcome = RedemptionOutcome.minutesAdded(
@@ -168,9 +173,10 @@ final class PendingPacks {
         leftOver.forEach(onArrived)
     }
 
-    /// Asks quietly, with growing gaps, while a pack of this account is due.
+    /// Asks quietly, with growing gaps, while a checkout of this account is
+    /// watched.
     func checkInBackground(for accountID: String, immediately: Bool = false) {
-        guard records[accountID]?.isWaiting == true else { return }
+        guard records[accountID] != nil else { return }
         // The account is synced often: that must not keep restarting a check.
         if immediately, checkingAccount == accountID { return }
         backgroundCheck?.cancel()
@@ -189,6 +195,6 @@ final class PendingPacks {
     }
 
     private func isDue(_ accountID: String) -> Bool {
-        minutes.account.state.account?.id == accountID && records[accountID]?.isWaiting == true
+        minutes.account.state.account?.id == accountID && records[accountID] != nil
     }
 }

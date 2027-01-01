@@ -88,6 +88,7 @@ the offering behind the Web Purchase Link, and a tester account.
 - [ ] The same after quitting and reopening Uttr before the minutes arrive
 - [ ] "Minutes added" during a recording waits until it is over
 - [ ] Buying the same pack again works, also with Uttr Pro
+- [ ] Coming back from checkout without paying shows "Waiting for your payment to be confirmed", once however often it is tried; Dismiss hides it
 - [ ] With Pro and an own key, buying asks before switching
 - [ ] "Tidy up the text" on and off; no second cleanup with the own key
 - [ ] A recording over 5 minutes arrives complete and in order

@@ -29,7 +29,7 @@ struct MinutesOfferView: View {
                 }
             }
 
-            if model.packCheckoutStarted {
+            if model.packCheckoutStarted, !minutes.hasReturnedFromCheckout {
                 Label(
                     "Finish checkout in your browser.",
                     systemImage: "safari")
@@ -122,7 +122,7 @@ struct MinutesSummary: Equatable {
     var nextChange: Date?
 
     init(
-        status: MinutesStatus, due: MinutesModel.DuePack? = nil,
+        status: MinutesStatus, waitingSince: Date? = nil,
         startedTrialSeconds: Int? = nil, now: Date = Date()
     ) {
         total = MinutesModel.text(forSeconds: status.usableSeconds(at: now))
@@ -140,26 +140,17 @@ struct MinutesSummary: Equatable {
             if free == startedTrialSeconds { trialReady = "Your \(Self.free(free)) are ready." }
         }
 
-        if let due, now < due.since.addingTimeInterval(PendingPacks.lifetime) {
-            let size = MinutesModel.text(forSeconds: due.seconds)
-            let givenUp = due.since.addingTimeInterval(PendingPacks.stillComingFor)
-            let help = "If you didn\u{2019}t finish checkout, there\u{2019}s nothing to do. "
-                + "If you paid, email support@uttr.stream with your receipt."
+        if let since = waitingSince, now < since.addingTimeInterval(PendingPacks.lifetime) {
+            let ignore = "If you didn\u{2019}t finish checkout, ignore this."
+            let givenUp = since.addingTimeInterval(PendingPacks.stillComingFor)
             if now < givenUp {
-                pack = PackNote(
-                    title: due.anotherArrived
-                        ? "Another \(size) you checked out haven\u{2019}t arrived yet"
-                        : "Your \(size) haven\u{2019}t arrived yet",
-                    detail: "They appear here once your payment goes through.")
+                pack = PackNote(title: "Waiting for your payment to be confirmed", detail: ignore)
                 changes.append(givenUp)
             } else {
-                // Checkout may have been abandoned, so no payment is assumed.
                 pack = PackNote(
-                    title: due.anotherArrived
-                        ? "Another \(size) you checked out haven\u{2019}t arrived"
-                        : "The \(size) from your last checkout haven\u{2019}t arrived",
-                    detail: help)
-                changes.append(due.since.addingTimeInterval(PendingPacks.lifetime))
+                    title: "No payment has been confirmed",
+                    detail: ignore + " If you paid, email support@uttr.stream with your receipt.")
+                changes.append(since.addingTimeInterval(PendingPacks.lifetime))
             }
         }
         nextChange = changes.filter { $0 > now }.min()
@@ -190,7 +181,7 @@ struct MinutesBalanceView: View {
                 .foregroundStyle(.secondary)
         } else if let status = minutes.status {
             balance(MinutesSummary(
-                status: status, due: minutes.duePack,
+                status: status, waitingSince: minutes.waitingPackSince,
                 startedTrialSeconds: minutes.startedTrialSeconds, now: max(Date(), wokeAt)))
             if !minutes.isOffered {
                 Text("Couldn\u{2019}t refresh. This is the last balance Uttr saw.")
@@ -229,6 +220,8 @@ struct MinutesBalanceView: View {
                     Text(pack.detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Button("Dismiss") { minutes.dismissPackNote() }
+                        .controlSize(.small)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

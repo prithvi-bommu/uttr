@@ -111,6 +111,18 @@ struct PaywallSignInTests {
         #expect(harness.gateway.subscriptionStatus.hasPremiumAccess)
     }
 
+    // The purchase link itself lets a customer buy again, so only the app
+    // stands between a subscriber and a second subscription.
+    @Test("a signed-in subscriber's purchase opens no checkout")
+    func subscriberPurchase() async throws {
+        let harness = Harness()
+        harness.billing.entitlements["account-1"] = FakeBillingClient.pro
+        try await harness.account.signIn(with: .apple)
+
+        #expect(try await harness.gateway.purchase(harness.monthly) == .success)
+        #expect(harness.opened.isEmpty)
+    }
+
     @Test("checkout cannot start signed out")
     func blockedSignedOut() async {
         let harness = Harness()

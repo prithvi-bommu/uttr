@@ -92,19 +92,20 @@ final class MinutesModel {
 
     // MARK: - What to show
 
-    /// A pack checked out and not yet seen in the balance.
-    struct DuePack: Equatable {
-        let seconds: Int
-        let since: Date
-        /// Something from an earlier checkout did arrive.
-        var anotherArrived = false
+    /// Kept up to date by `PendingPacks`: when the checkout was opened, for
+    /// accounts that came back from it and have seen no minutes.
+    var waitingPacks: [String: Date] = [:]
+    var returnedCheckouts: Set<String> = []
+    var onDismissPackNote: (String) -> Void = { _ in }
+
+    var waitingPackSince: Date? {
+        account.state == .restoring ? nil : waitingPacks[accountKey]
     }
 
-    /// Kept up to date by `PendingPacks`, by account.
-    var duePacks: [String: DuePack] = [:]
+    var hasReturnedFromCheckout: Bool { returnedCheckouts.contains(accountKey) }
 
-    var duePack: DuePack? {
-        account.state == .restoring ? nil : duePacks[accountKey]
+    func dismissPackNote() {
+        onDismissPackNote(accountKey)
     }
 
     /// What the trial just started on this account came with.

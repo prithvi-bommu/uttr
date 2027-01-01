@@ -312,6 +312,7 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         // redemption link attached.
         let returned = PurchaseReturnLink.parse(url, callbackScheme: config.callbackScheme)
         if returned != .notPurchaseReturn, packs.anyAwaitsReturn {
+            packs.checkoutReturned()
             guard let id = account.state.account?.id else { return .minutesReturnedSignedOut }
             if packs.record(for: id)?.awaitsReturn == true {
                 logger.info("Returned from checkout for a pack of minutes")
@@ -403,7 +404,7 @@ extension EntitlementKitPaymentGateway {
         ) {
         case .success(let url):
             packs.checkoutOpened(
-                for: pack, accountID: signedIn.id, paidSeconds: status.paidSeconds,
+                accountID: signedIn.id, paidSeconds: status.paidSeconds,
                 hadAccess: subscriptionStatus.hasPremiumAccess)
             openURL(url)
             return .pending
@@ -418,7 +419,10 @@ extension EntitlementKitPaymentGateway {
     private func confirmPack(accountID: String, redemption: URL?) async -> RedemptionOutcome {
         guard let record = packs.record(for: accountID) else { return .minutesPending }
         // Already reported, by a refresh that got there first.
-        if !record.isWaiting, redemption == nil { return .notRedemptionLink }
+        if !record.isWaiting, redemption == nil {
+            packs.checkInBackground(for: accountID)
+            return .notRedemptionLink
+        }
 
         packs.beginWaiting()
         defer { packs.endWaiting() }
@@ -446,7 +450,7 @@ extension EntitlementKitPaymentGateway {
         defer { packs.endWaiting() }
         let outcome = await subscription()
         guard outcome != .granted, let id else { return outcome }
-        if packs.record(for: id)?.isWaiting == true { await packs.look(for: id) }
+        if packs.record(for: id) != nil { await packs.look(for: id) }
         return packs.claim(id) ?? outcome
     }
 }
