@@ -64,7 +64,10 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
         providerManagementURL = url?.scheme?.lowercased() == "https" ? url : nil
     }
 
-    convenience init(pricingConfig: PricingConfig, account: any AccountService, minutes: MinutesModel? = nil) {
+    convenience init(
+        pricingConfig: PricingConfig, account: any AccountService, minutes: MinutesModel? = nil,
+        defaults: UserDefaults = .standard
+    ) {
         self.init(
             pricingConfig: pricingConfig,
             account: account,
@@ -76,10 +79,11 @@ final class EntitlementKitPaymentGateway: PaymentGateway {
                 // as lifetime (e.g. a dashboard-granted comp), and SubscriptionStatus
                 // keeps that case for exactly that fallback.
                 lifetimePlanIDs: [],
-                identity: UserDefaultsInstallationIdentity(key: Self.installationIDKey),
-                statusStore: UserDefaultsEntitlementStatusStore(key: Self.cachedStatusKey)
+                identity: UserDefaultsInstallationIdentity(defaults: defaults, key: Self.installationIDKey),
+                statusStore: UserDefaultsEntitlementStatusStore(defaults: defaults, key: Self.cachedStatusKey)
             ),
-            minutes: minutes
+            minutes: minutes,
+            defaults: defaults
         )
     }
 
