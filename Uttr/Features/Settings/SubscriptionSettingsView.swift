@@ -30,9 +30,10 @@ struct SubscriptionSettingsView: View {
             }
 
             if paymentGateway.subscriptionStatus.hasPremiumAccess {
-                Section("Premium Features") {
-                    Label("AI Content Writing", systemImage: "wand.and.stars")
-                    Label("Cloud Text Polish", systemImage: "sparkles")
+                Section("Works with your own API key") {
+                    Label("Cloud transcription", systemImage: "waveform")
+                    Label("AI Cleanup", systemImage: "sparkles")
+                    Label("AI Content", systemImage: "wand.and.stars")
                 }
 
                 if let date = paymentGateway.subscriptionStatus.expirationDate {
@@ -51,7 +52,7 @@ struct SubscriptionSettingsView: View {
                 }
             } else {
                 Section {
-                    Button("Upgrade to Uttr Pro") {
+                    Button("Unlock Your Own API Key\u{2026}") {
                         showPaywall = true
                     }
                     .buttonStyle(.borderedProminent)
@@ -104,13 +105,14 @@ struct SubscriptionSettingsView: View {
     }
 
     private var statusTitle: String {
-        paymentGateway.subscriptionStatus.displayName
+        paymentGateway.subscriptionStatus.hasPremiumAccess
+            ? "Uttr Pro: your own API key" : paymentGateway.subscriptionStatus.displayName
     }
 
     private var statusSubtitle: String {
         switch paymentGateway.subscriptionStatus {
         case .free:
-            "Upgrade to unlock AI Content and Cloud Text Polish"
+            "On-device dictation. Uttr Pro lets you add your own API key for cloud and AI features."
         case .trial(let expires):
             "Trial ends \(expires.formatted(date: .abbreviated, time: .omitted))"
         case .subscribed(let plan, _, let willRenew):
@@ -120,7 +122,7 @@ struct SubscriptionSettingsView: View {
         case .grace:
             "There's a billing issue — please update your payment method"
         case .lifetime:
-            "All premium features unlocked forever"
+            "Unlocked forever"
         }
     }
 

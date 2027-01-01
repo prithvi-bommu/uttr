@@ -28,7 +28,7 @@ struct UttrPaywallView: View {
                 if paymentGateway.minutes.isOffered {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Uttr minutes")
+                        Text("No API key? Use Uttr minutes")
                             .font(.title2.bold())
                         if paymentGateway.account.state.account != nil {
                             MinutesBalanceView(minutes: paymentGateway.minutes)
@@ -66,9 +66,15 @@ struct UttrPaywallView: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Uttr Pro")
+            Text("Use your own API key")
                 .font(.largeTitle.bold())
-            Text("Unlock AI Content mode and Cloud Text Polish.")
+            Text("""
+                Uttr Pro unlocks cloud transcription, AI Cleanup and AI Content with \
+                your own key from OpenAI, Anthropic, Gemini or Meta.
+                """)
+                .foregroundStyle(.secondary)
+            Text("Your provider charges you separately for what you use.")
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }

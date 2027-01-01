@@ -52,7 +52,7 @@ struct MenuBarView: View {
 
         if paymentGateway?.subscriptionStatus.hasPremiumAccess != true {
             Divider()
-            Button("✦ Upgrade to Uttr Pro…") {
+            Button("✦ Unlock Your Own API Key…") {
                 openSettingsAndFocus()
             }
         }
