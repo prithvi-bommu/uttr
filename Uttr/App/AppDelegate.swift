@@ -3,6 +3,18 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !AppEnvironment.isUnitTesting else { return }
+        DockIcon.apply(showInDock: AppEnvironment.shared.configStore.settings.showInDock)
+    }
+
+    /// Clicking the Dock icon, or opening Uttr again while it runs: brings back
+    /// the window that is open, or opens Settings. Never `true`, which lets
+    /// SwiftUI pick a window to open.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !WindowFocus.focusOpenWindow() {
+            AppEnvironment.shared.settingsNavigator.openSettings()
+        }
+        return false
     }
 
     /// Routes checkout returns (`uttr://purchase-complete?redeem_url=…`) and
