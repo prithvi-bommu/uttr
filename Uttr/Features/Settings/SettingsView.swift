@@ -80,7 +80,9 @@ struct SettingsView: View {
                 .tabItem { Label("AI Content", systemImage: "wand.and.stars") }
                 .tag(Tab.aiContent)
 
-            APIKeysSettingsView(store: store)
+            APIKeysSettingsView(
+                store: store, paymentGateway: paymentGateway,
+                onOpenTranscription: { navigator.tab = .transcription })
                 .tabItem { Label("API Keys", systemImage: "key") }
                 .tag(Tab.apiKeys)
 
