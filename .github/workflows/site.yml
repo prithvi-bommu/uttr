@@ -1,14 +1,14 @@
 name: Site
 
-# Publishes site/ (the Terms page) next to the Sparkle appcast on GitHub Pages.
+# Publishes site/, with a privacy page built from docs/PRIVACY.md, next to the Sparkle appcast on GitHub Pages.
 # A pull request only runs the check.
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/PRIVACY.md', 'Scripts/privacy-page.*', '.github/workflows/site.yml']
   pull_request:
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'docs/PRIVACY.md', 'Scripts/privacy-page.*', '.github/workflows/site.yml']
 
 permissions:
   contents: read
@@ -27,6 +27,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Build the privacy page
+        run: python3 Scripts/privacy-page.py
 
       - name: Reject unfilled [[blanks]]
         run: |

@@ -386,6 +386,10 @@ Until real payments work, anyone can "buy" with a Stripe test card, so keep
 Minutes bought with test cards are kept in their own column and cannot be spent
 once `purchase_environment` is `PRODUCTION`. Trials already used stay used.
 
+On the same day, change `data-minutes="soon"` to `data-minutes="open"` at the top of
+`site/index.html`. It swaps every "coming soon" about minutes and mentions the free
+trial.
+
 Before opening it to everyone, finish the list in #108: privacy policy and terms,
 a 10-minute recording, Stripe Managed Payments, and an OpenAI budget.
 

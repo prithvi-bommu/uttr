@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-minutes="soon">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,12 @@
 <meta property="og:url" content="https://uttr.stream/">
 <meta property="og:title" content="Uttr: talk instead of typing">
 <meta property="og:description" content="Dictation for whatever app you're using. Free beta for Mac, with iPhone on the way.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://uttr.stream/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Uttr: talk instead of typing">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#d9d0ff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1740">
 <link rel="icon" href="favicon.png">
@@ -283,28 +289,42 @@ h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
 .move .rings i{animation:breathe 7s ease-in-out infinite;animation-delay:calc(var(--n)*-.9s)}
 details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .5s var(--out),content-visibility .5s allow-discrete}details[open]::details-content{height:auto}
 footer{position:relative;isolation:isolate;background:linear-gradient(light-dark(#5a45bd,#3a2a86),#22185a 55%)}
-/* Minutes: three example months at a cent a minute */
-.minutes{padding-bottom:0}
-.minutes+.sheeted{margin-top:0;border-radius:0}
-.pass{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,5vw,80px);align-items:center;background:#ffd3c4;color:#3a130c;border-radius:clamp(34px,4vw,52px);padding:clamp(30px,5vw,76px)}
-.pass h2{margin:0 0 20px;font-size:clamp(38px,5.2vw,70px)}
-.pass .lead{color:inherit;max-width:30em}
-.pass .soon{margin:26px 0 0}
-.packs{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 0;padding:0;list-style:none}
+/* Minutes: set data-minutes on <html> to "open" on the day they go on sale */
+.when-open,[data-minutes=open] .when-soon{display:none}[data-minutes=open] .when-open{display:revert}
+
+/* Pricing */
+.pricing{padding-bottom:0}
+.pricing+.sheeted{margin-top:0;border-radius:0}
+.pricing h2{margin-bottom:18px;max-width:none}
+.pricing .lead{max-width:36em;margin-bottom:clamp(36px,4.5vw,60px)}
+.plans{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:clamp(14px,1.5vw,22px)}
+.plan{border-radius:34px;padding:clamp(28px,3.2vw,46px);background:var(--tb);color:var(--ti);scroll-margin-top:84px}
+.plan.by{grid-column:2;grid-row:1/3;display:flex;flex-direction:column}
+.plan h3{font-size:28px;letter-spacing:-.018em}
+.plan.by h3{font-size:clamp(38px,4.6vw,62px);line-height:1.03;letter-spacing:-.025em;font-weight:700}
+.plan p{margin-top:14px;max-width:32em}
+.plan .big{font:700 clamp(50px,5vw,68px)/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 16px}
+.plan .fine{font-size:15px;opacity:.86}
+.plan .soon{margin:22px 0 0}
+.rates{margin:22px 0 0}
+.rates div{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid #ffffff2b}
+.rates dd{margin:0;font:700 25px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.packs{display:flex;gap:12px;margin:24px 0 0;padding:0;list-style:none}
 .packs li{background:#3a130c;color:#fff;border-radius:22px;padding:14px 22px;font-size:16px}
 .packs strong{display:block;font:700 32px/1.15 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em}
-.months{background:#fff;color:#17131f;border-radius:30px;padding:clamp(24px,2.8vw,40px);display:grid;gap:26px;box-shadow:0 34px 60px -38px #5a1408b3}
+.months{background:#fff;color:#17131f;border-radius:26px;padding:clamp(22px,2.4vw,34px);display:grid;gap:22px;margin-top:auto;box-shadow:0 34px 60px -38px #5a1408b3}
 .months div{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:baseline}
-.months b{font-weight:600}.months strong{font:700 30px/1.1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.months b{font-weight:600}.months strong{font:700 28px/1.1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .months small{font-size:15px;color:#5f596c;grid-column:1/-1}
-.months i{grid-column:1/-1;height:18px;border-radius:9px;background:#f3e9e6;overflow:hidden;margin-top:8px;display:block}
-.months i::before{content:"";display:block;height:100%;width:var(--w);border-radius:9px;background:#e04a37;transform-origin:0 50%}
-.months p{font-size:15px;color:#5f596c}
-.wait .pass:not(.play){opacity:0;transform:translate3d(0,56px,0) scale(.98)}
-.wait .pass.play{animation:tile 1.1s var(--out) backwards}
+.months i{grid-column:1/-1;height:16px;border-radius:8px;background:#f3e9e6;overflow:hidden;margin-top:8px;display:block}
+.months i::before{content:"";display:block;height:100%;width:var(--w);border-radius:8px;background:#e04a37;transform-origin:0 50%}
+.months p{font-size:15px;color:#5f596c;margin:0}
+.by .soon{margin-bottom:34px}
+.wait .plan:not(.play){opacity:0;transform:translate3d(0,56px,0) scale(.98)}
+.wait .plan.play{animation:tile 1.1s var(--out) backwards}
 .move .play .months i::before{animation:grow 1.3s var(--out) backwards;animation-delay:calc(var(--n)*.2s + .5s)}
-@media(max-width:900px){.pass{grid-template-columns:minmax(0,1fr)}.minutes+.sheeted{border-radius:0}}
-@media(max-width:560px){.packs{flex-wrap:nowrap}.packs li{flex:1;padding:14px 16px}}
+@media(max-width:900px){.plans{display:flex;flex-direction:column}}
+@media(max-width:560px){.packs li{flex:1;padding:14px 16px}}
 @media(max-width:900px){.tile,.tile.w4{grid-column:span 6}.tile.w6{flex-direction:column;align-items:stretch}.w6 .words{order:2;flex:none}.w6 .art{padding:30px 24px 0}.sheeted{border-radius:34px 34px 0 0}.dock{display:none!important}.sun{width:130vw;right:-50vw;top:30%}.art{min-height:210px}.move .scene canvas{height:40%}}
 @media(min-width:901px){.tile.w4 .art{min-height:270px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
@@ -329,7 +349,7 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
       <a class="home" href="#top" id="top" aria-label="Uttr home"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a>
       <a class="opt" href="#voice">Where your voice goes</a>
       <a class="opt" href="#details">Details</a>
-      <a class="opt" href="#minutes">Minutes</a>
+      <a class="opt" href="#pricing">Pricing</a>
       <a href="#questions">Questions</a>
     </nav>
     <div class="stage">
@@ -391,26 +411,40 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
         <p>Your Mac turns speech into text itself, so your audio never leaves it. This part is free, needs no account, and works offline once the speech model has downloaded.</p></div>
       <div><canvas data-silk="cloud" role="img" aria-label="Blue, violet and teal sound waves"></canvas>
         <h3>In the cloud, if you turn it on</h3>
-        <p>Use your own OpenAI, Gemini or Meta key and your audio goes to that provider instead. If it can’t be reached, your Mac takes over. Uttr’s waves turn blue, so you can tell which one is working.</p></div>
+        <p>With Uttr Pro, you use your own OpenAI, Gemini or Meta key and your audio goes to that provider. <span class="when-soon">Uttr minutes, coming soon, will work without a key.</span><span class="when-open">With Uttr minutes you need no key, and your audio goes through our server to OpenAI.</span> If the cloud can’t be reached, your Mac takes over. Uttr’s waves turn blue, so you can tell which one is working.</p></div>
     </div>
   </div>
 </section>
 
-<section class="band sheeted minutes" id="minutes">
+<section class="band sheeted pricing" id="pricing">
   <div class="wrap">
-    <div class="pass">
-      <div>
-        <h2>Pay for minutes, not months</h2>
-        <p class="lead">Want cloud transcription without an API key or a subscription? Buy minutes and use them whenever you like. They don’t expire, and when they run out your Mac carries on for free.</p>
+    <h2>Free on your Mac. <br>Pay only if you want the cloud</h2>
+    <p class="lead">These prices are for the Mac app, plus any tax.</p>
+    <div class="plans">
+      <article class="plan lav">
+        <p class="big">$0</p>
+        <h3>Dictation on your Mac</h3>
+        <p>As much as you like, with no account. It works offline once the speech model has downloaded.</p>
+      </article>
+      <article class="plan by cor" id="minutes">
+        <h3>Pay for minutes, not months</h3>
+        <p>Cloud transcription without an API key or a subscription. Minutes don’t expire, and when they run out your Mac carries on for free.</p>
         <ul class="packs"><li><strong>$5</strong>500 minutes</li><li><strong>$10</strong>1,000 minutes</li></ul>
-        <p class="soon">Coming soon to the Mac app</p>
-      </div>
-      <div class="months">
-        <div><b>A busy month</b><strong>$2.40</strong><small>240 minutes of talking</small><i style="--w:100%;--n:0"></i></div>
-        <div><b>A quiet month</b><strong>$0.30</strong><small>30 minutes of talking</small><i style="--w:12.5%;--n:1"></i></div>
-        <div><b>A month away</b><strong>$0.00</strong><small>Nothing said, nothing spent</small><i style="--w:0%;--n:2"></i></div>
-        <p>Examples at 1¢ a minute, counted by the second while you record. Tax may be added at checkout.</p>
-      </div>
+        <p class="soon when-soon">Coming soon to the Mac app</p>
+        <p class="soon when-open">Try 15 minutes free for a day, in the app</p>
+        <div class="months">
+          <div><b>A busy month</b><strong>$2.40</strong><small>240 minutes of talking</small><i style="--w:100%;--n:0"></i></div>
+          <div><b>A quiet month</b><strong>$0.30</strong><small>30 minutes of talking</small><i style="--w:12.5%;--n:1"></i></div>
+          <div><b>A month away</b><strong>$0.00</strong><small>Nothing said, nothing spent</small><i style="--w:0%;--n:2"></i></div>
+          <p>Examples at 1¢ a minute, counted by the second while you record.</p>
+        </div>
+      </article>
+      <article class="plan ink">
+        <h3>Uttr Pro</h3>
+        <p>Use your own OpenAI, Gemini or Meta key for cloud transcription, and get AI Content, which writes what you ask for.</p>
+        <dl class="rates"><div><dt>Weekly</dt><dd>$2.99</dd></div><div><dt>Monthly</dt><dd>$5.99</dd></div><div><dt>Yearly</dt><dd>$39.99</dd></div></dl>
+        <p class="fine">Renews until you cancel. Your provider charges you separately for using your key.</p>
+      </article>
     </div>
   </div>
 </section>
@@ -477,11 +511,11 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
   <div class="wrap facts">
     <h2>Before you download</h2>
     <div>
-      <details open><summary>What does it cost?</summary><p>Dictation on your Mac is free. Cloud transcription and AI Content use your own API key, which the provider charges you for separately. Uttr Pro unlocks them for $2.99 a week, $5.99 a month or $39.99 a year, plus any tax.</p><p>If you’d rather not set up a key or subscribe, buy minutes of cloud transcription: $5 for 500 or $10 for 1,000, plus any tax.</p></details>
+      <details open><summary>What does it cost?</summary><p>Dictation on your Mac is free. The cloud is optional: Uttr Pro lets you use your own API key, and <span class="when-soon">minutes, coming soon,</span><span class="when-open">minutes</span> need no key or subscription. <a href="#pricing">See the prices</a>.</p></details>
       <details><summary>Will it run on my Mac?</summary><p>You need a Mac with Apple silicon (M1 or newer) and macOS 15 or later. Intel Macs aren’t supported.</p></details>
       <details><summary>Why does it ask for three permissions?</summary><p>Microphone lets it hear you. Input Monitoring lets it notice your shortcut. Accessibility lets it paste the text into other apps. Setup takes you through each one, including the newer names in recent versions of macOS.</p></details>
       <details><summary>Is the iPhone version different?</summary><p>Yes. It needs iOS 26 or later and your own OpenAI or Meta key. Your audio goes to that provider, because the iPhone version doesn’t transcribe on the phone itself.</p></details>
-      <details><summary>Does Uttr collect my dictation?</summary><p>No. Uttr has no analytics and keeps no history of what you say. The <a href="https://github.com/prithvi-bommu/uttr/blob/main/docs/PRIVACY.md">privacy page</a> lists everything that leaves your Mac and when.</p></details>
+      <details><summary>Does Uttr collect my dictation?</summary><p>No. Uttr has no analytics and keeps no history of what you say.</p><p>If you use Uttr minutes, each recording goes through our server to OpenAI. We don’t store the audio or the text. We do keep a record of each recording’s time, length and cost, so we can count your minutes. The <a href="privacy.html">privacy page</a> lists everything that leaves your Mac and when.</p></details>
       <details><summary>Can I see the code?</summary><p>Yes. It’s open source under the MIT License, <a href="https://github.com/prithvi-bommu/uttr">on GitHub</a>.</p></details>
     </div>
   </div>
@@ -494,7 +528,7 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
     <div class="mac"><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a><p class="note" data-after>Free beta for Apple silicon Macs</p></div>
     <div class="iphone"><button class="btn" type="button" data-share>Send the Mac app to my Mac</button><p class="note" data-shared role="status">iPhone is coming soon to the App Store.</p></div>
     <div class="other"><button class="btn" type="button" data-share>Send this page to my Mac</button><p class="note" data-shared role="status">Made for Mac, with iPhone on the way</p></div></div>
-    <div class="end"><span>© 2026 Vide94</span><a data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Mac download</a><a href="terms.html">Terms</a><a href="https://github.com/prithvi-bommu/uttr/blob/main/docs/PRIVACY.md">Privacy</a><a href="https://github.com/prithvi-bommu/uttr">GitHub</a></div>
+    <div class="end"><span>© 2027 Vide94</span><a data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Mac download</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="mailto:support@uttr.stream">support@uttr.stream</a><a href="https://github.com/prithvi-bommu/uttr">GitHub</a></div>
   </div>
 </footer>
 
@@ -696,7 +730,7 @@ if (moving) {
 
   $$('.tile').forEach((el, i) => { el.style.setProperty('--d', innerWidth > 900 ? [0, 1, 0, 1, 2, 0][i] : 0); });
   const turn = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add('play'); turn.unobserve(e.target); } }, { threshold: .22 });
-  for (const el of $$('.tile, .pass')) turn.observe(el);
+  for (const el of $$('.tile, .plan')) turn.observe(el);
 
   // One clock drives everything that follows the scroll or the pointer.
   const hero = $('.hero'), deep = $$('.deep').map(el => ({ el, k: +el.dataset.deep })), dock = $('.dock'), sun = $('.sun');
