@@ -397,10 +397,14 @@ function dependencies(userID: string, overrides: Partial<Dependencies> = {}): De
     }),
     webhookAuthorization: "webhook-value",
     webhookSigningSecret: undefined,
+    background: (work) => void background.push(work),
     now: () => Date.now(),
     ...overrides,
   };
 }
+
+/** What the server does after it has answered. */
+const background: Promise<unknown>[] = [];
 
 function wav(seconds: number): BodyInit {
   const data = seconds * 32_000;
@@ -429,6 +433,7 @@ async function send(path: string, all: Dependencies, init: RequestInit = {}) {
     }),
     all,
   );
+  await Promise.all(background.splice(0));
   return [response.status, await response.json()];
 }
 

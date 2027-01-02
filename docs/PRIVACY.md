@@ -28,7 +28,7 @@ With Uttr minutes, a free trial or a pack you buy, you dictate without your own 
 | --- | --- | --- |
 | The audio of your dictation, with your sign-in token | Uttr's server, hosted by Supabase | To check your balance and pass the recording on |
 | The audio | OpenAI | To turn it into text |
-| The transcript text, when cleanup is on | OpenAI | To tidy punctuation and filler words |
+| The transcript text, if you turn on "Tidy up the text" | OpenAI | To tidy punctuation and filler words |
 
 Uttr's server does not store or log your audio or text. It does not send OpenAI your name, email address or account ID. It keeps this under your account ID:
 

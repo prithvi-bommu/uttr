@@ -126,8 +126,8 @@ struct TranscriptionSettingsView: View {
             Section {
                 Toggle("Tidy up the text", isOn: cloudBinding(\.minutesCleanup))
             } footer: {
-                caption("Fixes punctuation and filler words on Uttr\u{2019}s server, at no extra minutes. "
-                    + "Off: you get the words as transcribed. AI Content does not use minutes.")
+                caption("Fixes filler words and repetition on Uttr\u{2019}s server, at no extra minutes. "
+                    + "Each dictation takes longer. AI Content does not use minutes.")
             }
         }
     }

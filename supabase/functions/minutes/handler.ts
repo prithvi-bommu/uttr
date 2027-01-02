@@ -23,6 +23,8 @@ export interface Dependencies {
   /** Set only when webhook signing is turned on in RevenueCat. */
   webhookSigningSecret: string | undefined;
   now(): number;
+  /** Keeps the function running for this after the answer is sent. */
+  background(work: Promise<unknown>): void;
 }
 
 // Together with the database calls these stay well under Supabase's 150 s.
@@ -95,6 +97,16 @@ export async function callerFromToken(
   }
 }
 
+/** Milliseconds since the last call, to log which step of a dictation is slow. */
+function stopwatch(now: () => number): () => number {
+  let last = now();
+  return () => {
+    const previous = last;
+    last = now();
+    return last - previous;
+  };
+}
+
 export async function handle(request: Request, dependencies: Dependencies): Promise<Response> {
   // Supabase may or may not include /functions/v1 in the path.
   const route = new URL(request.url).pathname.replace(/^.*?\/minutes(?=\/|$)/, "").replace(/\/$/, "");
@@ -114,6 +126,7 @@ export async function handle(request: Request, dependencies: Dependencies): Prom
 
     const token = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
     if (!token) return fail(401, "unauthorized");
+    const lap = stopwatch(dependencies.now);
     const caller = await dependencies.identify(token);
     if (caller.kind === "rejected") return fail(401, "unauthorized");
     if (caller.kind === "unavailable") return fail(503, "unavailable");
@@ -123,7 +136,7 @@ export async function handle(request: Request, dependencies: Dependencies): Prom
       const row = await dependencies.database("minutes_start_trial", { p_user: caller.id }) as Row;
       return row.result === "started" ? await status(caller.id, dependencies) : refusal(row.result);
     }
-    return await transcribe(request, caller.id, dependencies);
+    return await transcribe(request, caller.id, dependencies, lap);
   } catch {
     // A database call failed or timed out.
     console.warn("minutes: request failed");
@@ -138,7 +151,13 @@ async function status(userID: string, dependencies: Dependencies): Promise<Respo
   return reply(200, body);
 }
 
-async function transcribe(request: Request, userID: string, dependencies: Dependencies): Promise<Response> {
+async function transcribe(
+  request: Request,
+  userID: string,
+  dependencies: Dependencies,
+  lap: () => number,
+): Promise<Response> {
+  const took: Record<string, number> = { sign_in: lap() };
   const requestID = request.headers.get("x-uttr-request-id") ?? "";
   const cleanup = request.headers.get("x-uttr-cleanup");
   if (!UUID.test(requestID) || (cleanup !== "on" && cleanup !== "off")) return fail(400, "bad_request");
@@ -147,6 +166,7 @@ async function transcribe(request: Request, userID: string, dependencies: Depend
   if (wav === "too_large") return fail(413, "too_long");
   if (wav === "too_slow") return fail(408, "upload_timeout");
   if (wav === "failed") return fail(400, "bad_request");
+  took.upload = lap();
   const milliseconds = wavMilliseconds(wav);
   if (milliseconds === null) return fail(400, "invalid_audio");
 
@@ -157,6 +177,7 @@ async function transcribe(request: Request, userID: string, dependencies: Depend
     p_cleanup: cleanup === "on",
   }) as Row;
   if (hold.result !== "reserved") return refusal(hold.result);
+  took.reserve = lap();
 
   const ids = { p_user: userID, p_request: requestID.toLowerCase() };
   let provider: Provider | undefined;
@@ -176,6 +197,8 @@ async function transcribe(request: Request, userID: string, dependencies: Depend
     return provider ? fail(502, "transcription_failed") : fail(503, "unavailable");
   }
 
+  took.transcribe = lap();
+
   // Silence gives empty text, and is charged: the provider bills for it.
   if (cleanup === "on" && text) {
     try {
@@ -185,12 +208,20 @@ async function transcribe(request: Request, userID: string, dependencies: Depend
       // The words matter more than the tidying: send them as heard.
       console.warn("minutes: cleanup failed", error instanceof ProviderError ? error.status : "error");
     }
+    took.cleanup = lap();
   }
 
-  // The transcript is returned even if this cannot be recorded.
-  await dependencies.database("minutes_settle", ids)
-    .catch(() => dependencies.database("minutes_settle", ids))
-    .catch(() => console.warn("minutes: settle failed"));
+  // Nobody waits for this. The minutes are already held, so the balance below is
+  // right. If it cannot be recorded they are given back: that dictation is free.
+  dependencies.background(
+    dependencies.database("minutes_settle", ids)
+      .catch(() => dependencies.database("minutes_settle", ids))
+      .catch(() => console.warn("minutes: settle failed"))
+      .then(() => {
+        took.settle_after_reply = lap();
+        console.info("minutes: took ms", JSON.stringify(took));
+      }),
+  );
 
   return reply(200, {
     text,
