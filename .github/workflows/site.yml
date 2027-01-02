@@ -33,7 +33,7 @@ jobs:
 
       - name: Reject unfilled [[blanks]]
         run: |
-          if grep -rn '\[\[' site; then
+          if grep -rnI '\[\[' site; then
             echo "::error::Fill in the [[...]] blanks before publishing."
             exit 1
           fi
