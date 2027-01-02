@@ -137,7 +137,7 @@ Starts the trial and answers like `GET /minutes`.
 | Header | Value |
 | --- | --- |
 | `x-uttr-request-id` | A new UUID for every attempt |
-| `x-uttr-cleanup` | `on` or `off` |
+| `x-uttr-cleanup` | `on` or `off`. The app now always sends `off`; older versions may send `on` |
 
 The body is the WAV file itself, as `WAVEncoder` writes it: a 44-byte header,
 then 16 kHz mono 16-bit PCM. Anything else is refused. Longer recordings are sent

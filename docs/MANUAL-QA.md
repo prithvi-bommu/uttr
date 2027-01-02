@@ -93,7 +93,7 @@ the offering behind the Web Purchase Link, and a tester account.
 - [ ] Buying the same pack again works, also with Uttr Pro
 - [ ] Coming back from checkout without paying shows "Waiting for your payment to be confirmed", once however often it is tried; Dismiss hides it
 - [ ] With Pro and an own key, buying asks before switching
-- [ ] "Tidy up the text" starts off, and works on and off; no second cleanup with the own key
+- [ ] With minutes, Settings → Transcription has no "Tidy up the text"
 - [ ] A recording over 5 minutes arrives complete and in order
 - [ ] Out of minutes: on-device text, one message offering packs, no repeat on the next dictation
 - [ ] Wi-Fi off: on-device text and a message saying why

@@ -10,7 +10,7 @@ struct MinutesOfferView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("""
-                Pay once, no subscription. Minutes cover dictation and text cleanup, \
+                Pay once, no subscription. Minutes cover dictation, \
                 not AI Content, and need an internet connection. Your recording goes \
                 through Uttr\u{2019}s server to OpenAI.
                 """)

@@ -122,12 +122,8 @@ struct TranscriptionSettingsView: View {
                 if paymentGateway.minutes.isOffered {
                     Button("Get Minutes\u{2026}") { showPaywall = true }
                 }
-            }
-            Section {
-                Toggle("Tidy up the text", isOn: cloudBinding(\.minutesCleanup))
             } footer: {
-                caption("Fixes filler words and repetition on Uttr\u{2019}s server, at no extra minutes. "
-                    + "Each dictation takes longer. AI Content does not use minutes.")
+                caption("AI Content does not use minutes.")
             }
         }
     }

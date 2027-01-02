@@ -69,8 +69,6 @@ final class AppEnvironment {
             },
             cloudPolisherProvider: { [configStore, gateway, transcriptionCoordinator] in
                 guard gateway.subscriptionStatus.hasPremiumAccess else { return nil }
-                // Minutes tidy the text on the server: never a second time here.
-                guard !transcriptionCoordinator.lastTranscriptWasCleaned else { return nil }
                 let config = configStore.settings.cloudPolish
                 // Asked after transcription, so this is the engine that
                 // produced the transcript about to be polished.

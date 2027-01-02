@@ -63,8 +63,6 @@ protocol CloudSpeechTranscribing: Sendable {
     /// The provider's host, opened while the user speaks so the upload
     /// does not wait for a fresh HTTPS connection. nil: no warm-up.
     var warmUpURL: URL? { get }
-    /// The text comes back already tidied, so no second cleanup is wanted.
-    var cleansText: Bool { get }
     /// One request's worth of audio.
     func transcribe(_ audio: CapturedAudio) async throws -> String
     /// A whole dictation, however long.
@@ -73,7 +71,6 @@ protocol CloudSpeechTranscribing: Sendable {
 
 extension CloudSpeechTranscribing {
     var warmUpURL: URL? { nil }
-    var cleansText: Bool { false }
 
     func transcribeRecording(_ audio: CapturedAudio) async throws -> String {
         try await CloudAudioChunker.transcribe(audio, using: self)
