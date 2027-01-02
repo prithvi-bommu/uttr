@@ -57,6 +57,26 @@ struct MinutesDictationTests {
         #expect(harness.minutes.status?.paidSeconds == 598)
     }
 
+    @Test("the balance comes from the answer, without asking again")
+    func balance() async throws {
+        let harness = try await harness(paid: 600)
+        let before = harness.server.requests.count
+        _ = try await harness.dictate(seconds: 2)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(harness.minutes.status?.paidSeconds == 598)
+        #expect(harness.server.requests.count == before + 1)
+    }
+
+    @Test("an unknown balance is still asked for after a dictation")
+    func unknownAfterwards() async throws {
+        let harness = MinutesHarness()
+        harness.server["account-1"] = .init(paid: 600)
+        try await harness.signIn()
+        _ = try await harness.dictate(seconds: 2)
+        for _ in 0..<1000 where harness.minutes.status == nil { await Task.yield() }
+        #expect(harness.minutes.status?.paidSeconds == 598)
+    }
+
     @Test("a long recording goes in pieces, one after another")
     func pieces() async throws {
         let harness = try await harness(paid: 700)

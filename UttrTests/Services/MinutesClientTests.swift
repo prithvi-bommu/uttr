@@ -168,7 +168,9 @@ struct MinutesSettingsTests {
             try JSONSerialization.jsonObject(with: JSONEncoder().encode(UttrSettings.default)) as? [String: Any])
         var cloud = try #require(old["cloudTranscription"] as? [String: Any])
         cloud["source"] = nil
-        cloud["minutesCleanup"] = nil
+        // Saved as on by every version that had it, without anyone choosing it.
+        cloud["tidyMinutesText"] = nil
+        cloud["minutesCleanup"] = true
         cloud["timeoutSeconds"] = 42
         old["cloudTranscription"] = cloud
         old["transcriptionEngine"] = "cloud"
@@ -178,16 +180,18 @@ struct MinutesSettingsTests {
 
         #expect(loaded.transcriptionEngine == .cloud)
         #expect(loaded.cloudTranscription.source == .ownKey)
-        #expect(loaded.cloudTranscription.minutesCleanup)
+        #expect(!loaded.cloudTranscription.minutesCleanup)
         #expect(loaded.cloudTranscription.timeoutSeconds == 42)
     }
 
     @Test("a source from a newer version falls back to the user's own key")
     func newerSettings() throws {
         let config = try JSONDecoder().decode(
-            CloudTranscriptionConfig.self, from: Data(#"{"source":"something","minutesCleanup":false}"#.utf8))
+            CloudTranscriptionConfig.self, from: Data(#"{"source":"something","tidyMinutesText":true}"#.utf8))
         #expect(config.source == .ownKey)
-        #expect(!config.minutesCleanup)
+        #expect(config.minutesCleanup)
+        let saved = try JSONDecoder().decode(CloudTranscriptionConfig.self, from: JSONEncoder().encode(config))
+        #expect(saved.minutesCleanup)
     }
 
     @Test("the app ships the two minutePacks, and a config without them sells none")

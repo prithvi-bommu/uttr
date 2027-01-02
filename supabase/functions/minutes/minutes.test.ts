@@ -128,6 +128,7 @@ interface Setup {
 function setup({ answers = {}, provider = {}, overrides = {} }: Setup = {}) {
   const calls: [string, Record<string, unknown>][] = [];
   const heard: string[] = [];
+  const background: Promise<unknown>[] = [];
   const all: Dependencies = {
     identify: () => Promise.resolve({ kind: "user", id: userID }),
     database: (name, args) => {
@@ -156,9 +157,10 @@ function setup({ answers = {}, provider = {}, overrides = {} }: Setup = {}) {
     webhookAuthorization: "webhook-value",
     webhookSigningSecret: undefined,
     now: () => now,
+    background: (work) => void background.push(work),
     ...overrides,
   };
-  return { all, calls, heard, names: () => calls.map(([name]) => name) };
+  return { all, calls, heard, finished: () => Promise.all(background), names: () => calls.map(([name]) => name) };
 }
 
 function request(path = "", init: RequestInit & { headers?: Record<string, string> } = {}) {
@@ -316,10 +318,44 @@ test("a failed transcription is released and says nothing about why", async () =
 });
 
 test("the words are returned even if the charge cannot be recorded", async () => {
-  const { all, names } = setup({ answers: { minutes_settle: new Error() } });
+  const { all, names, finished } = setup({ answers: { minutes_settle: new Error() } });
 
   assert.deepEqual(await result(dictation(), all), success("Hello."));
+  await finished();
   assert.deepEqual(names(), ["minutes_reserve", "minutes_settle", "minutes_settle"]);
+});
+
+test("the words do not wait for the charge, which is kept running", async () => {
+  let record = () => {};
+  const { all, finished } = setup();
+  const database = all.database;
+  all.database = async (name, args) => {
+    if (name === "minutes_settle") await new Promise<void>((resolve) => record = resolve);
+    return database(name, args);
+  };
+
+  assert.deepEqual(await result(dictation(), all), success("Hello."));
+  let done = false;
+  const charge = finished().then(() => done = true);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(done, false);
+  record();
+  await charge;
+});
+
+test("logs how long each step took and nothing else", async (t) => {
+  const info = t.mock.method(console, "info", () => {});
+  let clock = 0;
+  const { all, finished } = setup({ overrides: { now: () => clock += 10 } });
+
+  await handle(dictation(), all);
+  await finished();
+  assert.deepEqual(info.mock.calls.map((call) => call.arguments), [[
+    "minutes: took ms",
+    JSON.stringify({
+      sign_in: 10, upload: 10, reserve: 10, transcribe: 10, cleanup: 10, settle_after_reply: 10,
+    }),
+  ]]);
 });
 
 // OpenAI

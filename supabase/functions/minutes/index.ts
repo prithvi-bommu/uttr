@@ -8,6 +8,9 @@ import type { ProviderFactory } from "./provider.ts";
 
 const providers: Record<string, ProviderFactory> = { openai };
 
+/** Supabase's own; absent when run with plain Deno. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void } | undefined;
+
 function required(name: string): string {
   const value = Deno.env.get(name);
   if (!value) throw new Error(`${name} is not set`);
@@ -40,6 +43,10 @@ const dependencies: Dependencies = {
   webhookAuthorization: Deno.env.get("REVENUECAT_WEBHOOK_AUTHORIZATION"),
   webhookSigningSecret: Deno.env.get("REVENUECAT_WEBHOOK_SIGNING_SECRET"),
   now: () => Date.now(),
+
+  background(work) {
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
+  },
 };
 
 Deno.serve((request) => handle(request, dependencies));

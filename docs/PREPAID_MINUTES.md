@@ -26,7 +26,12 @@ covers the server (#109). The apps call it; they never see the provider key.
   is left, so a sentence is not cut off by the last few seconds.
 - A recording with no words in it is charged: the provider bills for it, and
   free silence could be used to run up the bill.
+- The words are sent back before the charge is recorded, so nobody waits for it.
+  The seconds are already held by then. If recording fails twice, the hold is
+  given back and that dictation was free.
 - A hold that is never finished is given back after 10 minutes.
+- Logs one `minutes: took ms` line for each dictation: milliseconds for sign-in,
+  upload, reserve, transcribe, cleanup (if on) and settle. Start-up is not in it.
 - Never stores or logs audio or text. It records the account, length, provider,
   model and estimated cost of each request.
 

@@ -259,7 +259,7 @@ final class MinutesModel {
         let id = accountID
         return MinutesTranscriber(
             client: client(for: id),
-            cleanup: configStore?.settings.cloudTranscription.minutesCleanup ?? true,
+            cleanup: configStore?.settings.cloudTranscription.minutesCleanup ?? false,
             knownStatus: { [weak self] in await self?.knownStatus(for: id) },
             report: { [weak self] outcome in await self?.record(outcome, for: id) })
     }
@@ -278,11 +278,17 @@ final class MinutesModel {
         case .transcribed(let balance):
             problem = nil
             unannounced = nil
-            if var status = statuses[key] {
+            // The answer carries the new balance: ask only if the rest is unknown.
+            if let id, reachable.contains(key), var status = statuses[key] {
+                // A balance asked for before this one is now out of date.
+                latestRequest[key, default: 0] += 1
                 status.paidSeconds = balance.paidSeconds
                 status.trialSeconds = balance.trialSeconds
                 if status.trialState == .active, balance.trialSeconds == 0 { status.trialState = .usedUp }
                 statuses[key] = status
+                noteUsable(status.usableSeconds(), for: key)
+                onPaidBalance(id, status.paidSeconds)
+                return
             }
         case .failed(let error, let charged):
             let failure = Problem(error: error, charged: charged, accountKey: key)
