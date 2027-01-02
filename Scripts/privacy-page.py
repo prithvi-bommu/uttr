@@ -52,6 +52,7 @@ def block(text):
 
 
 source = (root / "docs/PRIVACY.md").read_text(encoding="utf-8")
-blocks = [block(part) for part in re.split(r"\n\s*\n", source.strip())]
+# The page has its own title, so the file's "# Privacy" line is left out.
+blocks = [block(part) for part in re.split(r"\n\s*\n", source.strip()) if not part.startswith("# ")]
 template = (root / "Scripts/privacy-page.html").read_text(encoding="utf-8")
 (root / "site/privacy.html").write_text(template.replace("{{content}}", "\n".join(blocks)), encoding="utf-8")

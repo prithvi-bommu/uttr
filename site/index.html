@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Uttr: dictation for Mac and iPhone</title>
-<meta name="description" content="Hold a key, talk, let go. Uttr types what you said into whatever Mac app you're using. Free beta for Apple silicon Macs, with iPhone on the way.">
+<meta name="description" content="Free, private dictation for Mac. Hold a key, talk, let go, and your words appear in whatever app you're using. Your voice stays on your Mac unless you choose the cloud.">
 <link rel="canonical" href="https://uttr.stream/">
 <meta property="og:url" content="https://uttr.stream/">
 <meta property="og:title" content="Uttr: talk instead of typing">
-<meta property="og:description" content="Dictation for whatever app you're using. Free beta for Mac, with iPhone on the way.">
+<meta property="og:description" content="Free, private dictation for Mac. Your voice stays on your Mac unless you choose the cloud.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://uttr.stream/preview.png">
 <meta property="og:image:width" content="1200">
@@ -70,19 +70,24 @@ a{color:inherit;text-underline-offset:.2em}
 .deep{position:absolute;inset:0;will-change:transform}
 .hill{position:absolute;left:0;bottom:0;height:100%;width:max(200%,2400px);overflow:visible}
 .rim{fill:none;stroke:#fff;stroke-opacity:.28;stroke-width:1.5;vector-effect:non-scaling-stroke}
-nav{display:flex;align-items:center;gap:32px;padding:22px 0;font-weight:550;font-size:16px}
-nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}
-nav a:hover{text-decoration:underline}
-nav .home{margin-right:auto;color:var(--figure)}
-nav .logo{width:92px;--grille:var(--sky)}
+.hero nav{display:flex;align-items:center;gap:32px;padding:22px 0;font-weight:550;font-size:16px}
+.hero nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}
+.hero nav a:hover{text-decoration:underline}
+.hero nav .home{margin-right:auto;color:var(--figure)}
+.hero nav .logo{width:92px;--grille:var(--sky)}
 .stage{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:center;padding-top:clamp(28px,4.5vw,72px)}
 .lead{font-size:clamp(19px,1.6vw,22px);line-height:1.42;color:var(--sky-soft);margin:24px 0 32px;max-width:30em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;min-height:58px;padding:10px 28px;border:0;border-radius:29px;
   background:var(--act);color:var(--on-act);font:600 18px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:transform .18s}
 .btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.98)}
 .btn svg{width:20px;height:20px;flex:none}
-.note{font-size:15px;color:var(--sky-soft);margin-top:16px}
+.note{font-size:15px;color:var(--sky-soft);margin-top:16px;text-wrap:balance}
 .soon{font:650 21px/1.3 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;margin-bottom:18px}
+
+.beta{font:600 13px/1 -apple-system,system-ui,sans-serif;padding:5px 9px;border-radius:12px;background:light-dark(#ffffff8c,#ffffff24);color:var(--figure);margin-left:12px}
+.trust{display:flex;flex-wrap:wrap;gap:8px 22px;margin:22px 0 0;padding:0;list-style:none;font-weight:600;font-size:16px}
+.trust li{display:flex;align-items:center;gap:9px}
+.trust li::before,.gets li::before{content:"";width:12px;height:6px;border:solid var(--figure);border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg);flex:none}
 
 /* The Mac demo */
 .macart{position:relative}
@@ -105,8 +110,8 @@ canvas{display:block}
 .keys b{background:var(--cap);border-radius:11px;height:58px;display:flex;align-items:flex-end;padding:0 13px 9px;font-weight:500;font-size:14px;
   box-shadow:0 5px 0 light-dark(#c3bbe2,#0f0b1f),0 12px 20px -6px #1c0f5a66;transition:transform .09s,box-shadow .09s}
 .keys b:last-child{width:clamp(110px,14vw,180px);justify-content:center}
-.down b{transform:translateY(4px);box-shadow:0 1px 0 light-dark(#c3bbe2,#0f0b1f)}
-.hint{text-align:center;color:var(--ink);font-size:15px;font-weight:550;margin-top:12px}
+.down b,.keys b.hit{transform:translateY(4px);box-shadow:0 1px 0 light-dark(#c3bbe2,#0f0b1f)}
+.hint{text-align:center;color:var(--ink);font-size:15px;font-weight:550;margin-top:12px;text-wrap:balance}
 
 /* The iPhone demo */
 .phone{width:min(312px,100%);margin:auto;background:#17131f;border-radius:52px;padding:11px;box-shadow:0 0 0 1.5px #6d6780,0 40px 60px -24px #1c0f5a99}
@@ -142,7 +147,7 @@ canvas{display:block}
 .lanes p{margin-top:12px;max-width:34em;color:#ece7ff}
 
 .facts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(36px,6vw,96px)}
-.facts h2{position:sticky;top:48px;align-self:start}
+.facts h2{position:sticky;top:112px;align-self:start}
 .facts dl{margin:0}
 .facts dl>div{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1fr);gap:8px 32px;padding:26px 0;border-top:1px solid var(--line)}
 .facts dl>div:first-child{border:0;padding-top:6px}
@@ -174,7 +179,7 @@ footer :focus-visible,.voice :focus-visible{outline-color:#fff}
 @media(max-width:900px){
   .facts h2{position:static}
   .stage,.also .wrap,.facts,.lanes{grid-template-columns:minmax(0,1fr)}
-  nav{gap:22px;padding:12px 0}nav .opt{display:none}
+  .hero nav{gap:22px;padding:12px 0}nav .opt,[data-device=mac] .dock .ask{display:none!important}
 }
 @media(max-width:560px){
   .facts dl>div{grid-template-columns:minmax(0,1fr)}
@@ -192,9 +197,7 @@ footer :focus-visible,.voice :focus-visible{outline-color:#fff}
 h1 span{display:inline-block;overflow:clip;overflow-clip-margin:.04em;padding:.04em .04em .16em 0;margin-bottom:-.16em;vertical-align:top}
 h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
 .move h1 i{animation:rise 1.1s var(--out) backwards;animation-delay:calc(var(--i)*85ms)}
-.move .stage>div:first-child>div{animation:lift 1s var(--out) .38s backwards}
 .move #first{animation:land 1.5s var(--out) .22s backwards}
-.move nav{animation:lift .9s var(--out) .1s backwards}
 .tilt{transform-style:preserve-3d;will-change:transform}
 .new{animation:arrive 1.1s var(--out)}
 .pill{transition:opacity .3s,transform .55s var(--pop)}
@@ -206,11 +209,17 @@ h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
 .motion .go{display:none}.held .motion .go{display:block}.held .motion .no{display:none}
 .held *,.held *::before,.held *::after{animation-play-state:paused!important}
 
-.dock{position:fixed;z-index:9;top:14px;right:max(2vw,14px);display:flex;align-items:center;gap:22px;padding:7px 7px 7px 24px;border-radius:32px;background:light-dark(#ffffffd9,#221f2bd9);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
-  box-shadow:0 0 0 1px #17131f12,0 18px 36px -16px #17131f66;transform:translate(0,-90px);visibility:hidden;transition:transform .6s var(--out),visibility 0s .6s}
-.dock.in{transform:none;visibility:visible;transition:transform .6s var(--out)}
+.dock{position:fixed;z-index:9;inset:0 0 auto;padding:0 max(5vw,20px);background:light-dark(#ffffffeb,#17141ff0);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:0 1px 0 light-dark(#17131f1a,#ffffff1f);transform:translate3d(0,-100%,0);visibility:hidden;transition:transform .5s var(--out),visibility 0s .5s}
+.dock.in{transform:none;visibility:visible;transition:transform .5s var(--out)}
+.dock .wrap{display:flex;align-items:center;gap:30px;height:64px;font-weight:550;font-size:16px}
+.dock a:not(.btn){text-decoration:none;min-height:44px;display:flex;align-items:center}.dock a:not(.btn):hover{text-decoration:underline}
+.dock .home{margin-right:auto}
 .dock .logo{width:66px;color:var(--figure);--grille:var(--bg)}
-.dock .btn{min-height:44px;padding:8px 20px;font-size:16px;box-shadow:none}
+.dock .btn{min-height:44px;width:auto;padding:8px 20px;font-size:16px;box-shadow:none;white-space:nowrap;gap:.28em}
+.dock.night{background:#1a1433f2;color:#fff;box-shadow:0 1px 0 #ffffff1f;--figure:#c9beff;--act:#fff;--on-act:#17131f}.dock.night .logo{--grille:#1a1433}
+.dock{transition:transform .5s var(--out),visibility 0s .5s,background-color .3s,color .3s}.dock.in{transition:transform .5s var(--out),background-color .3s,color .3s}
+html{scroll-padding-top:64px}
 
 /* Voice becomes words as you scroll */
 .scene{background:linear-gradient(var(--deep),var(--night) 42%);color:#fff;margin-top:-1px;position:relative}
@@ -223,7 +232,7 @@ h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
 .say .caret{opacity:0;position:relative;background:#5a45bd;width:max(2px,.06em);margin-left:.08em}
 .scene canvas{position:absolute;left:0;bottom:0;width:100%;height:320px}
 .move .scene canvas{height:46%}
-.move .scene{height:420vh;height:420svh}
+.move .scene{height:230vh;height:230svh}
 .move .scene .hold{position:sticky;top:0;height:100vh;height:100svh;padding-block:clamp(84px,12vh,130px) 0;justify-content:flex-start;gap:clamp(20px,5vh,56px)}
 .move .caps>*{grid-area:1/1;opacity:0;will-change:transform,opacity}
 .move .say{margin:0 auto}
@@ -290,7 +299,7 @@ h1 i{display:inline-block;font-style:normal;transform-origin:0 100%}
 details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .5s var(--out),content-visibility .5s allow-discrete}details[open]::details-content{height:auto}
 footer{position:relative;isolation:isolate;background:linear-gradient(light-dark(#5a45bd,#3a2a86),#22185a 55%)}
 /* Minutes: set data-minutes on <html> to "open" on the day they go on sale */
-.when-open,[data-minutes=open] .when-soon{display:none}[data-minutes=open] .when-open{display:revert}
+[data-minutes=soon] .when-open,[data-minutes=open] .when-soon{display:none!important}
 
 /* Pricing */
 .pricing{padding-bottom:0}
@@ -306,6 +315,16 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
 .plan .big{font:700 clamp(50px,5vw,68px)/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 16px}
 .plan .fine{font-size:15px;opacity:.86}
 .plan .soon{margin:22px 0 0}
+.plan .btn{margin-top:28px;box-shadow:none}
+.gets{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:11px}.gets li{display:flex;gap:12px;align-items:baseline}
+.rates small{display:block;font-size:15px;opacity:.86}
+/* Until minutes go on sale, Free leads and minutes are one strip underneath. */
+[data-minutes=soon] .plans{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:auto}
+[data-minutes=soon] .free .big{font-size:clamp(76px,9vw,132px)}
+[data-minutes=soon] .free h3{font-size:clamp(28px,2.8vw,38px)}
+[data-minutes=soon] .plan.by{grid-column:1/-1;grid-row:2;order:3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;align-items:center}
+[data-minutes=soon] .plan.by h3{font-size:clamp(28px,2.8vw,38px);line-height:1.1}
+[data-minutes=soon] .by .soon{margin:0 0 12px;font-size:17px}[data-minutes=soon] .packs{margin:0}
 .rates{margin:22px 0 0}
 .rates div{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid #ffffff2b}
 .rates dd{margin:0;font:700 25px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -319,13 +338,13 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
 .months i{grid-column:1/-1;height:16px;border-radius:8px;background:#f3e9e6;overflow:hidden;margin-top:8px;display:block}
 .months i::before{content:"";display:block;height:100%;width:var(--w);border-radius:8px;background:#e04a37;transform-origin:0 50%}
 .months p{font-size:15px;color:#5f596c;margin:0}
-.by .soon{margin-bottom:34px}
+[data-minutes=open] .by .soon{margin-bottom:34px}
 .wait .plan:not(.play){opacity:0;transform:translate3d(0,56px,0) scale(.98)}
 .wait .plan.play{animation:tile 1.1s var(--out) backwards}
 .move .play .months i::before{animation:grow 1.3s var(--out) backwards;animation-delay:calc(var(--n)*.2s + .5s)}
-@media(max-width:900px){.plans{display:flex;flex-direction:column}}
+@media(max-width:900px){.plans{display:flex;flex-direction:column}[data-minutes=soon] .plan.by{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.packs li{flex:1;padding:14px 16px}}
-@media(max-width:900px){.tile,.tile.w4{grid-column:span 6}.tile.w6{flex-direction:column;align-items:stretch}.w6 .words{order:2;flex:none}.w6 .art{padding:30px 24px 0}.sheeted{border-radius:34px 34px 0 0}.dock{display:none!important}.sun{width:130vw;right:-50vw;top:30%}.art{min-height:210px}.move .scene canvas{height:40%}}
+@media(max-width:900px){.tile,.tile.w4{grid-column:span 6}.tile.w6{flex-direction:column;align-items:stretch}.w6 .words{order:2;flex:none}.w6 .art{padding:30px 24px 0}.sheeted{border-radius:34px 34px 0 0}.dock .wrap{gap:22px}.sun{width:130vw;right:-50vw;top:30%}.art{min-height:210px}.move .scene canvas{height:40%}}
 @media(min-width:901px){.tile.w4 .art{min-height:270px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
@@ -346,28 +365,29 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
   <div class="sun" aria-hidden="true"></div>
   <div class="wrap">
     <nav aria-label="Main">
-      <a class="home" href="#top" id="top" aria-label="Uttr home"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a>
-      <a class="opt" href="#voice">Where your voice goes</a>
-      <a class="opt" href="#details">Details</a>
-      <a class="opt" href="#pricing">Pricing</a>
+      <a class="home" href="#top" id="top" aria-label="Uttr home"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg><span class="beta">Beta</span></a>
+      <a class="opt" href="#voice">Privacy</a>
+      <a class="opt" href="#details">Features</a>
+      <a href="#pricing">Pricing</a>
       <a href="#questions">Questions</a>
     </nav>
     <div class="stage">
       <div>
         <h1 aria-label="Talk instead of typing"><span aria-hidden="true"><i style="--i:0">Talk</i></span> <span aria-hidden="true"><i style="--i:1">instead</i></span> <span aria-hidden="true"><i style="--i:2">of</i></span> <span aria-hidden="true"><i style="--i:3">typing</i></span></h1>
         <div class="mac">
-          <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is, in whatever Mac app you’re using.</p>
+          <p class="lead">Hold a key, say it, let go. Your words appear in whatever app you’re using, and your voice stays on your Mac unless you choose the cloud.</p>
           <a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
-          <p class="note" data-after>Free beta. Needs an Apple silicon Mac with macOS 15 or later.</p>
+          <p class="note" data-after>Free, with no account. English dictation for Apple silicon Macs with macOS 15 or later.</p>
+          <ul class="trust"><li>Open source</li><li>No analytics</li><li>Works offline</li></ul>
         </div>
         <div class="iphone">
-          <p class="lead">Uttr is a keyboard with a microphone. Tap it, say it, and your words appear in the app you’re using.</p>
-          <div data-store><p class="soon">Coming soon to the App Store</p></div>
-          <button class="btn" type="button" data-share>Send the Mac app to my Mac</button>
-          <p class="note" data-shared role="status">The Mac version is ready now, as a free beta.</p>
+          <p class="lead" data-launched="Uttr is a keyboard with a microphone. Tap it, say it, and your words appear in the app you’re using.">Uttr is ready for your Mac today, and it’s free. The iPhone keyboard is coming soon. You can try a demo of it here.</p>
+          <div data-store></div>
+          <button class="btn" type="button" data-share>Send the link to my Mac</button>
+          <p class="note" data-shared role="status">Needs an Apple silicon Mac with macOS 15 or later.</p>
         </div>
         <div class="other">
-          <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is. It’s made for Mac, with iPhone on the way.</p>
+          <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is. It’s free for Mac, with iPhone on the way.</p>
           <button class="btn" type="button" data-share>Send this page to my Mac</button>
           <p class="note" data-shared role="status">There’s no Windows or Android version.</p>
         </div>
@@ -383,7 +403,7 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
             <div class="pill off" aria-hidden="true"><canvas width="175" height="42"></canvas></div>
           </div>
           <button type="button" class="keys" data-key aria-label="Hold to try a demo of dictation"><b>control</b><b>option</b><b>space</b></button>
-          <p class="hint">Hold the keys to try it. It’s a demo, so nothing is recorded.</p>
+          <p class="hint"><span class="mac">Hold Control-Option-Space on your keyboard, or press the keys here.</span><span class="iphone">Press and hold the keys to try it.</span><span class="other">Press and hold the keys to try it.</span> It’s a demo, so nothing is recorded.</p>
         </div>
       </div>
     </div>
@@ -391,13 +411,20 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
   <div class="land" aria-hidden="true"><div class="deep" data-deep="0.34"><svg class="hill h1" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g1)" d="M0 400L0 57.5L20 51.8L40 47.1L60 43.7L80 41.5L100 40.7L120 41.1L140 42.7L160 45.1L180 48.3L200 52.0L220 56.0L240 60.0L260 63.8L280 67.3L300 70.3L320 72.8L340 74.8L360 76.4L380 77.4L400 78.2L420 78.7L440 79.1L460 79.5L480 80.0L500 80.7L520 81.6L540 82.7L560 83.9L580 85.1L600 86.2L620 87.0L640 87.5L660 87.3L680 86.5L700 84.9L720 82.5L740 79.2L760 75.1L780 70.3L800 65.0L820 59.4L840 53.8L860 48.5L880 43.7L900 39.7L920 36.8L940 35.2L960 35.0L980 36.4L1000 39.3L1020 43.7L1040 49.4L1060 56.1L1080 63.6L1100 71.6L1120 79.6L1140 87.3L1160 94.3L1180 100.3L1200 105.0L1220 108.1L1240 109.6L1260 109.3L1280 107.3L1300 103.8L1320 98.9L1340 92.8L1360 86.0L1380 78.7L1400 71.3L1420 64.1L1440 57.5L1460 51.8L1480 47.1L1500 43.7L1520 41.5L1540 40.7L1560 41.1L1580 42.7L1600 45.1L1620 48.3L1640 52.0L1660 56.0L1680 60.0L1700 63.8L1720 67.3L1740 70.3L1760 72.8L1780 74.8L1800 76.4L1820 77.4L1840 78.2L1860 78.7L1880 79.1L1900 79.5L1920 80.0L1940 80.7L1960 81.6L1980 82.7L2000 83.9L2020 85.1L2040 86.2L2060 87.0L2080 87.5L2100 87.3L2120 86.5L2140 84.9L2160 82.5L2180 79.2L2200 75.1L2220 70.3L2240 65.0L2260 59.4L2280 53.8L2300 48.5L2320 43.7L2340 39.7L2360 36.8L2380 35.2L2400 35.0L2420 36.4L2440 39.3L2460 43.7L2480 49.4L2500 56.1L2520 63.6L2540 71.6L2560 79.6L2580 87.3L2600 94.3L2620 100.3L2640 105.0L2660 108.1L2680 109.6L2700 109.3L2720 107.3L2740 103.8L2760 98.9L2780 92.8L2800 86.0L2820 78.7L2840 71.3L2860 64.1L2880 57.5L2880 400Z"/><path class="rim" d="M0 57.5L20 51.8L40 47.1L60 43.7L80 41.5L100 40.7L120 41.1L140 42.7L160 45.1L180 48.3L200 52.0L220 56.0L240 60.0L260 63.8L280 67.3L300 70.3L320 72.8L340 74.8L360 76.4L380 77.4L400 78.2L420 78.7L440 79.1L460 79.5L480 80.0L500 80.7L520 81.6L540 82.7L560 83.9L580 85.1L600 86.2L620 87.0L640 87.5L660 87.3L680 86.5L700 84.9L720 82.5L740 79.2L760 75.1L780 70.3L800 65.0L820 59.4L840 53.8L860 48.5L880 43.7L900 39.7L920 36.8L940 35.2L960 35.0L980 36.4L1000 39.3L1020 43.7L1040 49.4L1060 56.1L1080 63.6L1100 71.6L1120 79.6L1140 87.3L1160 94.3L1180 100.3L1200 105.0L1220 108.1L1240 109.6L1260 109.3L1280 107.3L1300 103.8L1320 98.9L1340 92.8L1360 86.0L1380 78.7L1400 71.3L1420 64.1L1440 57.5L1460 51.8L1480 47.1L1500 43.7L1520 41.5L1540 40.7L1560 41.1L1580 42.7L1600 45.1L1620 48.3L1640 52.0L1660 56.0L1680 60.0L1700 63.8L1720 67.3L1740 70.3L1760 72.8L1780 74.8L1800 76.4L1820 77.4L1840 78.2L1860 78.7L1880 79.1L1900 79.5L1920 80.0L1940 80.7L1960 81.6L1980 82.7L2000 83.9L2020 85.1L2040 86.2L2060 87.0L2080 87.5L2100 87.3L2120 86.5L2140 84.9L2160 82.5L2180 79.2L2200 75.1L2220 70.3L2240 65.0L2260 59.4L2280 53.8L2300 48.5L2320 43.7L2340 39.7L2360 36.8L2380 35.2L2400 35.0L2420 36.4L2440 39.3L2460 43.7L2480 49.4L2500 56.1L2520 63.6L2540 71.6L2560 79.6L2580 87.3L2600 94.3L2620 100.3L2640 105.0L2660 108.1L2680 109.6L2700 109.3L2720 107.3L2740 103.8L2760 98.9L2780 92.8L2800 86.0L2820 78.7L2840 71.3L2860 64.1L2880 57.5"/></svg></div><div class="deep" data-deep="0.24"><svg class="hill h2" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g2)" d="M0 400L0 104.7L20 103.6L40 104.3L60 107.2L80 112.1L100 118.8L120 126.6L140 134.7L160 142.2L180 148.3L200 152.6L220 154.8L240 155.0L260 153.6L280 151.1L300 148.4L320 145.9L340 144.2L360 143.5L380 143.7L400 144.4L420 145.1L440 145.2L460 144.0L480 141.2L500 136.6L520 130.5L540 123.4L560 115.9L580 108.9L600 103.3L620 99.5L640 98.1L660 99.0L680 102.0L700 106.4L720 111.7L740 116.9L760 121.5L780 125.0L800 127.3L820 128.4L840 128.8L860 129.2L880 129.9L900 131.6L920 134.6L940 138.9L960 144.1L980 149.8L1000 155.1L1020 159.4L1040 161.9L1060 162.2L1080 160.1L1100 155.8L1120 149.7L1140 142.7L1160 135.4L1180 128.8L1200 123.3L1220 119.5L1240 117.4L1260 116.6L1280 116.8L1300 117.4L1320 117.6L1340 117.1L1360 115.6L1380 113.2L1400 110.2L1420 107.1L1440 104.7L1460 103.6L1480 104.3L1500 107.2L1520 112.1L1540 118.8L1560 126.6L1580 134.7L1600 142.2L1620 148.3L1640 152.6L1660 154.8L1680 155.0L1700 153.6L1720 151.1L1740 148.4L1760 145.9L1780 144.2L1800 143.5L1820 143.7L1840 144.4L1860 145.1L1880 145.2L1900 144.0L1920 141.2L1940 136.6L1960 130.5L1980 123.4L2000 115.9L2020 108.9L2040 103.3L2060 99.5L2080 98.1L2100 99.0L2120 102.0L2140 106.4L2160 111.7L2180 116.9L2200 121.5L2220 125.0L2240 127.3L2260 128.4L2280 128.8L2300 129.2L2320 129.9L2340 131.6L2360 134.6L2380 138.9L2400 144.1L2420 149.8L2440 155.1L2460 159.4L2480 161.9L2500 162.2L2520 160.1L2540 155.8L2560 149.7L2580 142.7L2600 135.4L2620 128.8L2640 123.3L2660 119.5L2680 117.4L2700 116.6L2720 116.8L2740 117.4L2760 117.6L2780 117.1L2800 115.6L2820 113.2L2840 110.2L2860 107.1L2880 104.7L2880 400Z"/><path class="rim" d="M0 104.7L20 103.6L40 104.3L60 107.2L80 112.1L100 118.8L120 126.6L140 134.7L160 142.2L180 148.3L200 152.6L220 154.8L240 155.0L260 153.6L280 151.1L300 148.4L320 145.9L340 144.2L360 143.5L380 143.7L400 144.4L420 145.1L440 145.2L460 144.0L480 141.2L500 136.6L520 130.5L540 123.4L560 115.9L580 108.9L600 103.3L620 99.5L640 98.1L660 99.0L680 102.0L700 106.4L720 111.7L740 116.9L760 121.5L780 125.0L800 127.3L820 128.4L840 128.8L860 129.2L880 129.9L900 131.6L920 134.6L940 138.9L960 144.1L980 149.8L1000 155.1L1020 159.4L1040 161.9L1060 162.2L1080 160.1L1100 155.8L1120 149.7L1140 142.7L1160 135.4L1180 128.8L1200 123.3L1220 119.5L1240 117.4L1260 116.6L1280 116.8L1300 117.4L1320 117.6L1340 117.1L1360 115.6L1380 113.2L1400 110.2L1420 107.1L1440 104.7L1460 103.6L1480 104.3L1500 107.2L1520 112.1L1540 118.8L1560 126.6L1580 134.7L1600 142.2L1620 148.3L1640 152.6L1660 154.8L1680 155.0L1700 153.6L1720 151.1L1740 148.4L1760 145.9L1780 144.2L1800 143.5L1820 143.7L1840 144.4L1860 145.1L1880 145.2L1900 144.0L1920 141.2L1940 136.6L1960 130.5L1980 123.4L2000 115.9L2020 108.9L2040 103.3L2060 99.5L2080 98.1L2100 99.0L2120 102.0L2140 106.4L2160 111.7L2180 116.9L2200 121.5L2220 125.0L2240 127.3L2260 128.4L2280 128.8L2300 129.2L2320 129.9L2340 131.6L2360 134.6L2380 138.9L2400 144.1L2420 149.8L2440 155.1L2460 159.4L2480 161.9L2500 162.2L2520 160.1L2540 155.8L2560 149.7L2580 142.7L2600 135.4L2620 128.8L2640 123.3L2660 119.5L2680 117.4L2700 116.6L2720 116.8L2740 117.4L2760 117.6L2780 117.1L2800 115.6L2820 113.2L2840 110.2L2860 107.1L2880 104.7"/></svg></div><div class="deep" data-deep="0.13"><svg class="hill h3" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g3)" d="M0 400L0 173.0L20 170.2L40 169.4L60 170.4L80 173.0L100 177.0L120 181.8L140 187.1L160 192.4L180 197.5L200 202.0L220 205.8L240 208.7L260 210.8L280 212.0L300 212.3L320 211.9L340 210.9L360 209.2L380 206.9L400 204.1L420 200.7L440 197.0L460 192.9L480 188.5L500 184.2L520 180.2L540 176.7L560 174.1L580 172.6L600 172.6L620 174.1L640 177.3L660 182.0L680 188.0L700 195.0L720 202.4L740 209.7L760 216.3L780 221.5L800 224.9L820 226.0L840 224.7L860 220.9L880 214.9L900 207.1L920 198.0L940 188.5L960 179.4L980 171.3L1000 165.1L1020 161.2L1040 160.1L1060 161.8L1080 166.3L1100 173.0L1120 181.6L1140 191.2L1160 200.9L1180 210.1L1200 217.9L1220 223.7L1240 227.1L1260 227.8L1280 226.0L1300 221.7L1320 215.5L1340 208.0L1360 199.8L1380 191.6L1400 184.0L1420 177.7L1440 173.0L1460 170.2L1480 169.4L1500 170.4L1520 173.0L1540 177.0L1560 181.8L1580 187.1L1600 192.4L1620 197.5L1640 202.0L1660 205.8L1680 208.7L1700 210.8L1720 212.0L1740 212.3L1760 211.9L1780 210.9L1800 209.2L1820 206.9L1840 204.1L1860 200.7L1880 197.0L1900 192.9L1920 188.5L1940 184.2L1960 180.2L1980 176.7L2000 174.1L2020 172.6L2040 172.6L2060 174.1L2080 177.3L2100 182.0L2120 188.0L2140 195.0L2160 202.4L2180 209.7L2200 216.3L2220 221.5L2240 224.9L2260 226.0L2280 224.7L2300 220.9L2320 214.9L2340 207.1L2360 198.0L2380 188.5L2400 179.4L2420 171.3L2440 165.1L2460 161.2L2480 160.1L2500 161.8L2520 166.3L2540 173.0L2560 181.6L2580 191.2L2600 200.9L2620 210.1L2640 217.9L2660 223.7L2680 227.1L2700 227.8L2720 226.0L2740 221.7L2760 215.5L2780 208.0L2800 199.8L2820 191.6L2840 184.0L2860 177.7L2880 173.0L2880 400Z"/><path class="rim" d="M0 173.0L20 170.2L40 169.4L60 170.4L80 173.0L100 177.0L120 181.8L140 187.1L160 192.4L180 197.5L200 202.0L220 205.8L240 208.7L260 210.8L280 212.0L300 212.3L320 211.9L340 210.9L360 209.2L380 206.9L400 204.1L420 200.7L440 197.0L460 192.9L480 188.5L500 184.2L520 180.2L540 176.7L560 174.1L580 172.6L600 172.6L620 174.1L640 177.3L660 182.0L680 188.0L700 195.0L720 202.4L740 209.7L760 216.3L780 221.5L800 224.9L820 226.0L840 224.7L860 220.9L880 214.9L900 207.1L920 198.0L940 188.5L960 179.4L980 171.3L1000 165.1L1020 161.2L1040 160.1L1060 161.8L1080 166.3L1100 173.0L1120 181.6L1140 191.2L1160 200.9L1180 210.1L1200 217.9L1220 223.7L1240 227.1L1260 227.8L1280 226.0L1300 221.7L1320 215.5L1340 208.0L1360 199.8L1380 191.6L1400 184.0L1420 177.7L1440 173.0L1460 170.2L1480 169.4L1500 170.4L1520 173.0L1540 177.0L1560 181.8L1580 187.1L1600 192.4L1620 197.5L1640 202.0L1660 205.8L1680 208.7L1700 210.8L1720 212.0L1740 212.3L1760 211.9L1780 210.9L1800 209.2L1820 206.9L1840 204.1L1860 200.7L1880 197.0L1900 192.9L1920 188.5L1940 184.2L1960 180.2L1980 176.7L2000 174.1L2020 172.6L2040 172.6L2060 174.1L2080 177.3L2100 182.0L2120 188.0L2140 195.0L2160 202.4L2180 209.7L2200 216.3L2220 221.5L2240 224.9L2260 226.0L2280 224.7L2300 220.9L2320 214.9L2340 207.1L2360 198.0L2380 188.5L2400 179.4L2420 171.3L2440 165.1L2460 161.2L2480 160.1L2500 161.8L2520 166.3L2540 173.0L2560 181.6L2580 191.2L2600 200.9L2620 210.1L2640 217.9L2660 223.7L2680 227.1L2700 227.8L2720 226.0L2740 221.7L2760 215.5L2780 208.0L2800 199.8L2820 191.6L2840 184.0L2860 177.7L2880 173.0"/></svg></div><div class="deep" data-deep="0"><svg class="hill h4" viewBox="0 0 2880 400" preserveAspectRatio="none"><path fill="url(#g4)" d="M0 400L0 271.4L20 273.6L40 276.1L60 278.9L80 281.9L100 285.2L120 288.6L140 292.0L160 295.3L180 298.3L200 300.9L220 302.9L240 304.0L260 304.1L280 303.2L300 301.1L320 297.8L340 293.4L360 288.0L380 281.8L400 274.9L420 267.7L440 260.5L460 253.6L480 247.3L500 241.9L520 237.8L540 235.0L560 233.9L580 234.4L600 236.7L620 240.5L640 245.8L660 252.3L680 259.8L700 267.8L720 276.1L740 284.3L760 292.0L780 298.9L800 304.7L820 309.1L840 312.1L860 313.5L880 313.3L900 311.6L920 308.6L940 304.3L960 299.2L980 293.4L1000 287.3L1020 281.1L1040 275.0L1060 269.5L1080 264.5L1100 260.3L1120 256.9L1140 254.5L1160 252.9L1180 252.1L1200 252.0L1220 252.6L1240 253.6L1260 255.0L1280 256.6L1300 258.4L1320 260.2L1340 262.0L1360 263.8L1380 265.6L1400 267.4L1420 269.3L1440 271.4L1460 273.6L1480 276.1L1500 278.9L1520 281.9L1540 285.2L1560 288.6L1580 292.0L1600 295.3L1620 298.3L1640 300.9L1660 302.9L1680 304.0L1700 304.1L1720 303.2L1740 301.1L1760 297.8L1780 293.4L1800 288.0L1820 281.8L1840 274.9L1860 267.7L1880 260.5L1900 253.6L1920 247.3L1940 241.9L1960 237.8L1980 235.0L2000 233.9L2020 234.4L2040 236.7L2060 240.5L2080 245.8L2100 252.3L2120 259.8L2140 267.8L2160 276.1L2180 284.3L2200 292.0L2220 298.9L2240 304.7L2260 309.1L2280 312.1L2300 313.5L2320 313.3L2340 311.6L2360 308.6L2380 304.3L2400 299.2L2420 293.4L2440 287.3L2460 281.1L2480 275.0L2500 269.5L2520 264.5L2540 260.3L2560 256.9L2580 254.5L2600 252.9L2620 252.1L2640 252.0L2660 252.6L2680 253.6L2700 255.0L2720 256.6L2740 258.4L2760 260.2L2780 262.0L2800 263.8L2820 265.6L2840 267.4L2860 269.3L2880 271.4L2880 400Z"/><path class="rim" d="M0 271.4L20 273.6L40 276.1L60 278.9L80 281.9L100 285.2L120 288.6L140 292.0L160 295.3L180 298.3L200 300.9L220 302.9L240 304.0L260 304.1L280 303.2L300 301.1L320 297.8L340 293.4L360 288.0L380 281.8L400 274.9L420 267.7L440 260.5L460 253.6L480 247.3L500 241.9L520 237.8L540 235.0L560 233.9L580 234.4L600 236.7L620 240.5L640 245.8L660 252.3L680 259.8L700 267.8L720 276.1L740 284.3L760 292.0L780 298.9L800 304.7L820 309.1L840 312.1L860 313.5L880 313.3L900 311.6L920 308.6L940 304.3L960 299.2L980 293.4L1000 287.3L1020 281.1L1040 275.0L1060 269.5L1080 264.5L1100 260.3L1120 256.9L1140 254.5L1160 252.9L1180 252.1L1200 252.0L1220 252.6L1240 253.6L1260 255.0L1280 256.6L1300 258.4L1320 260.2L1340 262.0L1360 263.8L1380 265.6L1400 267.4L1420 269.3L1440 271.4L1460 273.6L1480 276.1L1500 278.9L1520 281.9L1540 285.2L1560 288.6L1580 292.0L1600 295.3L1620 298.3L1640 300.9L1660 302.9L1680 304.0L1700 304.1L1720 303.2L1740 301.1L1760 297.8L1780 293.4L1800 288.0L1820 281.8L1840 274.9L1860 267.7L1880 260.5L1900 253.6L1920 247.3L1940 241.9L1960 237.8L1980 235.0L2000 233.9L2020 234.4L2040 236.7L2060 240.5L2080 245.8L2100 252.3L2120 259.8L2140 267.8L2160 276.1L2180 284.3L2200 292.0L2220 298.9L2240 304.7L2260 309.1L2280 312.1L2300 313.5L2320 313.3L2340 311.6L2360 308.6L2380 304.3L2400 299.2L2420 293.4L2440 287.3L2460 281.1L2480 275.0L2500 269.5L2520 264.5L2540 260.3L2560 256.9L2580 254.5L2600 252.9L2620 252.1L2640 252.0L2660 252.6L2680 253.6L2700 255.0L2720 256.6L2740 258.4L2760 260.2L2780 262.0L2800 263.8L2820 265.6L2840 267.4L2860 269.3L2880 271.4"/></svg></div></div>
   <button class="motion" type="button" aria-label="Pause motion" aria-pressed="false"><svg class="no" viewBox="0 0 16 16"><path d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z"/></svg><svg class="go" viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg></button>
 </header>
-<div class="dock mac"><a href="#top" aria-label="Back to top"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Download for Mac</a></div>
+<div class="dock"><nav class="wrap" aria-label="Sections">
+  <a class="home" href="#top" aria-label="Back to top"><svg class="logo" viewBox="96 10 836 490"><use href="#logo" x="96" y="10" width="836" height="490"/></svg></a>
+  <a class="opt" href="#voice">Privacy</a>
+  <a class="opt" href="#details">Features</a>
+  <a href="#pricing">Pricing</a>
+  <a class="ask" href="#questions">Questions</a>
+  <a class="btn mac" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Download<span class="opt">for Mac</span></a>
+</nav></div>
 
 <main>
 <section class="scene" aria-label="How dictation works">
   <div class="hold">
-    <div class="caps"><h2>You talk</h2><h2>Uttr works out the words</h2><h2>They land where you were typing</h2></div>
-    <p class="say"><span class="sheet"></span><b>I’ll</b> <b>be</b> <b>ten</b> <b>minutes</b> <b>late,</b> <b>so</b> <b>please</b> <b>start</b> <b>without</b> <b>me</b> <b>and</b> <b>I’ll</b> <b>catch</b> <b>up</b> <b>from</b> <b>the</b> <b>notes.</b><span class="caret" aria-hidden="true"></span></p>
+    <div class="caps"><h2>You talk</h2><h2>Your Mac works out the words</h2><h2>They land where you were typing</h2></div>
+    <p class="say"><span class="sheet"></span><b>Let’s</b> <b>move</b> <b>the</b> <b>launch</b> <b>to</b> <b>Thursday,</b> <b>so</b> <b>everyone</b> <b>has</b> <b>a</b> <b>day</b> <b>to</b> <b>read</b> <b>the</b> <b>plan.</b><span class="caret" aria-hidden="true"></span></p>
     <canvas data-silk="scene" aria-hidden="true"></canvas>
   </div>
 </section>
@@ -421,18 +448,20 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
     <h2>Free on your Mac. <br>Pay only if you want the cloud</h2>
     <p class="lead">These prices are for the Mac app, plus any tax.</p>
     <div class="plans">
-      <article class="plan lav">
+      <article class="plan lav free">
         <p class="big">$0</p>
         <h3>Dictation on your Mac</h3>
         <p>As much as you like, with no account. It works offline once the speech model has downloaded.</p>
+        <ul class="gets when-soon"><li>Types into whatever app you’re using</li><li>Your voice never leaves your Mac</li><li>Takes out ums and repeated words, if you want</li><li>Any keyboard shortcut you like</li></ul>
+        <a class="btn mac" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a>
       </article>
       <article class="plan by cor" id="minutes">
+        <div><p class="soon when-soon">Coming soon to the Mac app</p>
         <h3>Pay for minutes, not months</h3>
-        <p>Cloud transcription without an API key or a subscription. Minutes don’t expire, and when they run out your Mac carries on for free.</p>
+        <p>Cloud transcription without an API key or a subscription. Minutes don’t expire, and when they run out your Mac carries on for free.</p></div>
         <ul class="packs"><li><strong>$5</strong>500 minutes</li><li><strong>$10</strong>1,000 minutes</li></ul>
-        <p class="soon when-soon">Coming soon to the Mac app</p>
         <p class="soon when-open">Try 15 minutes free for a day, in the app</p>
-        <div class="months">
+        <div class="months when-open">
           <div><b>A busy month</b><strong>$2.40</strong><small>240 minutes of talking</small><i style="--w:100%;--n:0"></i></div>
           <div><b>A quiet month</b><strong>$0.30</strong><small>30 minutes of talking</small><i style="--w:12.5%;--n:1"></i></div>
           <div><b>A month away</b><strong>$0.00</strong><small>Nothing said, nothing spent</small><i style="--w:0%;--n:2"></i></div>
@@ -441,9 +470,10 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
       </article>
       <article class="plan ink">
         <h3>Uttr Pro</h3>
-        <p>Use your own OpenAI, Gemini or Meta key for cloud transcription, and get AI Content, which writes what you ask for.</p>
-        <dl class="rates"><div><dt>Weekly</dt><dd>$2.99</dd></div><div><dt>Monthly</dt><dd>$5.99</dd></div><div><dt>Yearly</dt><dd>$39.99</dd></div></dl>
-        <p class="fine">Renews until you cancel. Your provider charges you separately for using your key.</p>
+        <p>Say what you need, and AI Content writes it for you. You can also dictate through the cloud. Both run on your own AI account.</p>
+        <dl class="rates"><div><dt>Yearly<small>Save 44% compared with monthly</small></dt><dd>$39.99</dd></div><div><dt>Monthly</dt><dd>$5.99</dd></div><div><dt>Weekly</dt><dd>$2.99</dd></div></dl>
+        <p><strong>14-day refund on your first payment.</strong> Upgrade inside the app, and cancel any time.</p>
+        <p class="fine">You connect your account with an API key, a private code from the provider. Cloud dictation works with OpenAI, Gemini or Meta, and AI Content with OpenAI or Anthropic. They charge you separately for what you use.</p>
       </article>
     </div>
   </div>
@@ -480,7 +510,7 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
         <div data-store><p class="soon">Coming soon to the App Store</p></div></div>
       <div class="iphone"><h2>On your Mac, in whatever app you’re using</h2>
         <p class="lead">Hold a key, say it, let go. Uttr puts your words where the cursor is.</p>
-        <p class="soon">Ready now, as a free beta</p></div>
+        <p class="soon">Ready now, and free</p></div>
       <p class="note mac">For iPhones with iOS 26 or later. It uses your own OpenAI or Meta key, and your audio goes to that provider.</p>
       <p class="note other">For iPhones with iOS 26 or later. It uses your own OpenAI or Meta key, and your audio goes to that provider.</p>
       <p class="note iphone">Needs an Apple silicon Mac with macOS 15 or later.</p>
@@ -511,12 +541,12 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
   <div class="wrap facts">
     <h2>Before you download</h2>
     <div>
-      <details open><summary>What does it cost?</summary><p>Dictation on your Mac is free. The cloud is optional: Uttr Pro lets you use your own API key, and <span class="when-soon">minutes, coming soon,</span><span class="when-open">minutes</span> need no key or subscription. <a href="#pricing">See the prices</a>.</p></details>
-      <details><summary>Will it run on my Mac?</summary><p>You need a Mac with Apple silicon (M1 or newer) and macOS 15 or later. Intel Macs aren’t supported.</p></details>
+      <details open><summary>Which languages does it understand?</summary><p>English only, for dictation on your Mac.</p></details>
+      <details><summary>Will it run on my Mac?</summary><p>You need a Mac with Apple silicon (M1 or newer) and macOS 15 or later. Intel Macs aren’t supported.</p><p>The app is an 11 MB download. The speech model it uses by default is just under 500 MB, and downloads once, the first time it’s needed.</p></details>
       <details><summary>Why does it ask for three permissions?</summary><p>Microphone lets it hear you. Input Monitoring lets it notice your shortcut. Accessibility lets it paste the text into other apps. Setup takes you through each one, including the newer names in recent versions of macOS.</p></details>
       <details><summary>Is the iPhone version different?</summary><p>Yes. It needs iOS 26 or later and your own OpenAI or Meta key. Your audio goes to that provider, because the iPhone version doesn’t transcribe on the phone itself.</p></details>
       <details><summary>Does Uttr collect my dictation?</summary><p>No. Uttr has no analytics and keeps no history of what you say.</p><p>If you use Uttr minutes, each recording goes through our server to OpenAI. We don’t store the audio or the text. We do keep a record of each recording’s time, length and cost, so we can count your minutes. The <a href="privacy.html">privacy page</a> lists everything that leaves your Mac and when.</p></details>
-      <details><summary>Can I see the code?</summary><p>Yes. It’s open source under the MIT License, <a href="https://github.com/prithvi-bommu/uttr">on GitHub</a>.</p></details>
+      <details><summary>Is it safe to install?</summary><p>Every version we publish is signed and notarized, which means Apple has scanned it for malicious software. It’s also open source under the MIT License, so anyone can read the code <a href="https://github.com/prithvi-bommu/uttr">on GitHub</a>.</p></details>
     </div>
   </div>
 </section>
@@ -525,8 +555,8 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
 <footer>
   <div class="wrap">
     <div class="top"><svg class="logo" viewBox="96 10 836 490" role="img" aria-label="Uttr"><use href="#logo" x="96" y="10" width="836" height="490"/></svg>
-    <div class="mac"><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a><p class="note" data-after>Free beta for Apple silicon Macs</p></div>
-    <div class="iphone"><button class="btn" type="button" data-share>Send the Mac app to my Mac</button><p class="note" data-shared role="status">iPhone is coming soon to the App Store.</p></div>
+    <div class="mac"><a class="btn" data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg"><svg aria-hidden="true"><use href="#down"/></svg>Download for Mac</a><p class="note" data-after>Free for Apple silicon Macs</p></div>
+    <div class="iphone"><button class="btn" type="button" data-share>Send the link to my Mac</button><p class="note" data-shared role="status">iPhone is coming soon to the App Store.</p></div>
     <div class="other"><button class="btn" type="button" data-share>Send this page to my Mac</button><p class="note" data-shared role="status">Made for Mac, with iPhone on the way</p></div></div>
     <div class="end"><span>© 2027 Vide94</span><a data-download href="https://github.com/prithvi-bommu/uttr/releases/download/latest/Uttr-0.0.1.dmg">Mac download</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="mailto:support@uttr.stream">support@uttr.stream</a><a href="https://github.com/prithvi-bommu/uttr">GitHub</a></div>
   </div>
@@ -547,6 +577,7 @@ if (document.documentElement.dataset.device === 'iphone') {
   $('#second').append($('#macart'));
 }
 
+if (APP_STORE) for (const p of $$('[data-launched]')) p.textContent = p.dataset.launched;
 if (APP_STORE) for (const box of $$('[data-store]')) {
   const a = document.createElement('a');
   a.className = 'btn'; a.href = APP_STORE; a.textContent = 'Get it on the App Store';
@@ -651,13 +682,27 @@ function demo(root, { lines, seed, palette, hold, auto }) {
     key.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { clearTimeout(timer); start(); } } });
     key.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stop(); } });
     key.addEventListener('click', e => { if (!e.detail && phase === 'idle') run(1600); }); // VoiceOver
+    // On a Mac, the real shortcut works too while the demo is on screen.
+    if (document.documentElement.dataset.device === 'mac') {
+      const caps = $$('b', key); let real = false;
+      const press = e => {
+        const seen = key.getBoundingClientRect(), here = seen.top < innerHeight && seen.bottom > 0;
+        caps[0].classList.toggle('hit', here && e.ctrlKey); caps[1].classList.toggle('hit', here && e.altKey);
+        if (e.type === 'keydown' && e.code === 'Space' && e.ctrlKey && e.altKey && !e.metaKey && here) {
+          e.preventDefault(); key.dispatchEvent(new Event('taken'));
+          if (!e.repeat) { real = true; clearTimeout(timer); start(); }
+        } else if (real && e.type === 'keyup') { real = false; stop(); }
+      };
+      addEventListener('keydown', press); addEventListener('keyup', press);
+      addEventListener('blur', () => { for (const c of caps) c.classList.remove('hit'); if (real) { real = false; stop(); } });
+    }
   } else key.addEventListener('click', () => phase === 'listen' ? stop() : run(4200));
 
   // Plays by itself, over and over, until someone tries it.
   if (moving) {
     let visible = false, taken = false;
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: .5 }).observe(key);
-    for (const e of ['pointerdown', 'keydown']) key.addEventListener(e, () => { taken = true; });
+    for (const e of ['pointerdown', 'keydown', 'taken']) key.addEventListener(e, () => { taken = true; });
     const again = () => { if (taken) return; if (visible && phase === 'idle' && !held() && !document.hidden) run(auto); setTimeout(again, auto + 4300); };
     setTimeout(again, 1700);
   }
@@ -666,7 +711,7 @@ demo($('#macart'), { seed: true, hold: true, auto: 2600, palette: DEVICE, lines:
   'Thanks for sending the draft over. The second section reads much better now.',
   'Could we move our call to Thursday afternoon?', 'I’ll bring the new numbers.'] });
 demo($('#phoneart'), { seed: false, hold: false, auto: 3400, palette: CLOUD, lines: [
-  'Running ten minutes late. Save me a seat by the window?', 'And order me a coffee.'] });
+  'Just parking. Save me a seat by the window?', 'And order me a coffee.'] });
 
 // Silk: the same waves, drawn as a sheet of fine lines.
 const SILK = (g, { w, h, from = 0, mix, amp, time, palette, lines, line = 1.25 }) => {
@@ -723,6 +768,12 @@ const fit = v => { v.w = v.c.clientWidth; v.h = v.c.clientHeight; const d = Math
 const sizes = new ResizeObserver(es => { for (const e of es) fit(views.find(v => v.c === e.target)); });
 for (const v of views) sizes.observe(v.c);
 
+const dark = $$('.scene, .voice, footer'), bar = () => {
+  $('.dock').classList.toggle('in', scrollY > $('.hero').offsetHeight * .8);
+  $('.dock').classList.toggle('night', dark.some(el => { const r = el.getBoundingClientRect(); return r.top < 32 && r.bottom > 32; }));
+};
+addEventListener('scroll', bar, { passive: true }); bar();
+
 if (moving) {
   root.classList.add('wait');
   const shown = new IntersectionObserver(es => { for (const e of es) { const v = views.find(v => v.c === e.target); v.on = e.isIntersecting; } wake(); });
@@ -733,7 +784,7 @@ if (moving) {
   for (const el of $$('.tile, .plan')) turn.observe(el);
 
   // One clock drives everything that follows the scroll or the pointer.
-  const hero = $('.hero'), deep = $$('.deep').map(el => ({ el, k: +el.dataset.deep })), dock = $('.dock'), sun = $('.sun');
+  const hero = $('.hero'), deep = $$('.deep').map(el => ({ el, k: +el.dataset.deep })), sun = $('.sun');
   const front = $('#first').firstElementChild.closest('.tilt') || $('#first .tilt'), phone = $('#second .tilt'), second = $('#second');
   let y = scrollY, tx = 0, ty = 0, rx = 0, ry = 0, last = 0, clock = 2, raf = 0;
   const tick = now => {
@@ -752,7 +803,6 @@ if (moving) {
     const s = second.offsetTop + second.offsetParent.offsetTop, near = clamp((y + vh - s) / (vh + second.offsetHeight));
     if (near > 0 && near < 1) phone.style.transform = `perspective(1400px) translate3d(0,${(.5 - near) * 90}px,0) rotateY(${(.5 - near) * -26}deg) rotateX(${(.5 - near) * 10}deg)`;
     if (views[0].on) { at = clamp((y - scene.offsetTop + vh * .1) / (scene.offsetHeight - vh * .95)); pose(); }
-    dock.classList.toggle('in', scrollY > hero.offsetHeight * .8);
     if (!held()) for (const v of views) if (v.on) { draw(v, clock); busy = true; }
     if (held() && views[0].on) draw(views[0], clock);
     if (busy && !document.hidden) wake();
