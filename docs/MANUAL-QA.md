@@ -48,6 +48,9 @@ Test paste in each:
 ## Settings
 
 - [ ] Settings opens from menu bar
+- [ ] Uttr is in the Dock; clicking the icon opens Settings, or brings back an open or minimized window
+- [ ] "Show Uttr in the Dock" off removes the icon at once, keeps Settings in front, and no icon shows after a relaunch
+- [ ] Dictating still pastes into the app in front, with the icon on and off
 - [ ] Hotkey can be rebound
 - [ ] Fn/Globe key is rejected in shortcut capture
 - [ ] Engine selection works

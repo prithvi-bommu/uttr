@@ -79,7 +79,7 @@ enum PurchaseFeedback {
         }
     }
 
-    /// Brings Uttr forward (it has no Dock icon) and shows the message.
+    /// Brings Uttr forward and shows the message.
     @MainActor
     static func present(_ outcome: RedemptionOutcome, useMinutes: () -> Void = {}) {
         guard let message = message(for: outcome) else { return }

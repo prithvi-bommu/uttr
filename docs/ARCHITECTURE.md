@@ -44,4 +44,4 @@ All dependencies flow inward. Features depend on Domain. Services implement Doma
 - **State machine**: `DictationState` is the single source of truth for the entire dictation flow
 - **Protocol-driven services**: All platform adapters are behind protocols for testability
 - **No App Sandbox**: Required for global event tap and cross-app paste
-- **LSUIElement**: No Dock icon; menu-bar-only presence
+- **LSUIElement**: Stays on, and `DockIcon` shows the Dock icon at launch unless the user turned it off. Change the activation policy only through `DockIcon`

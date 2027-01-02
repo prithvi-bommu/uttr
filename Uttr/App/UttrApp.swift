@@ -24,7 +24,7 @@ struct UttrApp: App {
             if !AppEnvironment.isUnitTesting {
                 MenuBarLabel(
                     appState: env.appState, configStore: env.configStore,
-                    permissionService: env.permissionService)
+                    permissionService: env.permissionService, navigator: env.settingsNavigator)
                     // The menu says what is left without Settings being opened.
                     .task(id: env.paymentGateway.account.state.account?.id) {
                         await env.paymentGateway.minutes.keepFresh()

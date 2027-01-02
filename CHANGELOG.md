@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Uttr shows in the Dock. Clicking the icon opens Settings, and Settings → General can hide it
 - Settings → Subscription shows which sign-ins are connected and can connect the other one (Apple or Google) to the same account
 - Delete Account: removes your Uttr account after you cancel any renewing subscription. RevenueCat and Stripe keep their purchase records
 - Manage Subscription opens the billing provider's page when there is one, and otherwise says how to cancel
