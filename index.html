@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-minutes="soon">
+<html lang="en" data-minutes="open">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -298,7 +298,7 @@ html{scroll-padding-top:64px}
 .move .rings i{animation:breathe 7s ease-in-out infinite;animation-delay:calc(var(--n)*-.9s)}
 details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .5s var(--out),content-visibility .5s allow-discrete}details[open]::details-content{height:auto}
 footer{position:relative;isolation:isolate;background:linear-gradient(light-dark(#5a45bd,#3a2a86),#22185a 55%)}
-/* Minutes: set data-minutes on <html> to "open" on the day they go on sale */
+/* Minutes: data-minutes on <html> is "open" while they are on sale, "soon" while they are not */
 [data-minutes=soon] .when-open,[data-minutes=open] .when-soon{display:none!important}
 
 /* Pricing */
@@ -338,7 +338,7 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
 .months i{grid-column:1/-1;height:16px;border-radius:8px;background:#f3e9e6;overflow:hidden;margin-top:8px;display:block}
 .months i::before{content:"";display:block;height:100%;width:var(--w);border-radius:8px;background:#e04a37;transform-origin:0 50%}
 .months p{font-size:15px;color:#5f596c;margin:0}
-[data-minutes=open] .by .soon{margin-bottom:34px}
+.plan .tryit{margin:8px 0 34px}
 .wait .plan:not(.play){opacity:0;transform:translate3d(0,56px,0) scale(.98)}
 .wait .plan.play{animation:tile 1.1s var(--out) backwards}
 .move .play .months i::before{animation:grow 1.3s var(--out) backwards;animation-delay:calc(var(--n)*.2s + .5s)}
@@ -460,12 +460,13 @@ footer{position:relative;isolation:isolate;background:linear-gradient(light-dark
         <h3>Pay for minutes, not months</h3>
         <p>Cloud transcription without an API key or a subscription. Minutes don’t expire, and when they run out your Mac carries on for free.</p></div>
         <ul class="packs"><li><strong>$5</strong>500 minutes</li><li><strong>$10</strong>1,000 minutes</li></ul>
-        <p class="soon when-open">Try 15 minutes free for a day, in the app</p>
+        <p class="soon when-open">Try 15 minutes free first</p>
+        <p class="fine when-open tryit">Start the trial or buy a pack in the app, under Settings → Subscription. The trial lasts 24 hours, and a limited number can start each day.</p>
         <div class="months when-open">
           <div><b>A busy month</b><strong>$2.40</strong><small>240 minutes of talking</small><i style="--w:100%;--n:0"></i></div>
           <div><b>A quiet month</b><strong>$0.30</strong><small>30 minutes of talking</small><i style="--w:12.5%;--n:1"></i></div>
           <div><b>A month away</b><strong>$0.00</strong><small>Nothing said, nothing spent</small><i style="--w:0%;--n:2"></i></div>
-          <p>Examples at 1¢ a minute, counted by the second while you record.</p>
+          <p>Examples at 1¢ a minute, counted by the second while you record. You can use up to 2 hours a day.</p>
         </div>
       </article>
       <article class="plan ink">
