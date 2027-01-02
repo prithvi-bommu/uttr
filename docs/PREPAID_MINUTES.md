@@ -251,7 +251,6 @@ No Supabase CLI is needed.
    Do not attach these products to the `uttr_pro` entitlement. Then check, or a
    customer can reach the success page without being sold anything:
 
-   - Both products are **Consumable**.
    - The offering that the Web Purchase Link uses contains both packages,
      `minutes_500` and `minutes_1000`.
    - The link's setting for returning customers is **Allow them to make another
@@ -347,10 +346,9 @@ Two warnings in the function's logs mean a customer paid and got nothing:
 Until real payments work, anyone can "buy" with a Stripe test card, so keep
 `access` at `testers`.
 
-1. Finish live payments (#62) and create the live products. Update
-   `minutes_packs` with their IDs. On the production Web Purchase Link too: both
-   products **Consumable**, both packages in the offering it uses, and returning
-   customers **Allow them to make another purchase** (step 3 of the setup).
+1. Done on 2027-01-01: live products, the RevenueCat offering `live` with its own
+   Web Purchase Link, and their rows in `minutes_packs`. RevenueCat labels the
+   packs non-consumable, which did not stop a repeat purchase in the sandbox.
 2. Check that the webhook sends production events (if you make a new webhook,
    update the signing secret).
 3. **Raise the spending limits.** The defaults are for testing. Reaching either
@@ -367,11 +365,17 @@ Until real payments work, anyone can "buy" with a Stripe test card, so keep
    set daily_cost_limit_usd = DAILY LIMIT, monthly_cost_limit_usd = MONTHLY LIMIT;
    ```
 
-4. Switch both at once:
+4. Switch to real payments, still for testers only. Then buy and refund a pack
+   with a real card, using a build with the live `PricingConfig.json`:
 
    ```sql
-   update public.minutes_settings
-   set purchase_environment = 'PRODUCTION', access = 'everyone';
+   update public.minutes_settings set purchase_environment = 'PRODUCTION';
+   ```
+
+5. Publish that build, then open minutes to everyone:
+
+   ```sql
+   update public.minutes_settings set access = 'everyone';
    ```
 
 Minutes bought with test cards are kept in their own column and cannot be spent

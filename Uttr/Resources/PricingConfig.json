@@ -1,11 +1,11 @@
 {
-    "revenueCatAPIKey": "strp_sb_JbGIuxhhReAfepkXomvexGir",
-    "weeklyProductID": "price_1U6lbJJjUjhU9O8VnmA0MwnJ",
-    "monthlyProductID": "price_1U6lcEJjUjhU9O8VuYvFCuMF",
-    "annualProductID": "price_1U6lcgJjUjhU9O8VhcYxYJb8",
+    "revenueCatAPIKey": "strp_LERKLvNPlTMognmlHlgOtyttHok",
+    "weeklyProductID": "price_1Ut0YZJjUjhU9O8VYbCjhlG0",
+    "monthlyProductID": "price_1Ut0bIJjUjhU9O8Vm4JNqpqb",
+    "annualProductID": "price_1Ut0brJjUjhU9O8Vh4U9vuV7",
     "trialDurationDays": 0,
     "entitlementID": "uttr_pro",
-    "webPurchaseLink": "https://pay.rev.cat/sandbox/amyztfgojkonphpu/",
+    "webPurchaseLink": "https://pay.rev.cat/gxhnlgaiweotxmel/",
     "callbackScheme": "rc-889e05dd40",
     "packageIDsByPlanID": {
         "weekly": "$rc_weekly",
@@ -15,9 +15,9 @@
     "displayPrices": {
         "weekly": "$2.99",
         "monthly": "$5.99",
-        "annual": "$39.00"
+        "annual": "$39.99"
     },
-    "customerPortalLink": "https://billing.stripe.com/p/login/test_4gMdRa0aGdP40cF6sSdnW00",
+    "customerPortalLink": "https://billing.stripe.com/p/login/4gMdRa0aGdP40cF6sSdnW00",
     "minutePacks": [
         {"packageID": "minutes_500", "minutes": 500, "displayPrice": "$5"},
         {"packageID": "minutes_1000", "minutes": 1000, "displayPrice": "$10"}

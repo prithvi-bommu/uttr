@@ -24,7 +24,7 @@ No Supabase CLI is needed.
 
 1. **Secret.** Dashboard → Edge Functions → Secrets. Add
    `REVENUECAT_PUBLIC_KEY` with the *public* Web Billing key that the app uses,
-   from `Uttr/Resources/PricingConfig.json` (`strp_sb_…` today). Never a secret
+   from `Uttr/Resources/PricingConfig.json` (`strp_…`, the live one). Never a secret
    key. Supabase provides its own keys to the function; add none of those.
 2. **Function.** Edge Functions → Deploy a new function → Via Editor. Name it
    exactly `delete-account`. Replace `index.ts` with ours, add files named
@@ -55,7 +55,8 @@ No Supabase CLI is needed.
 
 ## Going live (#62)
 
-Change `REVENUECAT_PUBLIC_KEY` to the live public key when the app's key changes.
+Change `REVENUECAT_PUBLIC_KEY` to the live public key, the one in
+`PricingConfig.json`, before anyone can pay.
 
 ## Tests
 

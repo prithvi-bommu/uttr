@@ -73,6 +73,15 @@ struct PricingConfigTests {
         #expect(mapper.plan(for: config.annualProductID) == .annual)
     }
 
+    @Test("bundled config takes real payments, not test ones")
+    func bundledConfigIsLive() {
+        let config = PricingConfigLoader.load()
+        #expect(config.revenueCatAPIKey.hasPrefix("strp_"))
+        #expect(!config.revenueCatAPIKey.contains("_sb_"))
+        #expect(!config.webPurchaseLink.contains("/sandbox/"))
+        #expect(!config.customerPortalLink.contains("/test_"))
+    }
+
     /// Checkout ignores package object IDs (`pkg…`) and asks for the plan again.
     @Test("bundled config opens each plan's own checkout")
     func bundledPackageIdentifiers() {
