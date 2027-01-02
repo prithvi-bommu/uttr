@@ -113,22 +113,22 @@ struct TranscriptionSourceTests {
     }
 }
 
-@Suite("AI Cleanup wait")
-struct CleanupBudgetTests {
-    @Test("new configs wait long enough for a cloud response")
-    func newDefault() {
-        #expect(CloudPolishConfig().polishBudgetMs == 1500)
-        #expect(PolishCoordinator().budgetMs == 1500)
-    }
+@Suite("Engine recorded for a dictation")
+@MainActor
+struct RecordedEngineTests {
+    @Test("a cloud fallback is recorded as on-device")
+    func fallbackRecordedAsOnDevice() async throws {
+        let cloud = MockCloudTranscriber()
+        cloud.error = CloudTranscriptionError.requestFailed(status: 402)
+        let coordinator = TranscriptionCoordinator(
+            factory: MockEngineFactory(),
+            availability: MockSystemSpeechAvailability(isSystemSpeechAvailable: false))
+        coordinator.cloudTranscriberProvider = { cloud }
+        coordinator.configure(selection: .cloud, whisperModel: "small.en")
 
-    @Test("configs still on the old 250 ms default move to 1500 ms; other values are kept")
-    func migration() throws {
-        func decoded(_ budget: Int) throws -> Int {
-            let json = #"{"cloudPolish": {"polishBudgetMs": \#(budget)}}"#
-            return try JSONDecoder().decode(UttrSettings.self, from: Data(json.utf8)).cloudPolish.polishBudgetMs
-        }
-        #expect(try decoded(250) == 1500)
-        #expect(try decoded(800) == 800)
-        #expect(try decoded(3000) == 3000)
+        _ = try await coordinator.transcribe(
+            CapturedAudio(samples: [Float](repeating: 0.2, count: 16_000), sampleRate: 16_000))
+
+        #expect(coordinator.lastTranscriptionEngineID == .whisperKit)
     }
 }

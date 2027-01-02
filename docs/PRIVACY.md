@@ -15,7 +15,7 @@ These use your own API key. The provider's own privacy terms decide how long it 
 | Feature | What is sent | To |
 | --- | --- | --- |
 | Cloud transcription | **The audio of your dictation.** With "Transcribe while you speak" on (OpenAI), it is sent while you are speaking | The provider you choose: OpenAI, Google (Gemini) or Meta |
-| AI Cleanup | The transcript text, never audio | The provider you choose: OpenAI, Anthropic or Google (Gemini) |
+| AI Cleanup, only in older versions of Uttr that have it | The transcript text, never audio | The provider you choose: OpenAI, Anthropic or Google (Gemini) |
 | AI Content | The text of your spoken request, never audio | The provider, custom endpoint or local command you choose |
 
 Uttr adds no clipboard contents, file paths, names of other apps or device identifiers to these requests. Like any internet request, they show the provider your IP address.

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared request/response plumbing for the Gemini `generateContent` REST API,
-/// used by both the Gemini text polisher and the Gemini cloud transcriber.
+/// used by the Gemini cloud transcriber.
 /// The key travels in the `x-goog-api-key` header, never in the URL.
 enum GeminiAPI {
     static let baseURL = "https://generativelanguage.googleapis.com/v1beta/models"

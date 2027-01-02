@@ -21,7 +21,7 @@ enum PurchaseFeedback {
             return Message(
                 title: "Uttr Pro is active",
                 body: "Thanks for subscribing. Add your API key in Settings \u{2192} API Keys to use "
-                    + "cloud transcription, AI Cleanup and AI Content.",
+                    + "cloud transcription and AI Content.",
                 isError: false)
         case .redeemedWithoutAccess:
             return Message(

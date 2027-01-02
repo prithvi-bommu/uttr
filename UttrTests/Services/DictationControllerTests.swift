@@ -6,13 +6,6 @@ import Testing
 @MainActor
 struct DictationControllerTests {
 
-    private struct StubPolisher: TextPolisher {
-        let result: String
-
-        func polish(_ transcript: String) async throws -> String { result }
-        func testConnection() async throws -> PolishTestResult { .success }
-    }
-
     struct Harness {
         let appState: AppState
         let recorder: MockAudioRecorder
@@ -215,35 +208,26 @@ struct DictationControllerTests {
         #expect(appState.lastTranscript == "Hello world")
     }
 
-    @Test("cloud polish is applied after local cleanup")
-    func cloudPolishAppliedAfterLocal() async {
-        let appState = AppState()
-        let recorder = MockAudioRecorder()
-        let factory = MockEngineFactory()
-        let coordinator = TranscriptionCoordinator(
-            factory: factory,
-            availability: MockSystemSpeechAvailability(isSystemSpeechAvailable: false))
-        coordinator.configure(selection: .whisperKit, whisperModel: "small.en")
-        let pasteService = MockPasteService()
-        let controller = DictationController(
-            appState: appState,
-            recorder: recorder,
-            coordinator: coordinator,
-            pasteService: pasteService,
-            clock: MockDictationClock(),
-            localPolisherProvider: { StubPolisher(result: "Locally cleaned") },
-            cloudPolisherProvider: { StubPolisher(result: "Cloud cleaned") })
-        factory.whisperEngine.transcriptToReturn = "raw transcript"
+    @Test("cancelling a second dictation does not paste again")
+    func cancelDoesNotPasteAgain() async {
+        let harness = makeHarness()
+        harness.factory.whisperEngine.transcriptToReturn = "first dictation"
+        harness.appState.handle(.hotkeyDown)
+        harness.controller.recordingStarted()
+        await waitUntil { harness.recorder.startCount == 1 }
+        harness.appState.handle(.hotkeyUp)
+        harness.controller.recordingEnded()
+        await waitUntil { harness.appState.dictationState == .idle && !harness.pasteService.pastedTexts.isEmpty }
 
-        appState.handle(.hotkeyDown)
-        controller.recordingStarted()
-        await waitUntil { recorder.startCount == 1 }
-        appState.handle(.hotkeyUp)
-        controller.recordingEnded()
+        harness.factory.whisperEngine.transcriptToReturn = "second dictation"
+        harness.appState.handle(.hotkeyDown)
+        harness.controller.recordingStarted()
+        await waitUntil { harness.recorder.startCount == 2 }
+        harness.appState.handle(.escapePressed)
+        harness.controller.recordingCancelled()
+        await waitUntil { harness.recorder.cancelCount == 1 }
 
-        await waitUntil { appState.dictationState == .idle && !pasteService.pastedTexts.isEmpty }
-        #expect(pasteService.pastedTexts == ["Cloud cleaned"])
-        #expect(appState.lastTranscript == "Cloud cleaned")
+        #expect(harness.pasteService.pastedTexts == ["first dictation"])
     }
 
     // MARK: - Max duration (stop at the cap, transcribe what we have)

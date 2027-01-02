@@ -9,15 +9,6 @@ enum ModelCatalogSource: Equatable, Sendable {
     case geminiTranscription
     case metaTranscription
 
-    static func forPolish(_ provider: PolishProvider) -> ModelCatalogSource? {
-        switch provider {
-        case .none: nil
-        case .openAI: .openAIChat
-        case .anthropic: .anthropic
-        case .gemini: .geminiText
-        }
-    }
-
     static func forTranscription(_ provider: CloudTranscriptionProvider) -> ModelCatalogSource {
         switch provider {
         case .openAI: .openAITranscription
@@ -50,9 +41,9 @@ struct ModelCatalog: Sendable {
     /// Shown before (or without) a successful fetch. The first entry is the default.
     static func suggestions(for source: ModelCatalogSource) -> [String] {
         switch source {
-        case .openAIChat: ["gpt-5.6-luna"]
+        case .openAIChat: [OpenAITextPolisher.defaultModel]
         case .anthropic: ["claude-haiku-4-5", "claude-haiku-5-5", "claude-sonnet-5-5"]
-        case .geminiText: [CloudPolishConfig.defaultGeminiModel, "gemini-3.8-flash", "gemini-4-hydrogen"]
+        case .geminiText: [CloudTranscriptionConfig.defaultGeminiModel, "gemini-3.8-flash", "gemini-4-hydrogen"]
         case .openAITranscription: [CloudTranscriptionConfig.defaultOpenAIModel]
         case .geminiTranscription: [CloudTranscriptionConfig.defaultGeminiModel, "gemini-3.8-flash"]
         case .metaTranscription: [CloudTranscriptionConfig.defaultMetaModel]
@@ -116,7 +107,7 @@ struct ModelCatalog: Sendable {
         return nil
     }
 
-    /// Keeps only models that can do the job, so e.g. the AI Cleanup picker
+    /// Keeps only models that can do the job, so e.g. the AI Content picker
     /// does not offer image or embedding models.
     static func filter(_ ids: [String], for source: ModelCatalogSource) -> [String] {
         switch source {

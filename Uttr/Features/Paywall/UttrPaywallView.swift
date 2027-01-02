@@ -57,7 +57,7 @@ struct UttrPaywallView: View {
             Text("Use your own API key")
                 .font(.largeTitle.bold())
             Text("""
-                Uttr Pro unlocks cloud transcription, AI Cleanup and AI Content with \
+                Uttr Pro unlocks cloud transcription and AI Content with \
                 your own key from OpenAI, Anthropic, Gemini or Meta.
                 """)
                 .foregroundStyle(.secondary)

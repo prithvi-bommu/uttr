@@ -23,7 +23,6 @@ struct APIKeysMigrationTests {
 
         #expect(settings.apiKeys == APIKeys(openAI: "sk-transcribe", anthropic: "ak-1", gemini: "", meta: "meta-1"))
         // …and every feature that uses a provider now has its key.
-        #expect(settings.cloudPolish.openAI.apiKey == "sk-transcribe")
         #expect(settings.aiContent.anthropic.apiKey == "ak-1")
         #expect(settings.cloudTranscription.meta.apiKey == "meta-1")
     }
@@ -61,7 +60,6 @@ struct APIKeysMigrationTests {
         settings.syncAPIKeys()
 
         #expect(settings.cloudTranscription.gemini.apiKey == "gk-new")
-        #expect(settings.cloudPolish.gemini.apiKey == "gk-new")
     }
 
     @Test("a saved shared store wins over stale per-feature copies")
@@ -70,13 +68,32 @@ struct APIKeysMigrationTests {
         {"apiKeys": {"openAI": "sk-new", "anthropic": "", "gemini": "", "meta": ""},
          "cloudPolish": {"openAI": {"apiKey": "sk-old", "model": "gpt-5.6-luna"}}}
         """)
-        #expect(settings.cloudPolish.openAI.apiKey == "sk-new")
+        #expect(settings.apiKeys.openAI == "sk-new")
+        #expect(settings.aiContent.openAI.apiKey == "sk-new")
     }
 
-    @Test("AI Cleanup saved as on with no provider loads as off")
-    func enabledWithoutProviderIsOff() throws {
-        #expect(try !decode(#"{"cloudPolish": {"enabled": true, "provider": "none"}}"#).cloudPolish.enabled)
-        #expect(try decode(#"{"cloudPolish": {"enabled": true, "provider": "gemini"}}"#).cloudPolish.enabled)
+    @Test("keys entered only for the removed AI Cleanup are kept and shared")
+    func keepsKeysFromRemovedCleanup() throws {
+        let settings = try decode("""
+        {"whisperModel": "base.en",
+         "cloudPolish": {"enabled": true, "provider": "gemini", "polishBudgetMs": 250,
+          "openAI": {"apiKey": "sk-cleanup", "model": "gpt-5.6-luna"},
+          "gemini": {"apiKey": "gk-cleanup", "model": "gemini-3.5-flash-lite"}}}
+        """)
+        #expect(settings.whisperModel == "base.en")
+        #expect(settings.apiKeys == APIKeys(openAI: "sk-cleanup", anthropic: "", gemini: "gk-cleanup", meta: ""))
+        #expect(settings.cloudTranscription.gemini.apiKey == "gk-cleanup")
+        #expect(settings.aiContent.openAI.apiKey == "sk-cleanup")
+    }
+
+    @Test("unreadable AI Cleanup settings are ignored, and saving drops them")
+    func ignoresAndDropsRemovedCleanup() throws {
+        let settings = try decode(#"{"whisperModel": "base.en", "cloudPolish": {"provider": 7, "openAI": "x"}}"#)
+        #expect(settings.whisperModel == "base.en")
+        #expect(settings.apiKeys == APIKeys())
+        #expect(try decode(#"{"cloudPolish": null}"#) == UttrSettings())
+        let saved = String(bytes: try JSONEncoder().encode(settings), encoding: .utf8)
+        #expect(saved?.contains("cloudPolish") == false)
     }
 
     @Test("an older AI Content config without the openAI field still loads")

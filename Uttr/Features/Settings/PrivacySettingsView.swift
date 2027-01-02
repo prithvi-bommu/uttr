@@ -13,12 +13,12 @@ struct PrivacySettingsView: View {
                 )
             }
 
-            Section("AI Cleanup Privacy") {
+            Section("AI Content Privacy") {
                 Text(
-                    "When AI Cleanup is on, only "
-                    + "the final transcript text is sent to the chosen provider for "
-                    + "cleanup. No audio, device identifiers, clipboard contents, "
-                    + "file paths, or metadata are ever included in the request."
+                    "When you use AI Content, the text of your spoken request is sent "
+                    + "to the provider, endpoint or command you chose. No audio, device "
+                    + "identifiers, clipboard contents, file paths, or metadata are "
+                    + "included in the request."
                 )
             }
 

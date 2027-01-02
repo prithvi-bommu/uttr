@@ -20,9 +20,9 @@ enum APIKeyProvider: String, CaseIterable, Sendable {
     /// Which Uttr features can use this provider, shown next to its key.
     var usedBy: String {
         switch self {
-        case .openAI: "Cloud transcription, AI Cleanup, AI Content"
-        case .anthropic: "AI Cleanup, AI Content"
-        case .gemini: "Cloud transcription, AI Cleanup"
+        case .openAI: "Cloud transcription, AI Content"
+        case .anthropic: "AI Content"
+        case .gemini: "Cloud transcription"
         case .meta: "Cloud transcription (Muse)"
         }
     }

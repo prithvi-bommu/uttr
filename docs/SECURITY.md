@@ -15,8 +15,8 @@ This is an intentional v1 design decision. The file is created with restricted p
 - The configuration file is created with `0600` permissions
 - The parent directory is created with `0700` permissions
 - API keys are never logged, displayed in accessibility labels, or included in error messages
-- Keys are sent only to the configured provider's HTTPS endpoint when text polish is enabled
-- Cloud polish is disabled by default
+- Keys are sent only to the configured provider's HTTPS endpoint, and only for the cloud features you turn on
+- Cloud transcription and AI Content are disabled by default
 
 ### Recommendations
 

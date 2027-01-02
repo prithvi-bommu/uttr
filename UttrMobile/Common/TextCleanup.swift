@@ -33,7 +33,7 @@ struct TextCleanup: Equatable {
                 http: WithoutThinking(http: http))
         }
         return OpenAITextPolisher(
-            config: ProviderConfig(apiKey: apiKey, model: CloudPolishConfig().openAI.model), timeout: timeout,
+            config: ProviderConfig(apiKey: apiKey, model: OpenAITextPolisher.defaultModel), timeout: timeout,
             http: http)
     }
 

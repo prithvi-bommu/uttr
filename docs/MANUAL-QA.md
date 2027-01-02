@@ -63,12 +63,10 @@ Test paste in each:
 - [ ] Open System Settings link works
 - [ ] App does not crash with missing permissions
 
-## Polish (if enabled)
+## Text cleanup (Settings → Transcription)
 
-- [ ] Polish with valid key works
-- [ ] Polish with invalid key falls back to raw transcript
-- [ ] Polish timeout falls back to raw transcript
-- [ ] Test key button works
+- [ ] With "Clean up on device" on, filler and repeated words are removed before pasting
+- [ ] With it off, the transcript is pasted as it came
 
 ## First run
 

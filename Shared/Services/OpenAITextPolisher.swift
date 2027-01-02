@@ -4,6 +4,8 @@ import Foundation
 /// transcript is included in the request; audio and app metadata never leave
 /// the device.
 struct OpenAITextPolisher: TextPolisher {
+    static let defaultModel = "gpt-5.6-luna"
+
     let config: ProviderConfig
     let timeout: TimeInterval
     var http: HTTPRequesting = URLSessionHTTPRequester()

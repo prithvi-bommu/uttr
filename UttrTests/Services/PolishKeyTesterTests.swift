@@ -163,17 +163,4 @@ struct PolishKeyTesterTests {
         #expect(http.lastRequest?.url?.absoluteString == "https://api.anthropic.com/v1/messages")
         #expect(http.lastRequest?.value(forHTTPHeaderField: "x-api-key") == "sk-ant")
     }
-
-    @Test("cloud polisher factory requires an enabled, configured provider")
-    func cloudFactory() {
-        #expect(TextPolisherFactory.make(config: CloudPolishConfig()) == nil)
-
-        var enabled = CloudPolishConfig()
-        enabled.enabled = true
-        enabled.provider = .openAI
-        #expect(TextPolisherFactory.make(config: enabled) == nil)
-
-        enabled.openAI.apiKey = "sk-test"
-        #expect(TextPolisherFactory.make(config: enabled) is OpenAITextPolisher)
-    }
 }

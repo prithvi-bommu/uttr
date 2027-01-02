@@ -13,7 +13,6 @@ struct UttrSettings: Codable, Equatable, Sendable {
     var dictationTrigger: DictationTrigger = .holdToTalk
     var transcriptionEngine: TranscriptionEngineSelection = .automatic
     var whisperModel: String = "small.en"
-    var cloudPolish: CloudPolishConfig = CloudPolishConfig()
     var cloudTranscription: CloudTranscriptionConfig = CloudTranscriptionConfig()
     var localPolish: LocalPolishConfig = LocalPolishConfig()
     var aiContent: AIContentConfig = AIContentConfig()
@@ -31,10 +30,6 @@ struct UttrSettings: Codable, Equatable, Sendable {
         case unsupportedSchemaVersion(Int)
         case hotkeyMissingModifier
         case hotkeyMissingKey
-        case polishEnabledWithoutKey
-        case polishEnabledWithoutModel
-        case timeoutOutOfRange
-        case budgetOutOfRange
 
         var errorDescription: String? {
             switch self {
@@ -44,14 +39,6 @@ struct UttrSettings: Codable, Equatable, Sendable {
                 "Shortcut must include at least one modifier key."
             case .hotkeyMissingKey:
                 "Shortcut must include a non-modifier key."
-            case .polishEnabledWithoutKey:
-                "An API key is required when text polish is enabled."
-            case .polishEnabledWithoutModel:
-                "A model is required when text polish is enabled."
-            case .timeoutOutOfRange:
-                "Timeout must be between 1 and 20 seconds."
-            case .budgetOutOfRange:
-                "AI Cleanup wait must be between 50 and 5000 milliseconds."
             }
         }
     }
@@ -71,42 +58,12 @@ struct UttrSettings: Codable, Equatable, Sendable {
                 throw ValidationError.hotkeyMissingKey
             }
         }
-        if cloudPolish.enabled && cloudPolish.provider != .none {
-            let config = activeProviderConfig
-            if let config {
-                if config.apiKey.trimmingCharacters(in: .whitespaces).isEmpty {
-                    throw ValidationError.polishEnabledWithoutKey
-                }
-                if config.model.trimmingCharacters(in: .whitespaces).isEmpty {
-                    throw ValidationError.polishEnabledWithoutModel
-                }
-            }
-        }
-        if cloudPolish.timeoutSeconds < 1 || cloudPolish.timeoutSeconds > 20 {
-            throw ValidationError.timeoutOutOfRange
-        }
-        if !CloudPolishConfig.budgetRange.contains(cloudPolish.polishBudgetMs) {
-            throw ValidationError.budgetOutOfRange
-        }
-    }
-
-    var activeProviderConfig: ProviderConfig? {
-        switch cloudPolish.provider {
-        case .none: nil
-        case .openAI: cloudPolish.openAI
-        case .anthropic: cloudPolish.anthropic
-        case .gemini: cloudPolish.gemini
-        }
     }
 
     mutating func sanitize() {
         if !Self.validWhisperModels.contains(whisperModel) {
             whisperModel = "small.en"
         }
-        cloudPolish.timeoutSeconds = max(1, min(20, cloudPolish.timeoutSeconds))
-        cloudPolish.polishBudgetMs = max(
-            CloudPolishConfig.budgetRange.lowerBound,
-            min(CloudPolishConfig.budgetRange.upperBound, cloudPolish.polishBudgetMs))
         cloudTranscription.timeoutSeconds = max(
             CloudTranscriptionConfig.timeoutRange.lowerBound,
             min(CloudTranscriptionConfig.timeoutRange.upperBound, cloudTranscription.timeoutSeconds))
@@ -222,7 +179,6 @@ extension UttrSettings {
             DictationTrigger.self, forKey: .dictationTrigger) ?? .holdToTalk
         self.transcriptionEngine = try container.decodeIfPresent(TranscriptionEngineSelection.self, forKey: .transcriptionEngine) ?? .automatic
         self.whisperModel = try container.decodeIfPresent(String.self, forKey: .whisperModel) ?? "small.en"
-        self.cloudPolish = try container.decodeIfPresent(CloudPolishConfig.self, forKey: .cloudPolish) ?? CloudPolishConfig()
         self.cloudTranscription = try container.decodeIfPresent(
             CloudTranscriptionConfig.self, forKey: .cloudTranscription) ?? CloudTranscriptionConfig()
         self.localPolish = try container.decodeIfPresent(LocalPolishConfig.self, forKey: .localPolish) ?? LocalPolishConfig()
@@ -233,7 +189,7 @@ extension UttrSettings {
         // Configs from before the shared key store take each provider's key
         // from wherever the user had entered it, so nothing is retyped.
         self.apiKeys = try container.decodeIfPresent(APIKeys.self, forKey: .apiKeys)
-            ?? Self.migratedAPIKeys(from: self)
+            ?? Self.migratedAPIKeys(from: self, removedCleanup: RemovedCleanupKeys(from: decoder))
         syncAPIKeys()
     }
 }

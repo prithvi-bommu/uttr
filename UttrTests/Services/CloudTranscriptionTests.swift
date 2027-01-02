@@ -204,40 +204,6 @@ struct CloudKeyTestRequestTests {
     }
 }
 
-@Suite("GeminiTextPolisher")
-struct GeminiTextPolisherTests {
-    @Test("sends the transcript with a system instruction and returns the text")
-    func polish() async throws {
-        let http = ScriptedHTTP(json: #"{"candidates": [{"content": {"parts": [{"text": "Hello, world."}]}}]}"#)
-        let polisher = GeminiTextPolisher(
-            config: ProviderConfig(apiKey: "gk", model: "gemini-3.5-flash-lite"), timeout: 4, http: http)
-
-        let text = try await polisher.polish("hello world")
-
-        #expect(text == "Hello, world.")
-        let body = bodyString(http.lastRequest)
-        #expect(body.contains("system_instruction"))
-        #expect(body.contains("hello world"))
-    }
-
-    @Test("an empty candidate is an error so the local text is pasted")
-    func emptyResponse() {
-        #expect(throws: CloudPolishError.emptyResponse) {
-            _ = try GeminiTextPolisher.extractText(
-                from: Data(#"{"candidates": [{"content": {"parts": [{"text": " "}]}}]}"#.utf8))
-        }
-    }
-
-    @Test("factory builds a Gemini polisher")
-    func factory() {
-        var config = CloudPolishConfig()
-        config.enabled = true
-        config.provider = .gemini
-        config.gemini.apiKey = "gk"
-        #expect(TextPolisherFactory.make(config: config) is GeminiTextPolisher)
-    }
-}
-
 @Suite("TranscriptionCoordinator cloud")
 @MainActor
 struct CloudCoordinatorTests {
@@ -305,8 +271,8 @@ struct CloudCoordinatorTests {
 
 @Suite("Cloud settings decoding")
 struct CloudSettingsDecodingTests {
-    @Test("a config from before Gemini keeps the user's polish keys")
-    func legacyPolishConfig() throws {
+    @Test("a config from before Gemini keeps the user's keys")
+    func legacyKeys() throws {
         let legacy = Data("""
         {
           "schemaVersion": 1,
@@ -324,10 +290,7 @@ struct CloudSettingsDecodingTests {
 
         let decoded = try JSONDecoder().decode(UttrSettings.self, from: legacy)
 
-        #expect(decoded.cloudPolish.enabled)
-        #expect(decoded.cloudPolish.provider == .anthropic)
-        #expect(decoded.cloudPolish.anthropic.apiKey == "ak-1")
-        #expect(decoded.cloudPolish.gemini == ProviderConfig(apiKey: "", model: CloudPolishConfig.defaultGeminiModel))
+        #expect(decoded.apiKeys.anthropic == "ak-1")
         // The OpenAI key moves to the shared store, so cloud transcription
         // (otherwise default) now has it too.
         var expectedTranscription = CloudTranscriptionConfig()
