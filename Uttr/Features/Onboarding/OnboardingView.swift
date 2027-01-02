@@ -39,12 +39,12 @@ struct OnboardingView: View {
         }
         .frame(width: 560, height: 620)
         .onAppear {
-            // As a Dock-less accessory app, macOS gives focus back to the
-            // previous app when a permission prompt closes, and the setup
-            // window sinks behind everything. While setup is open, behave
-            // like a normal app (Dock icon, ⌘-Tab) so focus returns here and
-            // the window is always findable. Back to menu-bar-only on close.
-            NSApplication.shared.setActivationPolicy(.regular)
+            // Without a Dock icon, macOS gives focus back to the previous app
+            // when a permission prompt closes, and the setup window sinks
+            // behind everything. While setup is open, always behave like a
+            // normal app (Dock icon, ⌘-Tab) so focus returns here and the
+            // window is always findable. Back to the user's choice on close.
+            DockIcon.setupChanged(isOpen: true, showInDock: store.settings.showInDock)
             bringSetupToFront()
             start()
         }
@@ -59,7 +59,7 @@ struct OnboardingView: View {
         }
         .onDisappear {
             stopWatchingForGrant()
-            NSApplication.shared.setActivationPolicy(.accessory)
+            DockIcon.setupChanged(isOpen: false, showInDock: store.settings.showInDock)
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -163,8 +163,8 @@ struct OnboardingView: View {
         permissions = PermissionSnapshot(permissionService)
     }
 
-    /// Uttr has no Dock icon, so when a macOS permission prompt closes,
-    /// macOS returns focus to the previously frontmost app and this window
+    /// When a macOS permission prompt closes,
+    /// macOS can return focus to the previously frontmost app and this window
     /// ends up behind everything. Bring it back.
     func bringSetupToFront() {
         WindowFocus.focusWindow(sceneID: "onboarding")

@@ -20,6 +20,8 @@ struct UttrSettings: Codable, Equatable, Sendable {
     /// Provider API keys, entered once and shared by all features.
     var apiKeys: APIKeys = APIKeys()
     var startAtLogin: Bool = false
+    /// Off: Uttr is only in the menu bar.
+    var showInDock: Bool = true
 
     static let `default` = UttrSettings()
 
@@ -226,6 +228,7 @@ extension UttrSettings {
         self.localPolish = try container.decodeIfPresent(LocalPolishConfig.self, forKey: .localPolish) ?? LocalPolishConfig()
         self.aiContent = try container.decodeIfPresent(AIContentConfig.self, forKey: .aiContent) ?? AIContentConfig()
         self.startAtLogin = try container.decodeIfPresent(Bool.self, forKey: .startAtLogin) ?? false
+        self.showInDock = try container.decodeIfPresent(Bool.self, forKey: .showInDock) ?? true
         self.apiKeys = APIKeys()
         // Configs from before the shared key store take each provider's key
         // from wherever the user had entered it, so nothing is retyped.

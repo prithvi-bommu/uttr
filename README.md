@@ -25,7 +25,7 @@ Uttr checks for updates automatically and can also be checked manually from the 
 - **Automatic engine selection** — uses Apple SpeechAnalyzer on macOS 26+ with WhisperKit fallback on macOS 15–25
 - **Optional cloud transcription (Uttr Pro)** — opt-in speech-to-text via OpenAI, Gemini or Meta Muse; this sends your recorded audio to the selected provider, with on-device WhisperKit as the fallback
 - **Optional AI cleanup (Uttr Pro)** — opt-in transcript cleanup via OpenAI, Anthropic or Gemini (sends only final transcript text, never audio)
-- **No Dock icon** — lives entirely in your menu bar
+- **Stays out of the way** — works from your menu bar, and you can hide its Dock icon in Settings → General
 
 ## Install
 

@@ -2,7 +2,7 @@ import AppKit
 
 /// Brings this accessory app's windows to the front reliably.
 ///
-/// Uttr has no Dock icon (menu-bar only), and macOS's cooperative activation
+/// Uttr can be hidden from the Dock (menu-bar only), and macOS's cooperative activation
 /// (macOS 14+) routinely declines `NSApplication.activate()` requests from
 /// accessory apps — windows then open BEHIND the frontmost app and users have
 /// to dig for them. This helper pairs a forceful activation with an explicit
@@ -29,6 +29,19 @@ enum WindowFocus {
                 Self.identifierMatches(window.identifier?.rawValue, marker: $0)
             }
         }
+    }
+
+    /// Brings forward a window that is already open, minimized or not. False if
+    /// there is none. The menu bar item and indicator have no title bar.
+    static func focusOpenWindow() -> Bool {
+        let open = NSApp.orderedWindows.filter {
+            $0.styleMask.contains(.titled) && ($0.isVisible || $0.isMiniaturized)
+        }
+        guard let window = open.first(where: \.isVisible) ?? open.first else { return false }
+        activateApp()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        return true
     }
 
     /// Pure matcher, unit-testable: case-insensitive containment.

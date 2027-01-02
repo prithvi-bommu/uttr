@@ -39,6 +39,26 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            Section("Dock") {
+                Toggle("Show Uttr in the Dock", isOn: Binding(
+                    get: { store.settings.showInDock },
+                    set: { show in
+                        try? store.update { $0.showInDock = show }
+                        DockIcon.apply(showInDock: store.settings.showInDock)
+                        // Leaving the Dock also sends this window to the back,
+                        // some of the time only after a moment.
+                        WindowFocus.focusSettingsWindow()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                            // Not if it was closed in the meantime.
+                            _ = WindowFocus.focusOpenWindow()
+                        }
+                    }
+                ))
+                Text("Uttr stays in the menu bar either way.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             indicatorSection
 
             if let updater {

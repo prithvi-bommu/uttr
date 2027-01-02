@@ -11,7 +11,9 @@ struct MenuBarLabel: View {
     let appState: AppState
     let configStore: ConfigurationStore
     var permissionService: PermissionChecking?
+    let navigator: SettingsNavigator
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Image(systemName: appState.dictationState.menuBarIcon)
@@ -27,6 +29,10 @@ struct MenuBarLabel: View {
                     // other apps' windows. Force it to the front.
                     WindowFocus.focusWindow(sceneID: "onboarding")
                 }
+            }
+            .onChange(of: navigator.openRequests) {
+                openSettings()
+                WindowFocus.focusSettingsWindow()
             }
     }
 
