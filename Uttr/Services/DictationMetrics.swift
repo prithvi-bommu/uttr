@@ -23,16 +23,9 @@ struct DictationRecord: Identifiable, Equatable, Sendable {
 
     let releaseToTranscriptMs: Int?
     let transcriptToLocalCleanMs: Int?
-    let localCleanToAiRequestMs: Int?
-    let aiRequestToResponseMs: Int?
-    let responseToPasteMs: Int?
+    let localCleanToPasteMs: Int?
     let releaseToPasteMs: Int?
 
-    // MARK: - Polish details
-
-    let polishOutcome: PolishOutcome?
-    let polisherSelected: String?
-    let configuredBudgetMs: Int?
     let transcriptCharacters: Int?
 
     static func == (lhs: DictationRecord, rhs: DictationRecord) -> Bool {
@@ -74,26 +67,5 @@ final class DictationMetrics {
         guard !values.isEmpty else { return nil }
         let rank = Int((Double(values.count - 1) * p).rounded())
         return values[rank]
-    }
-
-    // MARK: - Polish outcome rates
-
-    var fallbackRate: Double? {
-        rateOf(outcomes: [.deadlineFallback])
-    }
-
-    var providerFailureRate: Double? {
-        rateOf(outcomes: [.providerFailure])
-    }
-
-    var validationRejectionRate: Double? {
-        rateOf(outcomes: [.invalidResponse])
-    }
-
-    private func rateOf(outcomes: Set<PolishOutcome>) -> Double? {
-        let polished = records.compactMap(\.polishOutcome).filter { $0 != .noPolisher }
-        guard !polished.isEmpty else { return nil }
-        let matching = polished.filter { outcomes.contains($0) }
-        return Double(matching.count) / Double(polished.count)
     }
 }

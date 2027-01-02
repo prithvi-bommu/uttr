@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// One key per provider, entered once and used by every feature
-/// (cloud transcription, AI Cleanup, AI Content).
+/// (cloud transcription, AI Content).
 struct APIKeysSettingsView: View {
     @Bindable var store: ConfigurationStore
 
@@ -10,8 +10,8 @@ struct APIKeysSettingsView: View {
         Form {
             Section {
                 Text(
-                    "Enter each provider\u{2019}s key once. Cloud transcription, AI Cleanup and "
-                    + "AI Content all use these, so you choose only the provider and model there."
+                    "Enter each provider\u{2019}s key once. Cloud transcription and "
+                    + "AI Content both use these, so you choose only the provider and model there."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)

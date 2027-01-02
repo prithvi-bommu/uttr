@@ -31,7 +31,6 @@ struct SubscriptionSettingsView: View {
             if paymentGateway.subscriptionStatus.hasPremiumAccess {
                 Section("Works with your own API key") {
                     Label("Cloud transcription", systemImage: "waveform")
-                    Label("AI Cleanup", systemImage: "sparkles")
                     Label("AI Content", systemImage: "wand.and.stars")
                 }
 
@@ -101,8 +100,8 @@ struct SubscriptionSettingsView: View {
         Section {
             choiceTitle(
                 "Your own API key",
-                detail: "Uttr Pro unlocks unlimited cloud transcription, AI Cleanup and AI Content with your "
-                    + "own key from OpenAI, Anthropic, Gemini or Meta. Your provider charges you separately.",
+                detail: "Uttr Pro unlocks unlimited cloud transcription and AI Content with your own "
+                    + "key from OpenAI, Anthropic, Gemini or Meta. Your provider charges you separately.",
                 symbol: "key")
             PlansOfferView(model: purchases)
         } header: {

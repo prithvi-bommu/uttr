@@ -25,9 +25,7 @@ final class DictationController {
     private let clock: DictationClock
     private let metrics: DictationMetrics?
     private let localPolisherProvider: @MainActor () -> TextPolisher?
-    private let cloudPolisherProvider: @MainActor () -> TextPolisher?
     private let aiProvider: @MainActor () -> AIContentGenerating?
-    private let polishCoordinatorProvider: @MainActor () -> PolishCoordinator
     private let logger = Logger(subsystem: "com.uttr.app", category: "dictation")
     /// Called once a recording has been dealt with, whatever came of it.
     var onDictationFinished: @MainActor () -> Void = {}
@@ -46,9 +44,7 @@ final class DictationController {
         clock: DictationClock = RealDictationClock(),
         metrics: DictationMetrics? = nil,
         localPolisherProvider: @escaping @MainActor () -> TextPolisher? = { nil },
-        cloudPolisherProvider: @escaping @MainActor () -> TextPolisher? = { nil },
-        aiProvider: @escaping @MainActor () -> AIContentGenerating? = { nil },
-        polishCoordinatorProvider: @escaping @MainActor () -> PolishCoordinator = { PolishCoordinator() }
+        aiProvider: @escaping @MainActor () -> AIContentGenerating? = { nil }
     ) {
         self.appState = appState
         self.recorder = recorder
@@ -57,9 +53,7 @@ final class DictationController {
         self.clock = clock
         self.metrics = metrics
         self.localPolisherProvider = localPolisherProvider
-        self.cloudPolisherProvider = cloudPolisherProvider
         self.aiProvider = aiProvider
-        self.polishCoordinatorProvider = polishCoordinatorProvider
     }
 
     // MARK: - Hotkey entry points
@@ -100,7 +94,7 @@ final class DictationController {
         coordinator.cancelStreaming()
         pipelineTask = Task { [weak self] in
             await self?.recorder.cancelRecording()
-            self?.recordOutcome(.cancelled, polishOutcome: .cancelled)
+            self?.recordOutcome(.cancelled)
         }
     }
 
@@ -187,21 +181,14 @@ final class DictationController {
     }
 
     private func polishAndPaste(transcript: String, context: PipelineContext) async {
-        let localText = await applyLocalPolish(transcript)
+        let finalText = await applyLocalPolish(transcript)
         let localCleanAt = Date()
-
-        let cloudPolisher = cloudPolisherProvider()
-        let polishCoord = polishCoordinatorProvider()
-        let polishResult = await polishCoord.polish(
-            localText: localText, cloudPolisher: cloudPolisher,
-            sessionID: context.sessionID)
 
         guard context.sessionID == currentSessionID else {
             logger.info("Session \(context.sessionID) superseded — discarding result")
             return
         }
 
-        let finalText = polishResult.text
         appState.handle(finalText == transcript ? .polishFailed : .polishCompleted(finalText))
 
         let pasteStartedAt = Date()
@@ -212,14 +199,9 @@ final class DictationController {
             pasted ? .completed : .pasteFailed,
             audio: context.audio, releasedAt: context.releasedAt,
             transcriptAt: context.transcriptAt, localCleanAt: localCleanAt,
-            aiRequestStartedAt: polishResult.aiRequestStartedAt,
-            aiResponseReceivedAt: polishResult.aiResponseReceivedAt,
             pasteStartedAt: pasteStartedAt, pastedAt: Date(),
             transcriptCharacters: finalText.count,
-            hitMaxDuration: context.hitMaxDuration,
-            polishOutcome: polishResult.outcome,
-            polisherSelected: cloudPolisher.map { String(describing: type(of: $0)) },
-            configuredBudgetMs: polishCoord.budgetMs)
+            hitMaxDuration: context.hitMaxDuration)
     }
 
     private func applyLocalPolish(_ transcript: String) async -> String {
@@ -277,15 +259,10 @@ final class DictationController {
         releasedAt: Date? = nil,
         transcriptAt: Date? = nil,
         localCleanAt: Date? = nil,
-        aiRequestStartedAt: Date? = nil,
-        aiResponseReceivedAt: Date? = nil,
         pasteStartedAt: Date? = nil,
         pastedAt: Date? = nil,
         transcriptCharacters: Int? = nil,
-        hitMaxDuration: Bool = false,
-        polishOutcome: PolishOutcome? = nil,
-        polisherSelected: String? = nil,
-        configuredBudgetMs: Int? = nil
+        hitMaxDuration: Bool = false
     ) {
         guard let metrics else { return }
         func ms(_ from: Date?, _ to: Date?) -> Int? {
@@ -300,13 +277,8 @@ final class DictationController {
             hitMaxDuration: hitMaxDuration,
             releaseToTranscriptMs: ms(releasedAt, transcriptAt),
             transcriptToLocalCleanMs: ms(transcriptAt, localCleanAt),
-            localCleanToAiRequestMs: ms(localCleanAt, aiRequestStartedAt),
-            aiRequestToResponseMs: ms(aiRequestStartedAt, aiResponseReceivedAt),
-            responseToPasteMs: ms(aiResponseReceivedAt ?? localCleanAt, pasteStartedAt),
+            localCleanToPasteMs: ms(localCleanAt, pasteStartedAt),
             releaseToPasteMs: ms(releasedAt, pastedAt),
-            polishOutcome: polishOutcome,
-            polisherSelected: polisherSelected,
-            configuredBudgetMs: configuredBudgetMs,
             transcriptCharacters: transcriptCharacters
         ))
     }

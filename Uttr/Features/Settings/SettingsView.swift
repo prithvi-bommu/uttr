@@ -47,7 +47,7 @@ struct SettingsView: View {
 
     /// Settings tabs, in order: each has one job.
     enum Tab: Hashable {
-        case general, transcription, cleanup, aiContent, apiKeys, permissions, privacy, subscription
+        case general, transcription, aiContent, apiKeys, permissions, privacy, subscription
     }
 
     var body: some View {
@@ -73,10 +73,6 @@ struct SettingsView: View {
             )
             .tabItem { Label("Transcription", systemImage: "waveform") }
             .tag(Tab.transcription)
-
-            CleanupSettingsView(store: store, paymentGateway: paymentGateway, onOpenAPIKeys: openAPIKeys)
-                .tabItem { Label("Cleanup", systemImage: "sparkles") }
-                .tag(Tab.cleanup)
 
             AIContentSettingsView(
                 store: store, paymentGateway: paymentGateway,

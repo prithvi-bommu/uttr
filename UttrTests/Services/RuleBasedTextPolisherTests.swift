@@ -92,4 +92,10 @@ struct RuleBasedTextPolisherTests {
         #expect(options.collapseDuplicates == true)
         #expect(options.capitalizeSentences == false)
     }
+
+    @Test("the example on the website is what the rules really do")
+    func websiteExample() async throws {
+        let text = try await RuleBasedTextPolisher().polish("um can you send me the the invoice by uh Friday?")
+        #expect(text == "Can you send me the invoice by Friday?")
+    }
 }

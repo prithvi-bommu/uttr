@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// How speech becomes text: the engine (on device or cloud), the cloud
-/// provider and model, and the offline WhisperKit model. Cleanup of the
-/// resulting text lives in the Cleanup tab; keys live in API Keys.
+/// provider and model, the offline WhisperKit model, and tidying the text on
+/// device before it is pasted. Keys live in API Keys.
 struct TranscriptionSettingsView: View {
     @Bindable var store: ConfigurationStore
     var coordinator: TranscriptionCoordinator?
@@ -57,6 +57,8 @@ struct TranscriptionSettingsView: View {
             if engine != .systemSpeech {
                 whisperKitSection
             }
+
+            textCleanupSection
 
             if engine == .cloud, !usesMinutes, hasPremiumAccess {
                 AdvancedSection {
@@ -202,6 +204,21 @@ struct TranscriptionSettingsView: View {
         }
     }
 
+    private var textCleanupSection: some View {
+        Section {
+            Toggle("Clean up on device", isOn: localBinding(\.enabled))
+            if store.settings.localPolish.enabled {
+                Toggle("Remove filler words (um, uh, …)", isOn: localBinding(\.removeFillers))
+                Toggle("Collapse repeated words", isOn: localBinding(\.collapseDuplicates))
+                Toggle("Capitalize sentences", isOn: localBinding(\.capitalizeSentences))
+            }
+        } header: {
+            Text("Text cleanup")
+        } footer: {
+            caption("Instant and offline. Runs on every dictation before pasting.")
+        }
+    }
+
     static func keyProvider(for provider: CloudTranscriptionProvider) -> APIKeyProvider {
         switch provider {
         case .openAI: .openAI
@@ -226,6 +243,12 @@ struct TranscriptionSettingsView: View {
         Binding(
             get: { store.settings.cloudTranscription[keyPath: keyPath] },
             set: { newValue in try? store.update { $0.cloudTranscription[keyPath: keyPath] = newValue } })
+    }
+
+    private func localBinding(_ keyPath: WritableKeyPath<LocalPolishConfig, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { store.settings.localPolish[keyPath: keyPath] },
+            set: { newValue in try? store.update { $0.localPolish[keyPath: keyPath] = newValue } })
     }
 
     private var statusColor: Color {

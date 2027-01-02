@@ -24,9 +24,7 @@
 │  │          ▼           ▼   ▼       │       │
 │  │     System      Whisper  Text    │       │
 │  │     Speech      Kit     Polisher │       │
-│  │     Engine      Engine   │       │       │
-│  │                         ┌┴──┐    │       │
-│  │                    OpenAI  Anthropic     │
+│  │     Engine      Engine (on-device)       │
 │  │                                  │       │
 │  └──────────────────────────────────┘       │
 │                                             │

@@ -117,50 +117,6 @@ struct ConfigurationStoreTests {
         }
     }
 
-    @Test("validation rejects polish enabled without key")
-    func rejectsPolishWithoutKey() {
-        let (store, _, _) = makeStore()
-        #expect(throws: UttrSettings.ValidationError.self) {
-            try store.update {
-                $0.cloudPolish.enabled = true
-                $0.cloudPolish.provider = .openAI
-                $0.cloudPolish.openAI.apiKey = ""
-            }
-        }
-    }
-
-    @Test("validation rejects polish enabled without model")
-    func rejectsPolishWithoutModel() {
-        let (store, _, _) = makeStore()
-        #expect(throws: UttrSettings.ValidationError.self) {
-            try store.update {
-                $0.cloudPolish.enabled = true
-                $0.cloudPolish.provider = .openAI
-                $0.cloudPolish.openAI.apiKey = "sk-test"
-                $0.cloudPolish.openAI.model = ""
-            }
-        }
-    }
-
-    @Test("validation rejects timeout out of range")
-    func rejectsTimeoutOutOfRange() {
-        let (store, _, _) = makeStore()
-        #expect(throws: UttrSettings.ValidationError.self) {
-            try store.update { $0.cloudPolish.timeoutSeconds = 0 }
-        }
-    }
-
-    @Test("validation accepts valid polish config")
-    func acceptsValidPolish() throws {
-        let (store, _, _) = makeStore()
-        try store.update {
-            $0.cloudPolish.enabled = true
-            $0.cloudPolish.provider = .openAI
-            $0.cloudPolish.openAI.apiKey = "sk-test"
-            $0.cloudPolish.openAI.model = "gpt-5.6-luna"
-        }
-    }
-
     // MARK: - Sanitization
 
     @Test("unknown whisper model falls back to small.en")
@@ -182,13 +138,13 @@ struct ConfigurationStoreTests {
         let fs = MockFileSystem()
         let url = URL(fileURLWithPath: "/tmp/uttr-test/config.json")
         var settings = UttrSettings.default
-        settings.cloudPolish.timeoutSeconds = 100
+        settings.cloudTranscription.timeoutSeconds = 100
         let data = try! JSONEncoder().encode(settings)
         fs.files[url.path] = data
 
         let store = ConfigurationStore(configURL: url, fileSystem: fs)
         store.load()
-        #expect(store.settings.cloudPolish.timeoutSeconds == 20)
+        #expect(store.settings.cloudTranscription.timeoutSeconds == 60)
     }
 
     // MARK: - Update convenience

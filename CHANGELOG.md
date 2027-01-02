@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- AI Cleanup on the Mac, and with it the Cleanup tab. On-device cleanup stays and is now in Settings → Transcription. An API key entered only for AI Cleanup moves to API Keys.
+
 ### Fixed
 
 - Choosing a plan opens that plan's checkout. Before, the browser asked you to choose the plan again.

@@ -24,7 +24,7 @@ Uttr checks for updates automatically and can also be checked manually from the 
 - **Local-first audio** — by default, microphone audio never leaves your Mac
 - **Automatic engine selection** — uses Apple SpeechAnalyzer on macOS 26+ with WhisperKit fallback on macOS 15–25
 - **Optional cloud transcription (Uttr Pro)** — opt-in speech-to-text via OpenAI, Gemini or Meta Muse; this sends your recorded audio to the selected provider, with on-device WhisperKit as the fallback
-- **Optional AI cleanup (Uttr Pro)** — opt-in transcript cleanup via OpenAI, Anthropic or Gemini (sends only final transcript text, never audio)
+- **On-device text cleanup** — optionally removes filler and repeated words before pasting, offline and free
 - **No Dock icon** — lives entirely in your menu bar
 
 ## Install
@@ -55,19 +55,19 @@ You can change this in Settings. The 🌐/Fn key is supported **on its own** as 
 
 ## Offline behavior
 
-Uttr works fully offline after required local model assets are downloaded. The optional cloud text polish feature requires an internet connection but is disabled by default.
+Uttr works fully offline after required local model assets are downloaded. Cloud transcription and AI Content need an internet connection and are off by default.
 
 ## Optional cloud transcription
 
 When **Cloud** is selected in Settings → Transcription (Uttr Pro), Uttr sends the recorded dictation audio to OpenAI, Gemini or Meta Muse for speech-to-text, using your own API key. If the provider is unreachable, Uttr transcribes on device with WhisperKit instead. It is off by default.
 
-## Optional text polish
+## Text cleanup
 
-When enabled in Settings → Transcription → AI Cleanup, Uttr can send your final transcript text (never audio) to OpenAI, Anthropic or Gemini for cleanup. This is opt-in and disabled by default. Only the transcript string is sent — no audio, device identifiers, clipboard contents, or metadata.
+Settings → Transcription → Text cleanup can remove filler words, collapse repeated words and capitalize sentences before pasting. It runs on your Mac, sends nothing anywhere, and is off by default.
 
 ## API key storage
 
-> **Important:** API keys for optional text polish are stored as plaintext in `~/Library/Application Support/Uttr/config.json`. This file is created with restricted permissions (0600). Use a provider spending limit and do not use a high-privilege key. See [SECURITY.md](docs/SECURITY.md) for details.
+> **Important:** API keys are stored as plaintext in `~/Library/Application Support/Uttr/config.json`. This file is created with restricted permissions (0600). Use a provider spending limit and do not use a high-privilege key. See [SECURITY.md](docs/SECURITY.md) for details.
 
 ## Clipboard behavior
 

@@ -6,12 +6,11 @@ struct DiagnosticsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             summaryBar
-            polishRatesBar
             recordsContent
             footer
         }
         .padding()
-        .frame(minWidth: 960, minHeight: 360)
+        .frame(minWidth: 760, minHeight: 360)
     }
 
     private var summaryBar: some View {
@@ -22,15 +21,6 @@ struct DiagnosticsView: View {
             summaryItem("p95 release→paste", msText(metrics.p95ReleaseToPasteMs))
             summaryItem("p99 release→paste", msText(metrics.p99ReleaseToPasteMs))
         }
-    }
-
-    private var polishRatesBar: some View {
-        HStack(spacing: 24) {
-            summaryItem("Fallback rate", rateText(metrics.fallbackRate))
-            summaryItem("Provider failure", rateText(metrics.providerFailureRate))
-            summaryItem("Validation rejection", rateText(metrics.validationRejectionRate))
-        }
-        .padding(.bottom, 4)
     }
 
     @ViewBuilder
@@ -63,7 +53,6 @@ struct DiagnosticsView: View {
             }
             .width(50)
             tableColumnsTimeline
-            tableColumnsPolish
         }
     }
 
@@ -77,35 +66,14 @@ struct DiagnosticsView: View {
             Text(msText(record.transcriptToLocalCleanMs))
         }
         .width(60)
-        TableColumn("→AIReq") { record in
-            Text(msText(record.localCleanToAiRequestMs))
-        }
-        .width(60)
-        TableColumn("→AIResp") { record in
-            Text(msText(record.aiRequestToResponseMs))
-        }
-        .width(60)
         TableColumn("→Paste") { record in
-            Text(msText(record.responseToPasteMs))
+            Text(msText(record.localCleanToPasteMs))
         }
         .width(60)
         TableColumn("Total") { record in
             Text(msText(record.releaseToPasteMs))
         }
         .width(60)
-    }
-
-    @TableColumnBuilder<DictationRecord, Never>
-    private var tableColumnsPolish: some TableColumnContent<DictationRecord, Never> {
-        TableColumn("Polish") { record in
-            Text(record.polishOutcome?.rawValue ?? "—")
-                .foregroundStyle(polishColor(record.polishOutcome))
-        }
-        .width(100)
-        TableColumn("Budget") { record in
-            Text(record.configuredBudgetMs.map { "\($0)" } ?? "—")
-        }
-        .width(50)
         TableColumn("Chars") { record in
             Text(record.transcriptCharacters.map(String.init) ?? "—")
         }
@@ -127,18 +95,5 @@ struct DiagnosticsView: View {
 
     private func msText(_ value: Int?) -> String {
         value.map { "\($0) ms" } ?? "—"
-    }
-
-    private func rateText(_ value: Double?) -> String {
-        value.map { String(format: "%.0f%%", $0 * 100) } ?? "—"
-    }
-
-    private func polishColor(_ outcome: PolishOutcome?) -> Color {
-        switch outcome {
-        case .aiSuccess: Color.primary
-        case .deadlineFallback, .skippedNoTime: Color.orange
-        case .providerFailure, .invalidResponse: Color.red
-        case .cancelled, .noPolisher, nil: Color.secondary
-        }
     }
 }

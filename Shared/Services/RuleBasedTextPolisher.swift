@@ -5,8 +5,7 @@ import Foundation
 /// Every transform is a deterministic string operation with no I/O, so the
 /// whole pipeline runs locally in well under a millisecond and can never
 /// throw — it is *fail-open* by construction (worst case it returns the input
-/// unchanged). This is the offline alternative to the cloud "Text Polish"
-/// providers: no API key, no network, nothing leaves the machine.
+/// unchanged). No API key, no network: nothing leaves the machine.
 enum RuleEngine {
     /// Disfluencies removed when `removeFillers` is on. Deliberately
     /// conservative: only tokens that are almost never intentional dictation.
@@ -92,8 +91,7 @@ enum RuleEngine {
 }
 
 /// Offline `TextPolisher` that runs the local `RuleEngine`. Never contacts a
-/// network, never throws, and requires no API key. Suitable as the default
-/// "Text Polish" implementation for a privacy-first, local-only build.
+/// network, never throws, and requires no API key.
 struct RuleBasedTextPolisher: TextPolisher {
     struct Options: Equatable, Sendable {
         var removeFillers: Bool

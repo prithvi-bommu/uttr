@@ -82,9 +82,8 @@ struct ModelCatalogTests {
 
     @Test("every suggestion list starts with the configured default")
     func suggestionDefaults() {
-        #expect(ModelCatalog.suggestions(for: .openAIChat).first == CloudPolishConfig().openAI.model)
-        #expect(ModelCatalog.suggestions(for: .anthropic).first == CloudPolishConfig().anthropic.model)
-        #expect(ModelCatalog.suggestions(for: .geminiText).first == CloudPolishConfig().gemini.model)
+        #expect(ModelCatalog.suggestions(for: .openAIChat).first == AIContentConfig().openAI.model)
+        #expect(ModelCatalog.suggestions(for: .anthropic).first == AIContentConfig().anthropic.model)
         for provider in CloudTranscriptionProvider.allCases {
             #expect(ModelCatalog.suggestions(for: .forTranscription(provider)).first
                 == CloudTranscriptionConfig.defaultModel(for: provider))

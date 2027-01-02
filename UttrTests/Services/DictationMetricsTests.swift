@@ -8,8 +8,7 @@ struct DictationMetricsTests {
 
     private func record(
         result: DictationRecord.Result = .completed,
-        releaseToPasteMs: Int? = 500,
-        polishOutcome: PolishOutcome? = nil
+        releaseToPasteMs: Int? = 500
     ) -> DictationRecord {
         DictationRecord(
             startedAt: Date(),
@@ -19,13 +18,8 @@ struct DictationMetricsTests {
             hitMaxDuration: false,
             releaseToTranscriptMs: releaseToPasteMs.map { $0 - 100 },
             transcriptToLocalCleanMs: nil,
-            localCleanToAiRequestMs: nil,
-            aiRequestToResponseMs: nil,
-            responseToPasteMs: nil,
+            localCleanToPasteMs: nil,
             releaseToPasteMs: releaseToPasteMs,
-            polishOutcome: polishOutcome,
-            polisherSelected: nil,
-            configuredBudgetMs: nil,
             transcriptCharacters: 42
         )
     }

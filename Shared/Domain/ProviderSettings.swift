@@ -1,34 +1,7 @@
 import Foundation
 
-struct CloudPolishConfig: Codable, Equatable, Sendable {
-    var enabled: Bool = false
-    var provider: PolishProvider = .none
-    var openAI: ProviderConfig = ProviderConfig(apiKey: "", model: "gpt-5.6-luna")
-    var anthropic: ProviderConfig = ProviderConfig(apiKey: "", model: "claude-haiku-4-5")
-    var gemini: ProviderConfig = ProviderConfig(apiKey: "", model: CloudPolishConfig.defaultGeminiModel)
-    /// Cloud speech-to-text already returns punctuated text, so a second AI
-    /// pass mostly adds latency (~1–1.5 s observed). When on, AI Cleanup runs
-    /// only on on-device transcripts, including cloud requests that fell back.
-    var skipForCloudTranscripts: Bool = true
-    var timeoutSeconds: Int = 4
-    /// How long dictation waits for AI Cleanup before pasting the local text.
-    var polishBudgetMs: Int = CloudPolishConfig.defaultBudgetMs
-
-    static let defaultGeminiModel = "gemini-3.5-flash-lite"
-
-    /// A cloud model round trip is typically 0.5–2 s. The original 250 ms
-    /// default was shorter than any real response, so cleanup never applied.
-    static let defaultBudgetMs = 1500
-    /// The original default; configs still holding it are moved to the new one.
-    static let legacyDefaultBudgetMs = 250
-    static let budgetRange = 50...5000
-
-    /// Whether AI Cleanup should run on a transcript produced by `engine`.
-    func applies(toTranscriptFrom engine: TranscriptionEngineID?) -> Bool {
-        !(skipForCloudTranscripts && engine == .cloud)
-    }
-}
-
+/// Who tidies the transcript in the iPhone app's AI Cleanup. The Mac app
+/// has no AI Cleanup.
 enum PolishProvider: String, Codable, Equatable, Sendable {
     case none
     case openAI
@@ -36,8 +9,8 @@ enum PolishProvider: String, Codable, Equatable, Sendable {
     case gemini
 }
 
-/// Cloud speech-to-text (Uttr Pro). Unlike text polish, this sends the
-/// recorded audio itself to the provider, so it is strictly opt-in.
+/// Cloud speech-to-text (Uttr Pro). This sends the recorded
+/// audio itself to the provider, so it is strictly opt-in.
 struct CloudTranscriptionConfig: Codable, Equatable, Sendable {
     var provider: CloudTranscriptionProvider = .openAI
     var openAI: ProviderConfig = ProviderConfig(apiKey: "", model: CloudTranscriptionConfig.defaultOpenAIModel)
@@ -113,31 +86,9 @@ struct LocalPolishConfig: Codable, Equatable, Sendable {
     var capitalizeSentences: Bool = true
 }
 
-// Nested configs gain fields over time (e.g. `gemini`). A synthesized decoder
+// Nested configs gain fields over time (e.g. `meta`). A synthesized decoder
 // would throw `keyNotFound` on an older config.json and reset the user's
-// whole configuration, so these decode every field tolerantly.
-extension CloudPolishConfig {
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let defaults = CloudPolishConfig()
-        provider = try container.decodeIfPresent(PolishProvider.self, forKey: .provider) ?? defaults.provider
-        // "On" with no provider never ran. The Cleanup tab no longer has a
-        // "None" choice, so load that as off rather than silently picking one.
-        let storedEnabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? defaults.enabled
-        enabled = storedEnabled && provider != .none
-        openAI = try container.decodeIfPresent(ProviderConfig.self, forKey: .openAI) ?? defaults.openAI
-        anthropic = try container.decodeIfPresent(ProviderConfig.self, forKey: .anthropic) ?? defaults.anthropic
-        gemini = try container.decodeIfPresent(ProviderConfig.self, forKey: .gemini) ?? defaults.gemini
-        skipForCloudTranscripts = try container.decodeIfPresent(Bool.self, forKey: .skipForCloudTranscripts)
-            ?? defaults.skipForCloudTranscripts
-        timeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .timeoutSeconds) ?? defaults.timeoutSeconds
-        let budget = try container.decodeIfPresent(Int.self, forKey: .polishBudgetMs) ?? defaults.polishBudgetMs
-        // 250 ms was the shipped default, not a choice: no cloud response
-        // fits in it, so carry those configs over to the working default.
-        polishBudgetMs = budget == Self.legacyDefaultBudgetMs ? Self.defaultBudgetMs : budget
-    }
-}
-
+// whole configuration, so this decodes every field tolerantly.
 extension CloudTranscriptionConfig {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
