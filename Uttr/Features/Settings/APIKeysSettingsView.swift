@@ -5,9 +5,18 @@ import SwiftUI
 /// (cloud transcription, AI Content).
 struct APIKeysSettingsView: View {
     @Bindable var store: ConfigurationStore
+    var paymentGateway: (any PaymentGateway)?
+    var onOpenTranscription: (() -> Void)?
+    @State private var showPaywall = false
+
+    private var hasPlan: Bool {
+        paymentGateway?.subscriptionStatus.hasPremiumAccess == true
+    }
 
     var body: some View {
         Form {
+            notice
+
             Section {
                 Text(
                     "Enter each provider\u{2019}s key once. Cloud transcription and "
@@ -18,7 +27,7 @@ struct APIKeysSettingsView: View {
             }
 
             ForEach(APIKeyProvider.allCases, id: \.self) { provider in
-                APIKeyRow(provider: provider, key: keyBinding(provider))
+                APIKeyRow(provider: provider, key: keyBinding(provider), hasPlan: hasPlan)
             }
 
             Section {
@@ -34,6 +43,48 @@ struct APIKeysSettingsView: View {
         }
         .formStyle(.grouped)
         .padding()
+        .sheet(isPresented: $showPaywall) {
+            if let paymentGateway {
+                UttrPaywallView(paymentGateway: paymentGateway, onDismiss: { showPaywall = false })
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notice: some View {
+        switch APIKeyNotice(hasPlan: hasPlan, settings: store.settings) {
+        case .needsPlan:
+            Section {
+                ProFeatureBanner(
+                    message: "A key alone doesn\u{2019}t turn on cloud dictation. With Uttr Pro, Uttr uses your "
+                        + "key for cloud transcription and AI Content. You can add and test one now; it "
+                        + "isn\u{2019}t used until then."
+                        + (paymentGateway?.minutes.isShown == true ? " Uttr minutes don\u{2019}t need a key." : ""),
+                    onUpgrade: paymentGateway == nil ? nil : { showPaywall = true })
+            }
+        case .notUsedForDictation:
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Dictation isn\u{2019}t using your key", systemImage: "info.circle")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    Text(
+                        "To dictate with it, open Transcription and choose Cloud, your own API key, and the "
+                        + "provider your key is from."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    if let onOpenTranscription {
+                        Button("Open Transcription", action: onOpenTranscription)
+                            .controlSize(.small)
+                            .padding(.top, 2)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        case nil:
+            EmptyView()
+        }
     }
 
     private func keyBinding(_ provider: APIKeyProvider) -> Binding<String> {
@@ -52,6 +103,7 @@ struct APIKeysSettingsView: View {
 private struct APIKeyRow: View {
     let provider: APIKeyProvider
     @Binding var key: String
+    let hasPlan: Bool
     var catalog = ModelCatalog()
 
     @State private var reveal = false
@@ -114,7 +166,7 @@ private struct APIKeyRow: View {
         Task {
             do {
                 _ = try await catalog.fetch(provider.catalogSource, apiKey: current)
-                result = "✓ Key works."
+                result = APIKeyNotice.keyWorks(hasPlan: hasPlan)
             } catch {
                 result = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
