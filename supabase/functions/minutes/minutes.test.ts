@@ -8,6 +8,7 @@ import { MAX_WAV_BYTES, readBody, wavMilliseconds } from "./audio.ts";
 import { callerFromToken, type Dependencies, handle } from "./handler.ts";
 import { CLEANUP_PROMPT, openai } from "./openai.ts";
 import { type Provider, ProviderError } from "./provider.ts";
+import { MAX_STREAM_BYTES, pcmMilliseconds, receive, type Socket, wavFromPCM } from "./stream.ts";
 
 const userID = "11111111-2222-3333-4444-555555555555";
 const now = Date.parse("2027-01-10T00:00:00Z");
@@ -158,6 +159,7 @@ function setup({ answers = {}, provider = {}, overrides = {} }: Setup = {}) {
     webhookSigningSecret: undefined,
     now: () => now,
     background: (work) => void background.push(work),
+    upgrade: () => assert.fail("not a stream"),
     ...overrides,
   };
   return { all, calls, heard, finished: () => Promise.all(background), names: () => calls.map(([name]) => name) };
@@ -535,4 +537,169 @@ test("refuses a body that is not an event, or is too large", async () => {
     assert.equal((await handle(webhook(body), all)).status, 400, body);
   }
   assert.equal((await handle(webhook("x".repeat(70_000)), all)).status, 413);
+});
+
+// A recording sent while the person is talking.
+
+class FakeSocket implements Socket {
+  binaryType = "blob";
+  readyState = 0;
+  sent: Record<string, unknown>[] = [];
+  closed: [number | undefined, string | undefined] | undefined;
+  listeners: Record<string, ((event: { data?: unknown }) => void)[]> = {};
+  addEventListener(type: string, listener: (event: { data?: unknown }) => void) {
+    (this.listeners[type] ??= []).push(listener);
+  }
+  send(data: string) {
+    if (this.closed) throw new Error("closed");
+    this.sent.push(JSON.parse(data));
+  }
+  close(code?: number, reason?: string) {
+    this.closed ??= [code, reason];
+  }
+  emit(type: string, data?: unknown) {
+    for (const listener of this.listeners[type] ?? []) listener({ data });
+  }
+  audio(bytes: number) {
+    this.emit("message", new ArrayBuffer(bytes));
+  }
+  end(bytes: number) {
+    this.emit("message", JSON.stringify({ type: "end", bytes }));
+  }
+}
+
+const streaming = (headers: Record<string, string> = {}) =>
+  request("/stream", { method: "GET", headers: { upgrade: "websocket", ...headers } });
+
+function streamSetup(options: Setup = {}) {
+  const socket = new FakeSocket();
+  const upgrade = () => ({ socket, response: new Response(null, { status: 200 }) });
+  const made = setup({ ...options, overrides: { upgrade, ...options.overrides } });
+  return { ...made, socket };
+}
+
+test("a recording sent while talking is charged and answered like an upload", async () => {
+  const heard: Uint8Array[] = [];
+  const { all, calls, socket, finished } = streamSetup({
+    provider: {
+      transcribe: (bytes) => {
+        heard.push(bytes);
+        return Promise.resolve("hello");
+      },
+    },
+  });
+  const id = randomUUID().toUpperCase();
+  await handle(streaming({ "x-uttr-request-id": id }), all);
+  socket.emit("open");
+  assert.deepEqual(socket.sent, [{ type: "ready" }]);
+  for (let piece = 0; piece < 20; piece++) socket.audio(4_800);
+  assert.deepEqual(calls, [], "nothing is held while talking");
+  socket.end(96_000);
+  await finished();
+
+  assert.deepEqual(calls.map(([name]) => name), ["minutes_reserve", "minutes_settle"]);
+  assert.deepEqual(calls[0][1], {
+    p_user: userID,
+    p_request: id.toLowerCase(),
+    p_audio_ms: 2000,
+    p_cleanup: false,
+  });
+  const [status, body] = success("hello");
+  assert.deepEqual(socket.sent[1], { type: "answer", status, body });
+  assert.deepEqual(socket.closed, [1000, "done"]);
+  assert.equal(heard[0].length, 44 + 96_000);
+});
+
+test("nothing is held or transcribed unless the whole recording arrived", async () => {
+  const endings: [string, (socket: FakeSocket) => void, number | undefined][] = [
+    ["cancelled", (s) => s.emit("close"), 1000],
+    ["connection lost", (s) => s.emit("error"), 1000],
+    ["a piece missing", (s) => s.end(9_600), 4400],
+    ["half a sample", (s) => (s.audio(1), s.end(4_801)), 4400],
+    ["no length", (s) => s.emit("message", '{"type":"end"}'), 4400],
+    ["nonsense", (s) => s.emit("message", "hello"), 4400],
+    ["too long", (s) => s.audio(MAX_STREAM_BYTES), 4413],
+  ];
+  for (const [name, ending, code] of endings) {
+    const { all, calls, heard, socket, finished } = streamSetup();
+    await handle(streaming(), all);
+    socket.emit("open");
+    socket.audio(4_800);
+    ending(socket);
+    socket.end(4_800);
+    await finished();
+    assert.equal(socket.closed?.[0], code, name);
+    assert.deepEqual(calls, [], name);
+    assert.deepEqual(heard, [], name);
+    assert.equal(socket.sent.length, 1, name);
+  }
+  const silent = streamSetup();
+  await handle(streaming(), silent.all);
+  silent.socket.end(0);
+  await silent.finished();
+  assert.deepEqual(silent.calls, []);
+});
+
+test("a connection left open is closed", async () => {
+  const socket = new FakeSocket();
+  await receive(socket, () => assert.fail("not finished"), 10);
+  assert.deepEqual(socket.closed, [4408, "too_slow"]);
+});
+
+test("refusals and failures reach someone who is talking", async () => {
+  const answered = async (options: Setup) => {
+    const { all, socket, finished, names } = streamSetup(options);
+    await handle(streaming(), all);
+    socket.emit("open");
+    socket.audio(4_800);
+    socket.end(4_800);
+    await finished();
+    return [socket.sent[1]?.status, (socket.sent[1]?.body as Record<string, unknown>)?.error, names()];
+  };
+  assert.deepEqual(
+    await answered({ answers: { minutes_reserve: { result: "no_minutes" } } }),
+    [402, "no_minutes", ["minutes_reserve"]],
+  );
+  assert.deepEqual(
+    await answered({ answers: { minutes_reserve: new Error("detail") } }),
+    [503, "unavailable", ["minutes_reserve"]],
+  );
+  assert.deepEqual(
+    await answered({ provider: { transcribe: () => Promise.reject(new ProviderError(500)) } }),
+    [502, "transcription_failed", ["minutes_reserve", "minutes_release"]],
+  );
+});
+
+test("hanging up after the end is charged once, like an upload", async () => {
+  const { all, socket, finished, names } = streamSetup();
+  await handle(streaming(), all);
+  socket.emit("open");
+  socket.audio(4_800);
+  socket.end(4_800);
+  socket.emit("close");
+  socket.end(4_800);
+  socket.close(1006);
+  await finished();
+  assert.deepEqual(names(), ["minutes_reserve", "minutes_settle"]);
+});
+
+test("a stream needs a sign-in, a request id and a WebSocket", async () => {
+  const { all } = setup();
+  assert.equal((await handle(new Request("https://example.test/minutes/stream"), all)).status, 401);
+  assert.equal((await handle(streaming({ "x-uttr-request-id": "1" }), all)).status, 400);
+  assert.equal((await handle(request("/stream", { method: "GET" }), all)).status, 400);
+  assert.equal((await handle(request("/stream"), all)).status, 405);
+  const rejected = setup({ overrides: { identify: () => Promise.resolve({ kind: "rejected" }) } });
+  assert.equal((await handle(streaming(), rejected.all)).status, 401);
+});
+
+test("the recording is made into a 24 kHz WAV in order", () => {
+  const made = wavFromPCM([new Uint8Array([1, 2]), new Uint8Array([3, 4, 5, 6])], 6);
+  const view = new DataView(made.buffer);
+  assert.equal(view.getUint32(24, true), 24_000);
+  assert.equal(view.getUint32(28, true), 48_000);
+  assert.equal(view.getUint32(4, true), 42);
+  assert.equal(view.getUint32(40, true), 6);
+  assert.deepEqual([...made.subarray(44)], [1, 2, 3, 4, 5, 6]);
+  assert.equal(pcmMilliseconds(48_000), 1000);
 });

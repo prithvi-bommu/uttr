@@ -164,6 +164,8 @@ struct MinutesClient: Sendable {
     var headers: [String: String] = [:]
     let accessToken: AccessToken
     var http: any HTTPRequesting = URLSessionHTTPRequester()
+    /// Opens the connection for `liveUpload`.
+    var openSocket: @Sendable (URLRequest) -> any MinutesSocket = { URLSessionMinutesSocket(request: $0) }
 
     func status() async throws -> MinutesStatus {
         try await send("", method: "GET", timeout: 10, signInRequired: false)
@@ -186,6 +188,17 @@ struct MinutesClient: Sendable {
                 // The server requires this, and still tidies for older versions.
                 "x-uttr-cleanup": "off",
             ])
+    }
+
+    /// Sends a dictation while it is being spoken. Does nothing until `start()`.
+    func liveUpload(requestID: UUID) -> MinutesLiveUpload {
+        var address = URLComponents(url: baseURL.appending(path: "stream"), resolvingAgainstBaseURL: false)
+        address?.scheme = baseURL.scheme == "http" ? "ws" : "wss"
+        // Long enough for the slowest answer: `MinutesLiveUpload` has its own limits.
+        var request = URLRequest(url: address?.url ?? baseURL, timeoutInterval: 120)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        request.setValue(requestID.uuidString.lowercased(), forHTTPHeaderField: "x-uttr-request-id")
+        return MinutesLiveUpload(request: request, accessToken: accessToken, openSocket: openSocket)
     }
 
     private func send<Answer: Decodable & Sendable>(

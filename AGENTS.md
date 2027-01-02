@@ -275,6 +275,10 @@ The server contract is `docs/PREPAID_MINUTES.md`.
 - Alerts only for what the user must fix (`MinutesModel.AlertCause`), once
   until it is fixed; everything else is a menu line. Any alert about minutes or
   purchases goes through `QuietMoment`, never over a dictation.
+- On the Mac the audio is sent while the user speaks (`MinutesLiveUpload`), then
+  transcribed once. Anything that fails falls back to an upload with the **same
+  request ID**: that is what prevents a double charge. A refusal or a timeout is
+  not retried.
 - A recording is only sent in pieces when the known balance covers all of it.
 - Unit tests get `MinutesModel.offline` or `FakeMinutesServer`. The test host
   never starts the app's services or reads the real settings or sign-in

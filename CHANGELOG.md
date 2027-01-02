@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Choosing a plan opens that plan's checkout. Before, the browser asked you to choose the plan again.
 
+### Changed
+
+- With Uttr minutes, the audio is sent while you speak, so the text appears sooner after you let go. It uses the same number of minutes
+
 ### Added
 
 - The API Keys tab says when a saved key isn't used for dictation: either Uttr Pro is needed, or Transcription is set to something else

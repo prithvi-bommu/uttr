@@ -16,6 +16,21 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
     /// for a recording too long to send in one piece.
     let knownStatus: @Sendable () async -> MinutesStatus?
     let report: @Sendable (Outcome) async -> Void
+    /// One for the dictation. An upload after a failed live one repeats it, and
+    /// the server takes each ID once, so nobody can be charged twice.
+    private let requestID: UUID
+    private let live: MinutesLiveUpload
+
+    init(
+        client: MinutesClient, knownStatus: @escaping @Sendable () async -> MinutesStatus?,
+        report: @escaping @Sendable (Outcome) async -> Void
+    ) {
+        self.client = client
+        self.knownStatus = knownStatus
+        self.report = report
+        requestID = UUID()
+        live = client.liveUpload(requestID: requestID)
+    }
 
     var providerName: String { "Uttr minutes" }
     var warmUpURL: URL? { client.baseURL }
@@ -29,6 +44,13 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
         min(110, 30 + seconds * 0.25)
     }
 
+    func beginSending() -> LiveAudioSink? {
+        live.start()
+        return { [live] samples in live.append(samples) }
+    }
+
+    func cancelSending() { live.cancel() }
+
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         try await transcribeRecording(audio)
     }
@@ -37,6 +59,12 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
     func transcribeRecording(_ audio: CapturedAudio) async throws -> String {
         var charged = false
         do {
+            if let answer = try await live.finish(
+                seconds: audio.duration, timeout: Self.timeout(forSeconds: audio.duration)) {
+                await report(.transcribed(answer.balance))
+                return answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+
             var chunks = CloudAudioChunker.split(audio)
             if chunks.count > 1 {
                 guard let status = await knownStatus() else { throw MinutesError.unavailable }
@@ -55,7 +83,8 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
                 try Task.checkCancellation()
                 let answer = try await client.transcribe(
                     wav: WAVEncoder.encode(chunk),
-                    timeout: Self.timeout(forSeconds: chunk.duration))
+                    timeout: Self.timeout(forSeconds: chunk.duration),
+                    requestID: charged ? UUID() : requestID)
                 charged = true
                 texts.append(answer.text.trimmingCharacters(in: .whitespacesAndNewlines))
                 balance = answer.balance

@@ -398,6 +398,7 @@ function dependencies(userID: string, overrides: Partial<Dependencies> = {}): De
     webhookAuthorization: "webhook-value",
     webhookSigningSecret: undefined,
     background: (work) => void background.push(work),
+    upgrade: () => assert.fail("not a stream"),
     now: () => Date.now(),
     ...overrides,
   };

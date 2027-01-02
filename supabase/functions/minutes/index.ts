@@ -47,6 +47,8 @@ const dependencies: Dependencies = {
   background(work) {
     if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work);
   },
+
+  upgrade: (request) => Deno.upgradeWebSocket(request),
 };
 
 Deno.serve((request) => handle(request, dependencies));
