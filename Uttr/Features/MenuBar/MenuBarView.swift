@@ -8,6 +8,7 @@ struct MenuBarView: View {
     var permissionService: PermissionChecking?
     var paymentGateway: (any PaymentGateway)?
     var updater: UpdaterServicing?
+    let navigator: SettingsNavigator
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
@@ -45,15 +46,15 @@ struct MenuBarView: View {
             Text("\(message.title): transcribing on this Mac")
             if message.offersPacks, paymentGateway?.minutes.isOffered == true {
                 Button("Get More Minutes\u{2026}") {
-                    openSettingsAndFocus()
+                    openSettingsAndFocus(.subscription)
                 }
             }
         }
 
-        if paymentGateway?.subscriptionStatus.hasPremiumAccess != true {
+        if let cloudItem {
             Divider()
-            Button("✦ Unlock Your Own API Key…") {
-                openSettingsAndFocus()
+            Button(cloudItem.title) {
+                openSettingsAndFocus(.subscription)
             }
         }
 
@@ -64,11 +65,11 @@ struct MenuBarView: View {
         }
 
         Button("Check permissions…") {
-            openSettingsAndFocus()
+            openSettingsAndFocus(.permissions)
         }
 
         Button("View privacy details…") {
-            openSettingsAndFocus()
+            openSettingsAndFocus(.privacy)
         }
 
         if let updater {
@@ -125,7 +126,19 @@ struct MenuBarView: View {
         return String(format: "Last dictation: %.1fs → %d ms", record.audioDurationSeconds, ms)
     }
 
-    private func openSettingsAndFocus() {
+    private var cloudItem: CloudMenuItem? {
+        guard let paymentGateway else { return nil }
+        let minutes = paymentGateway.minutes
+        let offersPacks = minutes.isOffered
+            && minutes.currentProblem.map { MinutesNotice.message(for: $0.error).offersPacks } == true
+        return CloudMenuItem(
+            hasPlan: paymentGateway.subscriptionStatus.hasPremiumAccess,
+            minutes: minutes.isShown ? minutes.status : nil, offersPacks: offersPacks)
+    }
+
+    /// Without a tab, Settings opens where it was left.
+    private func openSettingsAndFocus(_ tab: SettingsView.Tab? = nil) {
+        if let tab { navigator.tab = tab }
         openSettings()
         WindowFocus.focusSettingsWindow()
     }

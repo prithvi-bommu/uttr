@@ -13,6 +13,7 @@ struct SettingsView: View {
     private let onAIConfigChanged: (() -> Void)?
     private let onPreviewIndicator: (() -> Void)?
     private let updater: UpdaterServicing?
+    @Bindable private var navigator: SettingsNavigator
 
     init(
         store: ConfigurationStore,
@@ -26,7 +27,8 @@ struct SettingsView: View {
         onStartAtLoginChanged: ((Bool) -> Bool)? = nil,
         onAIConfigChanged: (() -> Void)? = nil,
         onPreviewIndicator: (() -> Void)? = nil,
-        updater: UpdaterServicing? = nil
+        updater: UpdaterServicing? = nil,
+        navigator: SettingsNavigator
     ) {
         self._store = State(initialValue: store)
         self.appState = appState
@@ -40,6 +42,7 @@ struct SettingsView: View {
         self.onAIConfigChanged = onAIConfigChanged
         self.onPreviewIndicator = onPreviewIndicator
         self.updater = updater
+        self.navigator = navigator
     }
 
     /// Settings tabs, in order: each has one job.
@@ -47,10 +50,8 @@ struct SettingsView: View {
         case general, transcription, cleanup, aiContent, apiKeys, permissions, privacy, subscription
     }
 
-    @State private var selectedTab: Tab = .general
-
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: $navigator.tab) {
             GeneralSettingsView(
                 store: store,
                 appState: appState,
@@ -103,6 +104,6 @@ struct SettingsView: View {
     }
 
     private func openAPIKeys() {
-        selectedTab = .apiKeys
+        navigator.tab = .apiKeys
     }
 }

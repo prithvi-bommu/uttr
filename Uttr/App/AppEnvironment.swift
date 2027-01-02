@@ -14,6 +14,7 @@ final class AppEnvironment {
     let permissionService: PermissionChecking = RealPermissionService()
     let hotkeyService: HotkeyServiceProtocol = EventTapHotkeyService()
     let loginItemService: LoginItemManaging = SMAppServiceLoginItem()
+    let settingsNavigator = SettingsNavigator()
     let updaterService: UpdaterServicing = AppEnvironment.isUnitTesting
         ? InactiveUpdater() : SparkleUpdaterService()
     let transcriptionCoordinator = TranscriptionCoordinator()

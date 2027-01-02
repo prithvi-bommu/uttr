@@ -156,7 +156,7 @@ final class MinutesModel {
     }
 
     nonisolated static func text(forSeconds seconds: Int) -> String {
-        if seconds < 60 { return "\(seconds) second\(seconds == 1 ? "" : "s")" }
+        if seconds > 0, seconds < 60 { return "\(seconds) second\(seconds == 1 ? "" : "s")" }
         let minutes = seconds / 60
         return "\(minutes.formatted()) minute\(minutes == 1 ? "" : "s")"
     }
@@ -192,6 +192,15 @@ final class MinutesModel {
                 statuses[key] = nil
             }
             return nil
+        }
+    }
+
+    /// Asks now and then a few times a day, sooner after a failure, until
+    /// cancelled.
+    func keepFresh(pause: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async {
+        while !Task.isCancelled {
+            let answered = await refresh() != nil
+            guard (try? await pause(answered ? .seconds(6 * 3600) : .seconds(300))) != nil else { return }
         }
     }
 

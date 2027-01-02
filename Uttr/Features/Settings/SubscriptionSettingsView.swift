@@ -2,14 +2,13 @@ import SwiftUI
 
 struct SubscriptionSettingsView: View {
     let paymentGateway: any PaymentGateway
-    @State private var showPaywall = false
     @State private var model: AccountSectionModel
     @State private var confirmingDeletion = false
-    @State private var minutesModel: PaywallModel
+    @State private var purchases: PaywallModel
 
     init(paymentGateway: any PaymentGateway) {
         self.paymentGateway = paymentGateway
-        _minutesModel = State(initialValue: PaywallModel(paymentGateway: paymentGateway))
+        _purchases = State(initialValue: PaywallModel(paymentGateway: paymentGateway))
         _model = State(initialValue: AccountSectionModel(paymentGateway: paymentGateway))
     }
 
@@ -50,22 +49,11 @@ struct SubscriptionSettingsView: View {
                 Section {
                     manageSubscription
                 }
+                if paymentGateway.minutes.isShown {
+                    Section("Uttr minutes") { minutesContent }
+                }
             } else {
-                Section {
-                    Button("Unlock Your Own API Key\u{2026}") {
-                        showPaywall = true
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            }
-
-            if paymentGateway.minutes.isShown {
-                Section("Uttr minutes") {
-                    MinutesBalanceView(minutes: paymentGateway.minutes)
-                    if paymentGateway.minutes.isOffered {
-                        MinutesOfferView(model: minutesModel)
-                    }
-                }
+                choices
             }
 
             accountSection
@@ -82,12 +70,12 @@ struct SubscriptionSettingsView: View {
         }
         // On opening, and again for whoever signs in.
         .task(id: model.account.state.account?.id) {
-            await paymentGateway.minutes.refresh()
+            await purchases.load()
         }
         .onChange(of: paymentGateway.minutes.status?.paidSeconds) { old, new in
-            if let old, let new, new > old { minutesModel.packArrived() }
+            if let old, let new, new > old { purchases.packArrived() }
         }
-        .onDisappear { minutesModel.abandonSignIn() }
+        .onDisappear { purchases.abandonSignIn() }
         .alert("Delete your Uttr account?", isPresented: $confirmingDeletion) {
             Button("Delete Account", role: .destructive) {
                 Task { await model.deleteAccount() }
@@ -96,11 +84,54 @@ struct SubscriptionSettingsView: View {
         } message: {
             Text(model.deletionWarning)
         }
-        .sheet(isPresented: $showPaywall) {
-            UttrPaywallView(
-                paymentGateway: paymentGateway,
-                onDismiss: { showPaywall = false }
-            )
+    }
+
+    /// Minutes first: most people have no API key. Without minutes on offer,
+    /// only the plans.
+    @ViewBuilder
+    private var choices: some View {
+        if paymentGateway.minutes.isShown {
+            Section {
+                choiceTitle("Uttr minutes", detail: "No API key needed.", symbol: "clock")
+                minutesContent
+            } header: {
+                Text("Choose how to use cloud dictation")
+            }
+        }
+        Section {
+            choiceTitle(
+                "Your own API key",
+                detail: "Uttr Pro unlocks unlimited cloud transcription, AI Cleanup and AI Content with your "
+                    + "own key from OpenAI, Anthropic, Gemini or Meta. Your provider charges you separately.",
+                symbol: "key")
+            PlansOfferView(model: purchases)
+        } header: {
+            if !paymentGateway.minutes.isShown { Text("Cloud dictation") }
+        } footer: {
+            Text("Checkout happens in your browser. Uttr never sees your payment details.")
+        }
+    }
+
+    private func choiceTitle(_ title: String, detail: String, symbol: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title3.bold())
+                Text(detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+    }
+
+    @ViewBuilder
+    private var minutesContent: some View {
+        MinutesBalanceView(minutes: paymentGateway.minutes)
+        if paymentGateway.minutes.isOffered {
+            MinutesOfferView(model: purchases)
         }
     }
 
@@ -112,7 +143,7 @@ struct SubscriptionSettingsView: View {
     private var statusSubtitle: String {
         switch paymentGateway.subscriptionStatus {
         case .free:
-            "On-device dictation. Uttr Pro lets you add your own API key for cloud and AI features."
+            "Dictation on your Mac is free."
         case .trial(let expires):
             "Trial ends \(expires.formatted(date: .abbreviated, time: .omitted))"
         case .subscribed(let plan, _, let willRenew):

@@ -80,6 +80,9 @@ the offering behind the Web Purchase Link, and a tester account.
 
 - [ ] With an account the server says no to, the paywall, Settings and the menu look as before
 - [ ] Offline or before deployment, the same
+- [ ] The menu says "Try Cloud Dictation Free…", "Get Cloud Dictation…" or the minutes left, also right after a relaunch; with only a plan, nothing
+- [ ] That line opens Settings → Subscription, and "Check permissions…" the Permissions tab, whichever tab was open last
+- [ ] Without a plan, Subscription shows minutes, then the three plans; without minutes on offer, only the plans
 - [ ] A tester sees both packs and "Try 15 minutes free"
 - [ ] Signed out, choosing a pack asks for sign-in, then opens checkout
 - [ ] The trial turns minutes on; dictation works without Uttr Pro

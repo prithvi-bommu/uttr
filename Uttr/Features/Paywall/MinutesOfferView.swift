@@ -168,7 +168,7 @@ struct MinutesBalanceView: View {
 
     var body: some View {
         if minutes.account.state.account == nil {
-            Text("Sign in to see your minutes.")
+            Text("Sign in to see your minutes, or whether you can try some free.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         } else if let status = minutes.status {
