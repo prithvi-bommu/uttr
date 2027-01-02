@@ -15,7 +15,8 @@ struct UttrApp: App {
                 metrics: env.dictationMetrics,
                 permissionService: env.permissionService,
                 paymentGateway: env.paymentGateway,
-                updater: env.updaterService
+                updater: env.updaterService,
+                navigator: env.settingsNavigator
             )
         } label: {
             // The label renders in the status bar at launch, so this is the
@@ -24,6 +25,10 @@ struct UttrApp: App {
                 MenuBarLabel(
                     appState: env.appState, configStore: env.configStore,
                     permissionService: env.permissionService)
+                    // The menu says what is left without Settings being opened.
+                    .task(id: env.paymentGateway.account.state.account?.id) {
+                        await env.paymentGateway.minutes.keepFresh()
+                    }
             }
         }
 
@@ -40,7 +45,8 @@ struct UttrApp: App {
                 onStartAtLoginChanged: { env.applyStartAtLogin($0) },
                 onAIConfigChanged: { env.applyAIHotkey() },
                 onPreviewIndicator: { env.previewIndicator() },
-                updater: env.updaterService
+                updater: env.updaterService,
+                navigator: env.settingsNavigator
             )
         }
 
