@@ -15,7 +15,8 @@ enum CloudRoute {
         }
     }
 
-    /// Live transcription is only ever with the user's own key.
+    /// Live transcription is only ever with the user's own key. Minutes send the
+    /// audio while the user speaks, but it is transcribed afterwards.
     static func stream(
         config: CloudTranscriptionConfig, hasPremiumAccess: Bool
     ) -> StreamingTranscriptionSession? {

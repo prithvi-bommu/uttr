@@ -124,6 +124,9 @@ jobs:
       - name: Type-check the minutes function
         run: deno check supabase/functions/minutes/index.ts
 
+      - name: Send a recording over a real WebSocket
+        run: deno test --allow-net supabase/tests/minutes-stream.deno.ts
+
       - name: Start the minutes function
         # Nothing to talk to: this only shows that it boots and answers.
         env:

@@ -157,6 +157,8 @@ final class TranscriptionCoordinator {
     /// (AppEnvironment), re-evaluated on every dictation.
     @ObservationIgnored var streamingSessionProvider: @MainActor () -> StreamingTranscriptionSession? = { nil }
     @ObservationIgnored private var activeStream: StreamingTranscriptionSession?
+    /// Already receiving this dictation's audio; finishes it or uploads it.
+    @ObservationIgnored private var sendingTranscriber: CloudSpeechTranscribing?
 
     /// How long to wait for the final live transcript after the key release
     /// before falling back to uploading the recording.
@@ -179,6 +181,12 @@ final class TranscriptionCoordinator {
             activeStream = stream
             return { [weak stream] samples in stream?.append(samples) }
         }
+        if usesCloud, let cloud = cloudTranscriberProvider(), let sink = cloud.beginSending() {
+            sendingTranscriber = cloud
+            // In case it has to be uploaded after all.
+            if let url = cloud.warmUpURL { connectionWarmer.warm(url) }
+            return sink
+        }
         prepareForDictation()
         return nil
     }
@@ -188,6 +196,8 @@ final class TranscriptionCoordinator {
     func cancelStreaming() {
         activeStream?.cancel()
         activeStream = nil
+        sendingTranscriber?.cancelSending()
+        sendingTranscriber = nil
     }
 
     /// Transcribes captured audio with the active engine.
@@ -211,7 +221,10 @@ final class TranscriptionCoordinator {
                     "Live transcription failed, uploading instead: \(error.localizedDescription, privacy: .public)")
             }
         }
-        if usesCloud, let cloud = cloudTranscriberProvider() {
+        let sending = sendingTranscriber
+        sendingTranscriber = nil
+        if !usesCloud { sending?.cancelSending() }
+        if usesCloud, let cloud = sending ?? cloudTranscriberProvider() {
             onSourceChange(.cloud(provider: cloud.providerName))
             let start = Date()
             do {

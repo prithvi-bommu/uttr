@@ -4,6 +4,7 @@
 import { MAX_WAV_BYTES, readBody, wavMilliseconds } from "./audio.ts";
 import { type Provider, ProviderError } from "./provider.ts";
 import { handlePurchase } from "./purchases.ts";
+import { receive, type Socket } from "./stream.ts";
 
 export type Caller =
   | { kind: "user"; id: string }
@@ -25,6 +26,8 @@ export interface Dependencies {
   now(): number;
   /** Keeps the function running for this after the answer is sent. */
   background(work: Promise<unknown>): void;
+  /** Turns the request into a WebSocket. Throws if it cannot be one. */
+  upgrade(request: Request): { socket: Socket; response: Response };
 }
 
 // Together with the database calls these stay well under Supabase's 150 s.
@@ -114,7 +117,7 @@ export async function handle(request: Request, dependencies: Dependencies): Prom
     if (route === "/purchases") return await handlePurchase(request, dependencies);
 
     // Only the apps call this, so there is no CORS and no OPTIONS.
-    const method = { "": "GET", "/trial": "POST", "/transcribe": "POST" }[route];
+    const method = { "": "GET", "/trial": "POST", "/transcribe": "POST", "/stream": "GET" }[route];
     if (!method) return fail(404, "not_found");
     if (request.method !== method) return fail(405, "method_not_allowed");
 
@@ -136,6 +139,7 @@ export async function handle(request: Request, dependencies: Dependencies): Prom
       const row = await dependencies.database("minutes_start_trial", { p_user: caller.id }) as Row;
       return row.result === "started" ? await status(caller.id, dependencies) : refusal(row.result);
     }
+    if (route === "/stream") return stream(request, caller.id, dependencies, lap);
     return await transcribe(request, caller.id, dependencies, lap);
   } catch {
     // A database call failed or timed out.
@@ -149,6 +153,26 @@ async function status(userID: string, dependencies: Dependencies): Promise<Respo
   if (row.result !== "ok") return refusal(row.result);
   const { result: _, ...body } = row;
   return reply(200, body);
+}
+
+/** The same dictation as `/transcribe`, sent while the person is talking. */
+function stream(request: Request, userID: string, dependencies: Dependencies, lap: () => number): Response {
+  const took: Record<string, number> = { sign_in: lap() };
+  const requestID = request.headers.get("x-uttr-request-id") ?? "";
+  if (!UUID.test(requestID)) return fail(400, "bad_request");
+  if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return fail(400, "bad_request");
+
+  const { socket, response } = dependencies.upgrade(request);
+  dependencies.background(receive(socket, async (wav, milliseconds) => {
+    took.talking = lap();
+    try {
+      return await transcribeRecording({ wav, milliseconds, requestID, cleanup: false }, userID, dependencies, lap, took);
+    } catch {
+      console.warn("minutes: request failed");
+      return fail(503, "unavailable");
+    }
+  }));
+  return response;
 }
 
 async function transcribe(
@@ -169,12 +193,35 @@ async function transcribe(
   took.upload = lap();
   const milliseconds = wavMilliseconds(wav);
   if (milliseconds === null) return fail(400, "invalid_audio");
+  return await transcribeRecording(
+    { wav, milliseconds, requestID, cleanup: cleanup === "on" },
+    userID,
+    dependencies,
+    lap,
+    took,
+  );
+}
 
+interface Recording {
+  wav: Uint8Array;
+  milliseconds: number;
+  requestID: string;
+  cleanup: boolean;
+}
+
+/** Holds the minutes, gets the words, then charges. */
+async function transcribeRecording(
+  { wav, milliseconds, requestID, cleanup }: Recording,
+  userID: string,
+  dependencies: Dependencies,
+  lap: () => number,
+  took: Record<string, number>,
+): Promise<Response> {
   const hold = await dependencies.database("minutes_reserve", {
     p_user: userID,
     p_request: requestID.toLowerCase(),
     p_audio_ms: milliseconds,
-    p_cleanup: cleanup === "on",
+    p_cleanup: cleanup,
   }) as Row;
   if (hold.result !== "reserved") return refusal(hold.result);
   took.reserve = lap();
@@ -200,7 +247,7 @@ async function transcribe(
   took.transcribe = lap();
 
   // Silence gives empty text, and is charged: the provider bills for it.
-  if (cleanup === "on" && text) {
+  if (cleanup && text) {
     try {
       const signal = AbortSignal.timeout(CLEANUP_MS);
       text = await provider.cleanUp(text, String(hold.cleanup_model), signal) || text;

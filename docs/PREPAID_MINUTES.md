@@ -155,6 +155,26 @@ A request ID is never accepted twice. If a response is lost, sending the same ID
 again answers `duplicate_request` and charges nothing more; the text is not kept,
 so it cannot be sent again.
 
+### `GET /minutes/stream`
+
+The same dictation over a WebSocket, sent while the person is talking, so that
+nothing is left to upload when they stop. Same headers as `/transcribe`, without
+`x-uttr-cleanup`. A bad sign-in is refused before the connection opens.
+
+1. The server sends `{"type":"ready"}`.
+2. The app sends binary messages: 24 kHz mono 16-bit little-endian PCM, no header.
+3. When the person stops, the app sends `{"type":"end","bytes":<total sent>}`.
+4. The server sends `{"type":"answer","status":200,"body":{…}}`, with the status
+   and body `/transcribe` would have given, and closes.
+
+Nothing is held, charged or sent to the provider before step 3. A recording that
+is cancelled, cut off, or whose byte count does not match is thrown away. At most
+95 seconds: Supabase's free plan stops a function after 150. The app uploads
+longer recordings with `/transcribe`, and does the same whenever the connection
+fails, **with the same request ID**, so one dictation is never charged twice.
+
+It costs the same as `/transcribe`: the same model, and one second per second.
+
 ### Errors
 
 The body is `{"error": "<code>"}`.
@@ -270,7 +290,7 @@ No Supabase CLI is needed.
    keys to the function; add none of those.
 5. **Function.** Edge Functions → Deploy a new function → Via Editor. Name it
    exactly `minutes`. Replace `index.ts` with ours, add `handler.ts`,
-   `purchases.ts`, `audio.ts`, `provider.ts` and `openai.ts` with their
+   `purchases.ts`, `audio.ts`, `stream.ts`, `provider.ts` and `openai.ts` with their
    contents, and deploy. Do not add the test file. In the function's settings,
    turn JWT verification **off**: the function checks the token itself, and
    RevenueCat sends none.
@@ -407,6 +427,12 @@ node --test supabase/functions/minutes/minutes.test.ts
 ```
 
 covers the requests, the audio checks, OpenAI's request shapes and the webhook.
+
+```bash
+deno test --allow-net supabase/tests/minutes-stream.deno.ts
+```
+
+sends a recording over a real WebSocket. CI runs it.
 
 ```bash
 node --test supabase/tests/minutes-db.test.ts

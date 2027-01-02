@@ -24,6 +24,8 @@ Uttr adds no clipboard contents, file paths, names of other apps or device ident
 
 With Uttr minutes, a free trial or a pack you buy, you dictate without your own API key. **Each recording goes to Uttr's server, which sends it to OpenAI** under Uttr's own account.
 
+Uttr for Mac sends the audio to Uttr's server while you speak, so the text is ready sooner. It goes on to OpenAI only when you finish. If you cancel, the server throws away what it received.
+
 | What is sent | To | Why |
 | --- | --- | --- |
 | The audio of your dictation, with your sign-in token | Uttr's server, hosted by Supabase | To check your balance and pass the recording on |
