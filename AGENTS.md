@@ -198,11 +198,14 @@ its products are attached to.
 | Key | RevenueCat app | What it exercises |
 | --- | --- | --- |
 | `test_…` | Test Store | Fake-purchase simulator. **No Web Billing, no redemption links.** Force-closes the app in Release builds. |
-| `strp_sb_…` | Uttr Pro (Stripe) | Stripe **sandbox** — real checkout and redemption flow using test payment methods. Current value. |
-| production key | Uttr Pro (Stripe) | Required for a shipping DMG. Issued once Stripe account verification completes. |
+| `strp_sb_…` | Uttr Pro (Stripe) | Stripe **sandbox** — real checkout and redemption flow using test payment methods. |
+| `strp_…` without `sb` | Uttr Pro (Stripe) | **Real payments.** Current value, and the only one a published build may have. |
 
 The `uttr_pro` products (`weekly`, `monthly`, `annual`) are attached to **Uttr
-Pro (Stripe)**, so sandbox testing uses the `strp_sb_…` key with a Debug build.
+Pro (Stripe)**. The live products are in the offering `live`; `default` keeps the
+sandbox ones, and the iPhone's. To test with test cards, put the sandbox values
+back in `PricingConfig.json` in a local Debug build (they are in its git history
+before the switch to live) and never commit them.
 
 `packageIDsByPlanID` holds RevenueCat package **identifiers** (`$rc_weekly`,
 `$rc_monthly`, `$rc_annual`), not object IDs (`pkg…`). With the identifier, a Web
@@ -242,7 +245,8 @@ own provider account. The provider key lives only in Supabase, never in an app.
 - Only the server changes a balance, through the SQL functions, which lock the
   account's row. Apps never read the tables.
 - Never log or store audio, text, tokens or emails.
-- Keep `access` at `testers` until live payments are on: test cards are free.
+- Keep `purchase_environment` at `PRODUCTION` while `access` is `everyone`: test
+  cards are free.
 - A change to the deployed migration is a new migration file, and merging
   deploys nothing.
 
