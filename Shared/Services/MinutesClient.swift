@@ -176,14 +176,15 @@ struct MinutesClient: Sendable {
     /// `wav` as `WAVEncoder` writes it. Every call is a new request: the server
     /// never accepts an ID twice.
     func transcribe(
-        wav: Data, cleanup: Bool, timeout: TimeInterval, requestID: UUID = UUID()
+        wav: Data, timeout: TimeInterval, requestID: UUID = UUID()
     ) async throws -> MinutesTranscript {
         try await send(
             "transcribe", method: "POST", timeout: timeout, body: wav,
             extra: [
                 "content-type": "audio/wav",
                 "x-uttr-request-id": requestID.uuidString.lowercased(),
-                "x-uttr-cleanup": cleanup ? "on" : "off",
+                // The server requires this, and still tidies for older versions.
+                "x-uttr-cleanup": "off",
             ])
     }
 

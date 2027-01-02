@@ -259,7 +259,6 @@ final class MinutesModel {
         let id = accountID
         return MinutesTranscriber(
             client: client(for: id),
-            cleanup: configStore?.settings.cloudTranscription.minutesCleanup ?? false,
             knownStatus: { [weak self] in await self?.knownStatus(for: id) },
             report: { [weak self] outcome in await self?.record(outcome, for: id) })
     }

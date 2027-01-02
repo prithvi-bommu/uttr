@@ -267,8 +267,8 @@ The server contract is `docs/PREPAID_MINUTES.md`.
 - A pack is not a subscription: `purchasePack(_:)` has no "already subscribed"
   shortcut, and success is the paid balance going up, never the return link.
 - Minutes need no Uttr Pro; own-key cloud still does (`CloudRoute`). AI Content
-  never uses minutes. Text the server tidied is not cleaned again
-  (`lastTranscriptWasCleaned`).
+  never uses minutes. The app never asks the server to tidy the text; the
+  server still can, for older versions.
 - Providers are often slow. `PendingPacks` keeps each pack until the balance
   rises or a day passes, and every fresh balance goes through it. Never drop
   one because something else happened.

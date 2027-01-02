@@ -33,17 +33,17 @@ struct MinutesClientTests {
         #expect(status.usableSeconds(at: expires.addingTimeInterval(1)) == 60)
     }
 
-    @Test("each upload carries the WAV, the cleanup choice and a fresh request ID")
+    @Test("each upload carries the WAV, no request for cleanup and a fresh request ID")
     func upload() async throws {
         let server = FakeMinutesServer()
         server["a"] = .init(paid: 600)
         let recording = minutesAudio(seconds: 1)
         let wav = WAVEncoder.encode(recording)
         let client = client(server)
-        _ = try await client.transcribe(wav: wav, cleanup: true, timeout: 5)
-        _ = try await client.transcribe(wav: wav, cleanup: false, timeout: 5)
+        _ = try await client.transcribe(wav: wav, timeout: 5)
+        _ = try await client.transcribe(wav: wav, timeout: 5)
         let uploads = server.uploads
-        #expect(uploads.map { $0.value(forHTTPHeaderField: "x-uttr-cleanup") } == ["on", "off"])
+        #expect(uploads.map { $0.value(forHTTPHeaderField: "x-uttr-cleanup") } == ["off", "off"])
         #expect(uploads.allSatisfy { $0.httpBody == wav })
         #expect(uploads.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer token-a" })
         let ids = uploads.compactMap { $0.value(forHTTPHeaderField: "x-uttr-request-id") }
@@ -107,7 +107,7 @@ struct MinutesClientTests {
             http: server)
 
         await #expect(throws: MinutesError.timedOut) {
-            try await client.transcribe(wav: Data(count: 100), cleanup: true, timeout: 0.1)
+            try await client.transcribe(wav: Data(count: 100), timeout: 0.1)
         }
 
         finishRenewal.finish()
@@ -168,8 +168,7 @@ struct MinutesSettingsTests {
             try JSONSerialization.jsonObject(with: JSONEncoder().encode(UttrSettings.default)) as? [String: Any])
         var cloud = try #require(old["cloudTranscription"] as? [String: Any])
         cloud["source"] = nil
-        // Saved as on by every version that had it, without anyone choosing it.
-        cloud["tidyMinutesText"] = nil
+        // From versions that could have the server tidy the text.
         cloud["minutesCleanup"] = true
         cloud["timeoutSeconds"] = 42
         old["cloudTranscription"] = cloud
@@ -180,18 +179,14 @@ struct MinutesSettingsTests {
 
         #expect(loaded.transcriptionEngine == .cloud)
         #expect(loaded.cloudTranscription.source == .ownKey)
-        #expect(!loaded.cloudTranscription.minutesCleanup)
         #expect(loaded.cloudTranscription.timeoutSeconds == 42)
     }
 
     @Test("a source from a newer version falls back to the user's own key")
     func newerSettings() throws {
         let config = try JSONDecoder().decode(
-            CloudTranscriptionConfig.self, from: Data(#"{"source":"something","tidyMinutesText":true}"#.utf8))
+            CloudTranscriptionConfig.self, from: Data(#"{"source":"something"}"#.utf8))
         #expect(config.source == .ownKey)
-        #expect(config.minutesCleanup)
-        let saved = try JSONDecoder().decode(CloudTranscriptionConfig.self, from: JSONEncoder().encode(config))
-        #expect(saved.minutesCleanup)
     }
 
     @Test("the app ships the two minutePacks, and a config without them sells none")

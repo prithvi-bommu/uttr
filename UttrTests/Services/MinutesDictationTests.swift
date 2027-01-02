@@ -38,11 +38,9 @@ struct MinutesDictationTests {
         #expect(CloudRoute.stream(config: config, hasPremiumAccess: false) == nil)
     }
 
-    @Test("the cleanup setting decides what the server does, and the text is not cleaned twice",
-          arguments: [true, false])
-    func cleanup(enabled: Bool) async throws {
+    @Test("a dictation goes to the cloud and takes its length from the balance")
+    func dictation() async throws {
         let harness = try await harness(paid: 600)
-        try harness.store.update { $0.cloudTranscription.minutesCleanup = enabled }
         let transcriber = harness.minutes.makeTranscriber()
         let coordinator = TranscriptionCoordinator(factory: MockEngineFactory())
         coordinator.configure(selection: .cloud, whisperModel: "small.en")
@@ -50,10 +48,7 @@ struct MinutesDictationTests {
 
         #expect(try await coordinator.transcribe(minutesAudio(seconds: 2)) == "piece 1")
 
-        #expect(coordinator.lastTranscriptWasCleaned == enabled)
         #expect(coordinator.lastTranscriptionEngineID == .cloud)
-        #expect(harness.server.uploads.first?.value(forHTTPHeaderField: "x-uttr-cleanup")
-            == (enabled ? "on" : "off"))
         #expect(harness.minutes.status?.paidSeconds == 598)
     }
 
@@ -118,7 +113,6 @@ struct MinutesDictationTests {
         _ = try await coordinator.transcribe(minutesAudio(seconds: 2))
 
         #expect(coordinator.lastTranscriptionEngineID == .whisperKit)
-        #expect(!coordinator.lastTranscriptWasCleaned)
     }
 
     @Test("a failure after the first piece says that piece was counted")

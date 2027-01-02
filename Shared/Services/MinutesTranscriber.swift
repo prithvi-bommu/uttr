@@ -12,8 +12,6 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
     }
 
     let client: MinutesClient
-    /// Whether the server tidies the text.
-    let cleanup: Bool
     /// The account's last known status, fetched if there is none. Only needed
     /// for a recording too long to send in one piece.
     let knownStatus: @Sendable () async -> MinutesStatus?
@@ -21,11 +19,10 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
 
     var providerName: String { "Uttr minutes" }
     var warmUpURL: URL? { client.baseURL }
-    var cleansText: Bool { cleanup }
 
     /// How long to wait for a piece this long. A healthy server answers in a few
-    /// seconds; its own limits (30 s upload, 50 s transcription, 15 s cleanup)
-    /// add up to about 100 s, which only a long recording is worth waiting for.
+    /// seconds; its own limits (30 s upload, 50 s transcription)
+    /// add up to about 80 s, which only a long recording is worth waiting for.
     /// Giving up on a request the server later finishes still costs the minutes,
     /// so this is not cut finer.
     static func timeout(forSeconds seconds: TimeInterval) -> TimeInterval {
@@ -57,7 +54,7 @@ struct MinutesTranscriber: CloudSpeechTranscribing {
             for chunk in chunks {
                 try Task.checkCancellation()
                 let answer = try await client.transcribe(
-                    wav: WAVEncoder.encode(chunk), cleanup: cleanup,
+                    wav: WAVEncoder.encode(chunk),
                     timeout: Self.timeout(forSeconds: chunk.duration))
                 charged = true
                 texts.append(answer.text.trimmingCharacters(in: .whitespacesAndNewlines))

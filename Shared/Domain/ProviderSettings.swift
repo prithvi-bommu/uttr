@@ -50,15 +50,6 @@ struct CloudTranscriptionConfig: Codable, Equatable, Sendable {
     var timeoutSeconds: Int = 15
     /// Who pays for cloud transcription.
     var source: CloudTranscriptionSource = .ownKey
-    /// Whether the server tidies text transcribed with Uttr minutes. Off: it is
-    /// a second AI call to wait for, and the transcript is already punctuated.
-    var minutesCleanup: Bool = false
-
-    enum CodingKeys: String, CodingKey {
-        case provider, openAI, gemini, meta, streaming, timeoutSeconds, source
-        // "minutesCleanup" was saved as on for everyone, never as a choice.
-        case minutesCleanup = "tidyMinutesText"
-    }
 
     static let defaultOpenAIModel = "gpt-transcribe"
     static let defaultGeminiModel = "gemini-3.5-flash-lite"
@@ -161,7 +152,5 @@ extension CloudTranscriptionConfig {
         // A value from a newer build must not reset the whole configuration.
         source = (try? container.decodeIfPresent(CloudTranscriptionSource.self, forKey: .source))
             ?? defaults.source
-        minutesCleanup = try container.decodeIfPresent(Bool.self, forKey: .minutesCleanup)
-            ?? defaults.minutesCleanup
     }
 }

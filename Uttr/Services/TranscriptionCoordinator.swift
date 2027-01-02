@@ -50,8 +50,6 @@ final class TranscriptionCoordinator {
     /// Engine that produced the most recent transcript (for metrics).
     @ObservationIgnored private(set) var lastTranscriptionEngineID: TranscriptionEngineID?
 
-    /// The last transcript came back from the cloud already cleaned up.
-    @ObservationIgnored private(set) var lastTranscriptWasCleaned = false
     /// What the dictation in progress is for. AI Content never uses minutes.
     @ObservationIgnored private(set) var dictationMode: DictationMode = .dictation
 
@@ -196,7 +194,6 @@ final class TranscriptionCoordinator {
     /// Throws `UttrError.engineNotReady` when no engine is configured/ready.
     func transcribe(_ audio: CapturedAudio) async throws -> String {
         defer { onSourceChange(nil) }
-        lastTranscriptWasCleaned = false
         if let stream = activeStream {
             activeStream = nil
             onSourceChange(.cloud(provider: stream.providerName))
@@ -223,7 +220,6 @@ final class TranscriptionCoordinator {
                 logger.info(
                     "Cloud transcription (\(cloud.providerName, privacy: .public)) in \(ms, privacy: .public) ms")
                 lastTranscriptionEngineID = .cloud
-                lastTranscriptWasCleaned = cloud.cleansText
                 return text
             } catch {
                 // A cancelled dictation must not fall through to a local run.
